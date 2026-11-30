@@ -72,11 +72,21 @@ int main() {
         accumulator += elapsed;
         const bool has_mouse = IsWindowFocused() && IsCursorOnScreen();
         const Vector2 aim = GetScreenToWorld2D(GetMousePosition(), camera);
-        if (IsKeyPressed(KEY_B) && !simulation.game_over()) {
+        constexpr std::array choice_keys{KEY_ONE, KEY_TWO, KEY_THREE};
+        const auto offers = simulation.evolution_options();
+        if (!offers.empty()) {
+            for (std::size_t index = 0; index < offers.size(); ++index) {
+                if (IsKeyPressed(choice_keys[index])) {
+                    static_cast<void>(simulation.choose_upgrade(offers[index]));
+                    break;
+                }
+            }
+            accumulator = 0.0;
+        } else if (IsKeyPressed(KEY_B) && !simulation.game_over()) {
             simulation.set_reproduction_enabled(!simulation.reproduction_enabled());
         }
-        for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds && simulation.leader();
-             ++steps) {
+        for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds && simulation.leader() &&
+                            simulation.evolution_options().empty(); ++steps) {
             simulation.step(has_mouse ? abyss::Vec2{aim.x, aim.y} : simulation.leader()->position);
             accumulator -= step_seconds;
         }
@@ -91,7 +101,6 @@ int main() {
             }
         }
 
-        abyss::draw_frame(simulation.world(), simulation.leader(), simulation.tick(), camera,
-                          simulation.tick() < notice_until ? notice : std::nullopt);
+        abyss::draw_frame(simulation, camera, simulation.tick() < notice_until ? notice : std::nullopt);
     }
 }

@@ -21,7 +21,8 @@ void Simulation::resolve_predation() {
             const Agent& victim = next_agents_[prey];
             const double reach = (attacker.body_size + victim.body_size) * 0.72;
             const double distance = length_squared(attacker.position - victim.position);
-            if (distance <= reach * reach && distance < best_distance && can_prey_on(attacker, victim)) {
+            if (distance <= reach * reach && distance < best_distance &&
+                can_prey_on(attacker, victim, colony_effects_.defense)) {
                 best_distance = distance;
                 target = prey;
             }
@@ -40,7 +41,7 @@ void Simulation::resolve_predation() {
     for (const PredationClaim& claim : predation_claims_) {
         Agent& predator = next_agents_[claim.predator];
         Agent& prey = next_agents_[claim.prey];
-        if (!can_prey_on(predator, prey)) {
+        if (!can_prey_on(predator, prey, colony_effects_.defense)) {
             continue;
         }
         prey.energy = 0.0F;
