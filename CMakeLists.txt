@@ -14,7 +14,8 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_tests PRIVATE abyss_core)
     foreach(test_case IN ITEMS simulation_tick vector_math seeded_world world_bounds player_movement
                                brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick
-                               feeding_growth feeding_contention food_regeneration long_running_world)
+                               feeding_growth feeding_contention food_regeneration long_running_world
+                               colony_lifecycle leader_succession)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
     endforeach()
 endif()

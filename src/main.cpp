@@ -51,7 +51,7 @@ int main() {
     abyss::Simulation simulation;
     Camera2D camera{
         {window_width / 2.0F, window_height / 2.0F},
-        {simulation.player().position.x, simulation.player().position.y},
+        {simulation.leader()->position.x, simulation.leader()->position.y},
         0.0F,
         1.0F,
     };
@@ -68,12 +68,18 @@ int main() {
         accumulator += elapsed;
         const bool has_mouse = IsWindowFocused() && IsCursorOnScreen();
         const Vector2 aim = GetScreenToWorld2D(GetMousePosition(), camera);
-        for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds; ++steps) {
-            simulation.step(has_mouse ? abyss::Vec2{aim.x, aim.y} : simulation.player().position);
+        if (IsKeyPressed(KEY_B) && !simulation.game_over()) {
+            simulation.set_reproduction_enabled(!simulation.reproduction_enabled());
+        }
+        for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds && simulation.leader();
+             ++steps) {
+            simulation.step(has_mouse ? abyss::Vec2{aim.x, aim.y} : simulation.leader()->position);
             accumulator -= step_seconds;
         }
-        follow_player(camera, simulation.world(), simulation.player(), elapsed);
+        if (const auto* leader = simulation.leader()) {
+            follow_player(camera, simulation.world(), *leader, elapsed);
+        }
 
-        abyss::draw_frame(simulation.world(), simulation.player(), simulation.tick(), camera);
+        abyss::draw_frame(simulation.world(), simulation.leader(), simulation.tick(), camera);
     }
 }

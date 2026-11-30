@@ -11,8 +11,11 @@
 namespace abyss {
 
 using AgentId = std::uint32_t;
+using ColonyId = std::uint32_t;
+inline constexpr ColonyId player_colony = 1;
+inline constexpr ColonyId schooling_colony = 2;
 
-enum class Species { player, schooling_fish };
+enum class Species { reef_swimmer, schooling_fish };
 
 struct SpeciesParameters {
     float max_speed;
@@ -37,6 +40,8 @@ struct Agent {
     float body_size;
     Vec2 facing{1.0F, 0.0F};
     std::uint64_t food_eaten = 0;
+    ColonyId colony = schooling_colony;
+    std::uint32_t birth_cooldown = 0;
     bool operator==(const Agent&) const = default;
 };
 
@@ -65,6 +70,8 @@ public:
     static constexpr double step_seconds = 1.0 / 60.0;
     static constexpr std::uint32_t default_seed = 20261130u;
     static constexpr float max_energy = 100.0F;
+    static constexpr std::size_t player_limit = 12;
+    static constexpr std::size_t world_limit = 100;
 
     explicit Simulation(std::uint32_t seed = default_seed);
     explicit Simulation(World world, std::uint32_t seed = default_seed);
@@ -72,17 +79,25 @@ public:
     void step(std::optional<Vec2> player_target = std::nullopt);
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
-    [[nodiscard]] const Agent& player() const noexcept;
+    [[nodiscard]] const Agent* leader() const noexcept;
+    [[nodiscard]] std::size_t population() const noexcept;
+    [[nodiscard]] bool game_over() const noexcept { return leader_id_ == 0; }
+    [[nodiscard]] bool reproduction_enabled() const noexcept { return reproduce_; }
+    void set_reproduction_enabled(bool enabled) noexcept { reproduce_ = enabled; }
 
 private:
     void update_food();
+    void update_population();
+    void update_leader() noexcept;
 
     World world_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
     std::vector<std::size_t> food_awards_;
     std::mt19937 respawn_random_;
-    std::size_t player_index_ = 0;
+    AgentId leader_id_ = 0;
+    std::uint64_t next_id_ = 1;
+    bool reproduce_ = true;
     std::uint64_t tick_ = 0;
 };
 
