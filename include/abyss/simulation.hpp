@@ -61,6 +61,12 @@ struct SpeciesParameters {
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
 [[nodiscard]] float depth_stress(Species species, float depth_fraction) noexcept;
 
+struct FoodTarget {
+    std::size_t slot;
+    std::uint64_t generation;
+    bool operator==(const FoodTarget&) const = default;
+};
+
 struct Agent {
     AgentId id;
     Species species;
@@ -80,6 +86,9 @@ struct Agent {
     std::uint32_t bite_ticks = 0;
     AgentId bite_target = 0;
     std::uint32_t retreat_ticks = 0;
+    std::uint32_t feed_cooldown = 0;
+    std::uint32_t fed_ticks = 0;
+    std::optional<FoodTarget> food_target = std::nullopt;
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
     [[nodiscard]] bool alive() const noexcept { return energy > 0.0F && health > 0.0F; }
     bool operator==(const Agent&) const = default;
@@ -89,6 +98,12 @@ struct BiteEvent {
     AgentId attacker;
     AgentId victim;
     float damage;
+};
+
+struct ScavengeEvent {
+    AgentId eater;
+    AgentId source;
+    float energy;
 };
 
 [[nodiscard]] float max_health(const Agent& agent) noexcept;
@@ -101,17 +116,34 @@ struct Food {
 
     Vec2 position;
     std::uint32_t cooldown_ticks = 0;
+    std::uint64_t generation = 1;
 
     [[nodiscard]] bool active() const noexcept { return cooldown_ticks == 0; }
     bool operator==(const Food&) const = default;
 };
+
+struct Carcass {
+    static constexpr std::uint32_t lifetime = 12 * 60;
+    AgentId source;
+    ColonyId colony;
+    Vec2 position;
+    float radius;
+    float energy;
+    std::uint32_t ticks_left = lifetime;
+    bool rewarded = false;
+    bool operator==(const Carcass&) const = default;
+};
+
+[[nodiscard]] bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept;
 
 struct World {
     Vec2 size;
     std::vector<Agent> agents;
     std::vector<Food> food{};
     bool replenish_npcs = false;
+    std::vector<Carcass> carcasses{};
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
+    [[nodiscard]] bool valid_food_target(FoodTarget target) const noexcept;
     bool operator==(const World&) const = default;
 };
 
@@ -149,6 +181,7 @@ public:
     static constexpr float max_energy = 100.0F;
     static constexpr std::size_t player_limit = 12;
     static constexpr std::size_t world_limit = 100;
+    static constexpr std::size_t carcass_limit = 48;
     static constexpr std::uint64_t evolution_cost = 4;
     static constexpr std::size_t survival_population = 3;
     static constexpr float survival_energy = 26.0F;
@@ -168,6 +201,7 @@ public:
     [[nodiscard]] bool reproduction_enabled() const noexcept { return reproduce_; }
     void set_reproduction_enabled(bool enabled) noexcept { reproduce_ = enabled; }
     [[nodiscard]] std::uint64_t evolution_points() const noexcept { return evolution_points_; }
+    [[nodiscard]] bool evolution_complete() const noexcept;
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade) noexcept;
     [[nodiscard]] const EvolutionEffects& effects_for(const Agent& agent) const noexcept;
@@ -175,6 +209,7 @@ public:
     [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
+    [[nodiscard]] const std::vector<ScavengeEvent>& last_scavenges() const noexcept { return scavenges_; }
     [[nodiscard]] AgentId attack_target() const noexcept { return attack_target_; }
     [[nodiscard]] ColonyIntent colony_intent() const noexcept;
     [[nodiscard]] bool order_attack(AgentId target) noexcept;
@@ -187,6 +222,8 @@ private:
     };
     void resolve_combat();
     void recover_health() noexcept;
+    void update_carcasses();
+    void earn_evolution(std::size_t points) noexcept;
     void update_food();
     void update_population();
     void replenish_population();
@@ -199,6 +236,8 @@ private:
     std::vector<FoodAward> food_awards_;
     std::vector<BiteEvent> bites_;
     std::vector<float> damage_;
+    std::vector<unsigned> reservations_;
+    std::vector<ScavengeEvent> scavenges_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
     AgentId attack_target_ = 0;

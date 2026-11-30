@@ -33,6 +33,15 @@ std::span<const Upgrade> Simulation::evolution_options() const noexcept {
     return offers[evolution_tier_];
 }
 
+bool Simulation::evolution_complete() const noexcept {
+    return evolution_tier_ >= offers.size();
+}
+
+void Simulation::earn_evolution(std::size_t points) noexcept {
+    const auto remaining = (offers.size() - evolution_tier_) * evolution_cost;
+    evolution_points_ += std::min<std::uint64_t>(points, remaining - evolution_points_);
+}
+
 bool Simulation::choose_upgrade(Upgrade upgrade) noexcept {
     const auto available = evolution_options();
     if (std::ranges::find(available, upgrade) == available.end()) {

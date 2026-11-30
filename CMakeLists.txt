@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
-    src/evolution.cpp src/progress.cpp)
+    src/evolution.cpp src/progress.cpp src/resources.cpp)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
 
@@ -18,7 +18,8 @@ if(BUILD_TESTING)
                                brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick
                                feeding_growth feeding_contention food_regeneration long_running_world
                                colony_lifecycle leader_succession ocean_zones hunting_and_fleeing predation_contention
-                               shared_evolution colony_controls deep_survival bite_geometry cooperative_combat)
+                               shared_evolution colony_controls deep_survival bite_geometry cooperative_combat
+                               shared_resources forage_reservations)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
     endforeach()
 endif()

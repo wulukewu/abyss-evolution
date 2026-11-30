@@ -1,0 +1,76 @@
+#include "abyss/simulation.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <tuple>
+
+namespace abyss {
+
+bool World::valid_food_target(FoodTarget target) const noexcept {
+    return target.slot < food.size() && food[target.slot].active() && food[target.slot].generation == target.generation;
+}
+
+bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept {
+    return agent.alive() && agent.colony != carcass.colony && carcass.energy > 0.0F && carcass.ticks_left != 0;
+}
+
+void Simulation::update_carcasses() {
+    scavenges_.clear();
+    for (Carcass& carcass : world_.carcasses) {
+        --carcass.ticks_left;
+        while (carcass.energy > 0.0F && carcass.ticks_left != 0) {
+            Agent* winner = nullptr;
+            std::tuple<float, double, AgentId> best{};
+            for (Agent& agent : next_agents_) {
+                if (!can_scavenge(agent, carcass) || agent.feed_cooldown != 0 || agent.energy >= 96.0F) {
+                    continue;
+                }
+                const auto body = fish_geometry(agent.pose());
+                const double reach = body.body_radius + carcass.radius;
+                if (body_distance_squared(carcass.position, body) > reach * reach) {
+                    continue;
+                }
+                const auto priority = std::tuple{agent.energy, length_squared(carcass.position - agent.position), agent.id};
+                if (!winner || priority < best) {
+                    winner = &agent;
+                    best = priority;
+                }
+            }
+            if (!winner) {
+                break;
+            }
+            const float energy = std::min({14.0F, carcass.energy, max_energy - winner->energy});
+            carcass.energy -= energy;
+            winner->energy += energy;
+            winner->body_size = std::min(species_parameters(winner->species).max_body_size,
+                                          winner->body_size + energy * 0.035F);
+            winner->feed_cooldown = 27;
+            winner->fed_ticks = 16;
+            ++winner->food_eaten;
+            scavenges_.push_back({winner->id, carcass.source, energy});
+            if (!carcass.rewarded && winner->colony == player_colony) {
+                earn_evolution(1);
+                carcass.rewarded = true;
+            }
+        }
+    }
+    std::erase_if(world_.carcasses, [](const Carcass& carcass) {
+        return carcass.ticks_left == 0 || carcass.energy <= 0.0F;
+    });
+    // 死亡只在這一刻掃描一次；玩家或飢餓死亡不會產生資源。
+    for (const Agent& agent : next_agents_) {
+        if (world_.carcasses.size() >= carcass_limit) {
+            break;
+        }
+        if (agent.health <= 0.0F && agent.energy > 0.0F && agent.colony != player_colony) {
+            // 僅這一批的傷害所造成的死亡可產生新資源。
+            const auto index = static_cast<std::size_t>(&agent - next_agents_.data());
+            if (damage_[index] > 0.0F) {
+                const float radius = std::clamp(agent.body_size * 0.43F, 7.0F, 15.0F);
+                world_.carcasses.push_back({agent.id, agent.colony, agent.position, radius, 12.0F + agent.body_size * 3.0F});
+            }
+        }
+    }
+}
+
+}  // namespace abyss

@@ -91,6 +91,9 @@ void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
     if (agent.bite_ticks != 0) {
         DrawCircleV(draw_position(geometry.mouth), geometry.mouth_radius, Color{255, 226, 149, 255});
     }
+    if (agent.fed_ticks != 0) {
+        DrawCircleLinesV(draw_position(geometry.mouth), geometry.mouth_radius + 2.0F, Color{142, 242, 189, 255});
+    }
     DrawLineEx(point(-0.48F, 0.15F), point(0.44F, 0.22F), 1.4F, Fade(deep_water, 0.42F));
     DrawCircleV(point(0.62F, -0.13F), std::max(1.3F, agent.body_size * 0.12F), deep_water);
 }
@@ -172,6 +175,14 @@ void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zon
     draw_water_marks(view);
     draw_world_edge(world, view);
 
+    for (const Carcass& carcass : world.carcasses) {
+        const Vector2 center = draw_position(carcass.position);
+        if (CheckCollisionCircleRec(center, carcass.radius + 9.0F, view)) {
+            DrawCircleV(center, carcass.radius + 5.0F, Color{200, 133, 73, 60});
+            DrawCircleV(center, carcass.radius, Color{242, 174, 97, 255});
+            DrawCircleLinesV(center, carcass.radius + 3.0F, Color{255, 216, 147, 255});
+        }
+    }
     for (const Food& food : world.food) {
         const Vector2 center = draw_position(food.position);
         if (food.active() && CheckCollisionCircleRec(center, Food::radius + 3.0F, view)) {
@@ -197,8 +208,9 @@ void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zon
         const float depth = world.depth_at(leader->position);
         DrawText(TextFormat("%s  /  %.0f%% depth", zone_parameters(zone_at(depth)).name, depth * 100.0F),
                  32, 146, 16, text);
-        DrawText(TextFormat("COLONY %zu  /  EP %llu  /  BREED %s", simulation.population(),
-                            static_cast<unsigned long long>(simulation.evolution_points()),
+        const char* evolution = simulation.evolution_complete() ? "EVOLVED" :
+            TextFormat("EP %llu", static_cast<unsigned long long>(simulation.evolution_points()));
+        DrawText(TextFormat("COLONY %zu  /  %s  /  BREED %s", simulation.population(), evolution,
                             simulation.reproduction_enabled() ? "ON" : "OFF"), 32, 168, 16, text);
         DrawText(simulation.regrouping() ? "REGROUP" : "FORAGE", 32, 190, 16, player_color);
         if (simulation.boosting()) {
