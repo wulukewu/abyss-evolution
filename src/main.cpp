@@ -77,12 +77,19 @@ int main() {
         BeginMode2D(camera);
         const auto& world = simulation.world();
         DrawRectangleLinesEx({0.0F, 0.0F, world.size.x, world.size.y}, 3.0F, DARKBLUE);
+        for (const auto& food : world.food) {
+            if (food.active()) {
+                DrawCircleV({food.position.x, food.position.y}, abyss::Food::radius, GOLD);
+            }
+        }
         for (const auto& agent : world.agents) {
             const Color color = agent.species == abyss::Species::player ? RAYWHITE : SKYBLUE;
             DrawCircleV({agent.position.x, agent.position.y}, agent.body_size, color);
         }
         EndMode2D();
         DrawText("Move the mouse to swim  /  Esc to quit", 24, 24, 20, RAYWHITE);
+        DrawText(TextFormat("Energy %0.1f  /  Size %0.1f", simulation.player().energy,
+                            simulation.player().body_size), 24, 56, 20, RAYWHITE);
         EndDrawing();
     }
 }

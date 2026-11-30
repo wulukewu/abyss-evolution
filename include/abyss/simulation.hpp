@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <random>
 #include <vector>
 
 namespace abyss {
@@ -18,6 +19,8 @@ struct SpeciesParameters {
     float max_acceleration;
     float initial_energy;
     float initial_size;
+    float max_body_size;
+    float metabolism_per_second;
     float cruise_speed = 0.0F;
     float perception_radius = 0.0F;
     float separation_radius = 0.0F;
@@ -33,12 +36,27 @@ struct Agent {
     float energy;
     float body_size;
     Vec2 facing{1.0F, 0.0F};
+    std::uint64_t food_eaten = 0;
     bool operator==(const Agent&) const = default;
+};
+
+struct Food {
+    static constexpr float radius = 4.0F;
+    static constexpr float energy_gain = 18.0F;
+    static constexpr float growth_gain = 1.6F;
+    static constexpr std::uint32_t respawn_ticks = 240;
+
+    Vec2 position;
+    std::uint32_t cooldown_ticks = 0;
+
+    [[nodiscard]] bool active() const noexcept { return cooldown_ticks == 0; }
+    bool operator==(const Food&) const = default;
 };
 
 struct World {
     Vec2 size;
     std::vector<Agent> agents;
+    std::vector<Food> food{};
     bool operator==(const World&) const = default;
 };
 
@@ -46,9 +64,10 @@ class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
     static constexpr std::uint32_t default_seed = 20261130u;
+    static constexpr float max_energy = 100.0F;
 
     explicit Simulation(std::uint32_t seed = default_seed);
-    explicit Simulation(World world);
+    explicit Simulation(World world, std::uint32_t seed = default_seed);
 
     void step(std::optional<Vec2> player_target = std::nullopt);
     [[nodiscard]] std::uint64_t tick() const noexcept;
@@ -56,9 +75,13 @@ public:
     [[nodiscard]] const Agent& player() const noexcept;
 
 private:
+    void update_food();
+
     World world_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
+    std::vector<std::size_t> food_awards_;
+    std::mt19937 respawn_random_;
     std::size_t player_index_ = 0;
     std::uint64_t tick_ = 0;
 };
