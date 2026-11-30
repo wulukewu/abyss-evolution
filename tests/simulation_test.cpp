@@ -69,9 +69,10 @@ void seeded_world() {
     std::ranges::reverse(reversed_world.agents);
     Simulation reversed(std::move(reversed_world));
     for (int step = 0; step < 300; ++step) {
-        first.step();
-        replay.step();
-        reversed.step();
+        const Vec2 aim{static_cast<float>((step * 53) % 2400), static_cast<float>((step * 37) % 1500)};
+        first.step(aim);
+        replay.step(aim);
+        reversed.step(aim);
     }
     require(first.world() == replay.world(), "A fixed number of ticks must replay identically");
     require(first.world() == reversed.world(), "Initial storage order must not change agent state");
@@ -102,6 +103,44 @@ void world_bounds() {
     throw std::runtime_error("Duplicate IDs must be rejected");
 }
 
+void player_movement() {
+    Simulation simulation(World{{10000.0F, 10000.0F}, {
+        fixture_agent(1, Species::player, {5000.0F, 5000.0F}),
+    }});
+    const auto& parameters = species_parameters(Species::player);
+    const Vec2 right{9000.0F, 5000.0F};
+    const Vec2 left{1000.0F, 5000.0F};
+    simulation.step(simulation.player().position + Vec2{1.0F, -1.0F});
+    require(simulation.player().velocity == Vec2{}, "A pointer near the player must not cause jitter");
+
+    for (int step = 0; step < 180; ++step) {
+        const Vec2 previous_velocity = simulation.player().velocity;
+        simulation.step(right);
+        const Vec2 velocity = simulation.player().velocity;
+        require(std::sqrt(length_squared(velocity - previous_velocity)) <=
+                    parameters.max_acceleration * Simulation::step_seconds + 0.001,
+                "Player acceleration must stay within its limit");
+        require(std::sqrt(length_squared(velocity)) <= parameters.max_speed + 0.001,
+                "Player speed must stay within its limit");
+    }
+    require(simulation.player().position.x > 5400.0F, "Player must move toward the pointer");
+    require(near(simulation.player().velocity.x, parameters.max_speed), "Player should approach cruise speed");
+
+    simulation.step(left);
+    require(simulation.player().velocity.x > 0.0F, "Opposite input must not reverse velocity instantly");
+    for (int step = 0; step < 120; ++step) {
+        simulation.step(left);
+    }
+    require(simulation.player().velocity.x < 0.0F && simulation.player().facing.x < 0.0F,
+            "Sustained opposite input must turn the player");
+    for (int step = 0; step < 180; ++step) {
+        simulation.step(simulation.player().position);
+    }
+    require(length_squared(simulation.player().velocity) < 0.001, "Aiming at the center must brake smoothly");
+    simulation.step(Vec2{std::numeric_limits<float>::infinity(), 0.0F});
+    require(is_finite(simulation.player().position), "Nonfinite input must not poison player state");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -112,6 +151,7 @@ constexpr TestCase cases[]{
     {"vector_math", vector_math},
     {"seeded_world", seeded_world},
     {"world_bounds", world_bounds},
+    {"player_movement", player_movement},
 };
 
 }  // namespace

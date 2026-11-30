@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace abyss {
@@ -28,6 +29,7 @@ struct Agent {
     Vec2 velocity;
     float energy;
     float body_size;
+    Vec2 facing{1.0F, 0.0F};
     bool operator==(const Agent&) const = default;
 };
 
@@ -45,7 +47,7 @@ public:
     explicit Simulation(std::uint32_t seed = default_seed);
     explicit Simulation(World world);
 
-    void step() noexcept;
+    void step(std::optional<Vec2> player_target = std::nullopt) noexcept;
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
     [[nodiscard]] const Agent& player() const noexcept;

@@ -47,6 +47,19 @@ void constrain_axis(float& position, float& velocity, float maximum) noexcept {
     }
 }
 
+Vec2 player_steering(const Agent& player, Vec2 target) noexcept {
+    constexpr double dead_zone = 7.0;
+    constexpr double slowdown_distance = 85.0;
+    constexpr float response = 6.0F;
+    const Vec2 offset = is_finite(target) ? target - player.position : Vec2{};
+    const double distance = std::sqrt(length_squared(offset));
+    const auto speed_fraction = static_cast<float>(
+        std::clamp((distance - dead_zone) / (slowdown_distance - dead_zone), 0.0, 1.0));
+    const Vec2 desired_velocity =
+        normalized(offset) * (species_parameters(player.species).max_speed * speed_fraction);
+    return (desired_velocity - player.velocity) * response;
+}
+
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
@@ -80,6 +93,7 @@ Simulation::Simulation(World world) : world_(std::move(world)) {
         }
 
         agent.velocity = limited(agent.velocity, species_parameters(agent.species).max_speed);
+        agent.facing = length_squared(agent.velocity) > 0.0 ? normalized(agent.velocity) : Vec2{1.0F, 0.0F};
         if (agent.species == Species::player) {
             player_index_ = index;
             ++player_count;
@@ -91,13 +105,23 @@ Simulation::Simulation(World world) : world_(std::move(world)) {
     next_agents_.resize(world_.agents.size());
 }
 
-void Simulation::step() noexcept {
+void Simulation::step(std::optional<Vec2> player_target) noexcept {
     constexpr float dt = static_cast<float>(step_seconds);
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
-        Agent next = world_.agents[index];
+        const Agent& current = world_.agents[index];
+        const auto& parameters = species_parameters(current.species);
+        const Vec2 steering = index == player_index_ && player_target
+            ? player_steering(current, *player_target)
+            : Vec2{};
+        Agent next = current;
+        const Vec2 acceleration = limited(steering, parameters.max_acceleration);
+        next.velocity = limited(current.velocity + acceleration * dt, parameters.max_speed);
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
         constrain_axis(next.position.y, next.velocity.y, world_.size.y);
+        if (length_squared(next.velocity) >= 1.0) {
+            next.facing = normalized(next.velocity);
+        }
         next_agents_[index] = next;
     }
 
