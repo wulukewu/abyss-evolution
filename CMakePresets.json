@@ -18,6 +18,14 @@
       }
     },
     {
+      "name": "headless-release",
+      "displayName": "Headless Release",
+      "inherits": "headless-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
       "name": "desktop-debug",
       "displayName": "Desktop Debug",
       "inherits": "headless-debug",
@@ -32,6 +40,10 @@
       "configurePreset": "headless-debug"
     },
     {
+      "name": "headless-release",
+      "configurePreset": "headless-release"
+    },
+    {
       "name": "desktop-debug",
       "configurePreset": "desktop-debug"
     }
@@ -42,6 +54,11 @@
       "configurePreset": "headless-debug",
       "output": { "outputOnFailure": true },
       "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "headless-release",
+      "inherits": "headless-debug",
+      "configurePreset": "headless-release"
     },
     {
       "name": "desktop-debug",

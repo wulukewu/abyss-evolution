@@ -1,24 +1,135 @@
 #include "abyss/simulation.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
 
-int main() {
-    abyss::Simulation simulation;
+namespace {
+
+using namespace abyss;
+
+void require(bool condition, const char* message) {
+    if (!condition) {
+        throw std::runtime_error(message);
+    }
+}
+
+bool near(double left, double right, double tolerance = 0.001) {
+    return std::abs(left - right) <= tolerance;
+}
+
+Agent fixture_agent(AgentId id, Species species, Vec2 position, Vec2 velocity = {}) {
+    const auto& parameters = species_parameters(species);
+    return {id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+}
+
+void simulation_tick() {
+    Simulation simulation;
     for (std::uint64_t expected_tick = 1; expected_tick <= 120; ++expected_tick) {
         simulation.step();
-        if (simulation.tick() != expected_tick) {
-            std::cerr << "Expected tick " << expected_tick << ", got " << simulation.tick() << '\n';
+        require(simulation.tick() == expected_tick, "A step must advance exactly one tick");
+    }
+    require(Simulation{}.tick() == 0, "A fresh simulation must start at tick zero");
+
+    Simulation moving(World{{200.0F, 200.0F}, {
+        fixture_agent(1, Species::player, {50.0F, 50.0F}, {60.0F, 0.0F}),
+    }});
+    moving.step();
+    require(near(moving.player().position.x, 51.0), "Velocity must be integrated at 1/60 s");
+}
+
+void vector_math() {
+    const Vec2 vector{3.0F, 4.0F};
+    require(vector + Vec2{2.0F, -4.0F} == Vec2{5.0F, 0.0F}, "Vector addition is incorrect");
+    require(vector - Vec2{1.0F, 2.0F} == Vec2{2.0F, 2.0F}, "Vector subtraction is incorrect");
+    require(vector * 2.0F == Vec2{6.0F, 8.0F}, "Vector scaling is incorrect");
+    require(near(length_squared(vector), 25.0), "Squared length is incorrect");
+    require(near(normalized(vector).x, 0.6) && near(normalized(vector).y, 0.8), "Unit vector is incorrect");
+    require(normalized({}) == Vec2{} && limited({}, 2.0F) == Vec2{}, "Zero must stay zero");
+    require(limited(vector, 7.0F) == vector, "Limiting a short vector must leave it unchanged");
+    const float largest = std::numeric_limits<float>::max();
+    require(near(length_squared(limited({largest, largest}, 2.0F)), 4.0), "Large finite vectors must clamp safely");
+    require(!is_finite({largest, std::numeric_limits<float>::infinity()}), "Infinity must be rejected");
+    require(normalized({std::numeric_limits<float>::quiet_NaN(), 0.0F}) == Vec2{}, "NaN must not normalize");
+}
+
+void seeded_world() {
+    Simulation first(42);
+    Simulation replay(42);
+    require(first.world() == replay.world(), "Identical seeds must generate identical fixtures");
+    require(first.world() != Simulation(43).world(), "A different seed must change the fixture");
+
+    World reversed_world = first.world();
+    std::ranges::reverse(reversed_world.agents);
+    Simulation reversed(std::move(reversed_world));
+    for (int step = 0; step < 300; ++step) {
+        first.step();
+        replay.step();
+        reversed.step();
+    }
+    require(first.world() == replay.world(), "A fixed number of ticks must replay identically");
+    require(first.world() == reversed.world(), "Initial storage order must not change agent state");
+
+    AgentId previous_id = 0;
+    for (const Agent& agent : first.world().agents) {
+        require(agent.id > previous_id, "Agents must keep unique ordered IDs");
+        previous_id = agent.id;
+    }
+}
+
+void world_bounds() {
+    const Agent player = fixture_agent(1, Species::player, {20.0F, 5.0F}, {120.0F, 60.0F});
+    const Agent fish = fixture_agent(2, Species::schooling_fish, {0.0F, 19.5F}, {-60.0F, 100.0F});
+    Simulation simulation(World{{20.0F, 20.0F}, {player, fish}});
+    simulation.step();
+
+    require(simulation.player().position == Vec2{20.0F, 6.0F}, "Player must slide along the right wall");
+    require(simulation.player().velocity == Vec2{0.0F, 60.0F}, "Wall must cancel outward velocity only");
+    require(simulation.world().agents[1].position == Vec2{0.0F, 20.0F}, "NPC must stay inside a corner");
+    require(simulation.world().agents[1].velocity == Vec2{}, "Both outward components must be cleared");
+
+    try {
+        const Simulation invalid(World{{20.0F, 20.0F}, {player, player}});
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    throw std::runtime_error("Duplicate IDs must be rejected");
+}
+
+struct TestCase {
+    std::string_view name;
+    void (*run)();
+};
+
+constexpr TestCase cases[]{
+    {"simulation_tick", simulation_tick},
+    {"vector_math", vector_math},
+    {"seeded_world", seeded_world},
+    {"world_bounds", world_bounds},
+};
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    bool matched = false;
+    for (const auto& test : cases) {
+        if (argc != 1 && test.name != argv[1]) {
+            continue;
+        }
+        matched = true;
+        try {
+            test.run();
+            std::cout << test.name << " passed\n";
+        } catch (const std::exception& error) {
+            std::cerr << test.name << ": " << error.what() << '\n';
             return EXIT_FAILURE;
         }
     }
-
-    const abyss::Simulation fresh_simulation;
-    if (fresh_simulation.tick() != 0) {
-        std::cerr << "A new simulation must start at tick 0\n";
-        return EXIT_FAILURE;
-    }
-
-    std::cout << "Simulation tick smoke test passed (0 through 120)\n";
+    return matched ? EXIT_SUCCESS : EXIT_FAILURE;
 }
