@@ -16,7 +16,7 @@ namespace {
 
 constexpr int window_width = 960;
 constexpr int window_height = 600;
-enum class Demo { none, midnight, extinction };
+enum class Demo { none, midnight, extinction, combat };
 
 class GameWindow {
 public:
@@ -40,6 +40,22 @@ abyss::Simulation start_run(Demo demo) {
         return abyss::Simulation{};
     }
     using namespace abyss;
+    if (demo == Demo::combat) {
+        World world{{1600, 1100}, {}};
+        for (const Vec2 position : std::array{Vec2{405, 367}, Vec2{448, 317}, Vec2{453, 412},
+                                               Vec2{478, 348}, Vec2{418, 415}}) {
+            Agent fish{static_cast<AgentId>(world.agents.size() + 1), Species::reef_swimmer,
+                       position, {}, 88.0F, 15.0F};
+            fish.colony = player_colony;
+            world.agents.push_back(fish);
+        }
+        Agent apex{90, Species::apex_predator, {562, 365}, {-30, 9}, 69.0F, 32.0F};
+        apex.colony = apex_colony;
+        world.agents.push_back(apex);
+        Simulation simulation(std::move(world));
+        simulation.set_reproduction_enabled(false);
+        return simulation;
+    }
     World world{{2400.0F, 1800.0F}, {}};
     world.agents.push_back({1, Species::reef_swimmer, {1200.0F, 1520.0F}, {}, 0.01F, 14.0F});
     world.agents.back().colony = player_colony;
@@ -110,14 +126,23 @@ abyss::UiAction keyboard_action(abyss::Menu menu) {
 int main(int argc, char** argv) {
     using namespace abyss;
     Demo demo = Demo::none;
-    if (argc == 2 && std::string_view(argv[1]) == "--demo=midnight") {
-        demo = Demo::midnight;
-    } else if (argc == 2 && std::string_view(argv[1]) == "--demo=extinction") {
-        demo = Demo::extinction;
-    } else if (argc != 1) {
-        std::cerr << "Usage: abyss [--demo=midnight | --demo=extinction]\n";
-        return EXIT_FAILURE;
+    bool trace = false;
+    for (int index = 1; index < argc; ++index) {
+        const std::string_view argument(argv[index]);
+        if (argument == "--trace" && !trace) {
+            trace = true;
+        } else if (argument == "--demo=midnight" && demo == Demo::none) {
+            demo = Demo::midnight;
+        } else if (argument == "--demo=extinction" && demo == Demo::none) {
+            demo = Demo::extinction;
+        } else if (argument == "--demo=combat" && demo == Demo::none) {
+            demo = Demo::combat;
+        } else {
+            std::cerr << "Usage: abyss [--demo=midnight|--demo=extinction|--demo=combat] [--trace]\n";
+            return EXIT_FAILURE;
+        }
     }
+    if (trace) std::cout << std::unitbuf;
     const GameWindow window;
     if (!IsWindowReady()) {
         return EXIT_FAILURE;
@@ -136,8 +161,11 @@ int main(int argc, char** argv) {
     bool confirm_restart = false;
     bool hitboxes = false;
     bool previously_focused = false;
+    bool wait_for_right_release = false;
     std::string message;
     double message_until = 0.0;
+    std::uint64_t last_trace = 0;
+    Menu last_traced_menu = Menu::playing;
     const auto tell = [&](const char* text) {
         message = text;
         message_until = GetTime() + 2.0;
@@ -155,22 +183,25 @@ int main(int argc, char** argv) {
         if (!focused && previously_focused) {
             paused = true;
             confirm_restart = false;
-            simulation.clear_attack();
+            simulation.clear_player_commands();
             boost_requested = false;
             accumulator = 0.0;
             tell("Focus lost: paused and hunt cleared");
+            if (trace) std::cout << "focus lost tick=" << simulation.tick() << " target=0\n";
         }
         previously_focused = focused;
         const Vector2 mouse = GetMousePosition();
         const Menu menu = current_menu();
+        if (menu != Menu::playing || !focused) {
+            wait_for_right_release = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+        } else if (!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            wait_for_right_release = false;
+        }
         const UiLayout buttons = layout(menu, simulation);
         const Button* hovered_button = buttons.hovered(mouse);
         const bool clicked = focused && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
         const UiAction action = clicked && hovered_button ? hovered_button->action
             : focused ? keyboard_action(menu) : UiAction::none;
-        if (action == UiAction::quit) {
-            break;
-        }
         if (focused && IsKeyPressed(KEY_F)) {
             hitboxes = !hitboxes;
         }
@@ -193,6 +224,7 @@ int main(int argc, char** argv) {
             paused = false;
             confirm_restart = false;
             tell("New colony");
+            last_trace = 0;
             break;
         case UiAction::choice1:
         case UiAction::choice2:
@@ -208,6 +240,14 @@ int main(int argc, char** argv) {
         case UiAction::quit:
             break;
         }
+        if (trace && action != UiAction::none) {
+            std::cout << "ui " << static_cast<int>(action) << " tick=" << simulation.tick()
+                      << " target=" << simulation.attack_target() << " breeding=" << simulation.reproduction_enabled()
+                      << " points=" << simulation.evolution_points() << '\n';
+        }
+        if (action == UiAction::quit) {
+            break;
+        }
         const double frame_seconds = GetFrameTime();
         const double elapsed = std::isfinite(frame_seconds)
             ? std::clamp(frame_seconds, 0.0, max_steps_per_frame * step_seconds)
@@ -218,17 +258,21 @@ int main(int argc, char** argv) {
         };
         if (menu == Menu::playing && action == UiAction::none && focused) {
             const bool has_mouse = mouse_in_world();
-            const bool regroup = has_mouse && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+            const bool regroup = has_mouse && !wait_for_right_release && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
             if (regroup && simulation.attack_target()) {
                 simulation.clear_attack();
                 tell("Hunt withdrawn");
+                if (trace) std::cout << "order withdraw tick=" << simulation.tick() << '\n';
             } else if (clicked && has_mouse && !regroup) {
                 const AgentId id = pick_fish(simulation.world(), mouse, camera);
                 if (id == 0) {
                     if (simulation.attack_target()) tell("Hunt cleared");
                     simulation.clear_attack();
+                    if (trace) std::cout << "order clear tick=" << simulation.tick() << '\n';
                 } else if (simulation.order_attack(id)) {
                     tell("Hunt ordered: steer your leader mouth-first");
+                    if (trace) std::cout << "order attack target=" << id << " tick=" << simulation.tick()
+                                         << " zoom=" << camera.zoom << '\n';
                 } else {
                     const Agent* fish = simulation.find_agent(id);
                     tell(fish && fish->colony == player_colony ? "That fish is in your colony" : "Target out of command range");
@@ -240,10 +284,32 @@ int main(int argc, char** argv) {
             for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds && simulation.leader() &&
                                 simulation.evolution_options().empty(); ++steps) {
                 const AgentId previous_leader = simulation.leader()->id;
+                const AgentId previous_target = simulation.attack_target();
+                const bool was_boosting = simulation.boosting();
                 simulation.step(PlayerInput{has_mouse ? Vec2{aim.x, aim.y} : simulation.leader()->position,
                                             boost_requested, regroup});
+                if (previous_target != 0 && simulation.attack_target() == 0) {
+                    const auto& carcasses = simulation.world().carcasses;
+                    tell(std::ranges::find(carcasses, previous_target, &Carcass::source) != carcasses.end()
+                         ? "Prey down: swim to the carcass to feed"
+                         : "Hunt ended: target lost");
+                }
+                if (trace) {
+                    if (!was_boosting && simulation.boosting()) {
+                        std::cout << "boost tick=" << simulation.tick() << '\n';
+                    }
+                    for (const auto& bite : simulation.last_bites()) {
+                        std::cout << "bite tick=" << simulation.tick() << " attacker=" << bite.attacker
+                                  << " victim=" << bite.victim << " damage=" << bite.damage << '\n';
+                    }
+                    for (const auto& meal : simulation.last_scavenges()) {
+                        std::cout << "meal tick=" << simulation.tick() << " eater=" << meal.eater
+                                  << " source=" << meal.source << " energy=" << meal.energy << '\n';
+                    }
+                }
                 if (simulation.leader() && simulation.leader()->id != previous_leader) {
                     tell("A surviving member is now leading");
+                    if (trace) std::cout << "successor tick=" << simulation.tick() << " leader=" << simulation.leader()->id << '\n';
                 }
                 boost_requested = false;
                 accumulator -= step_seconds;
@@ -266,6 +332,26 @@ int main(int argc, char** argv) {
         }
 
         const Menu visible_menu = current_menu();
+        if (trace && visible_menu != last_traced_menu) {
+            last_traced_menu = visible_menu;
+            std::cout << "menu " << static_cast<int>(visible_menu) << " tick=" << simulation.tick()
+                      << " survival=" << simulation.progress().midnight_ticks << '\n';
+        }
+        if (trace && simulation.tick() >= last_trace + 4) {
+            last_trace = simulation.tick();
+            if (const Agent* known_prey = simulation.find_agent(90); known_prey && demo == Demo::combat) {
+                const auto point = GetWorldToScreen2D({known_prey->position.x, known_prey->position.y}, camera);
+                std::cout << "prey " << last_trace << ' ' << static_cast<int>(point.x) << ' '
+                          << static_cast<int>(point.y) << ' ' << known_prey->health << '\n';
+            }
+            if (const Agent* leader = simulation.leader()) {
+                std::cout << "state tick=" << last_trace << " colony=" << simulation.population()
+                          << " fed=" << leader->food_eaten << " target=" << simulation.attack_target()
+                          << " intent=" << static_cast<int>(simulation.colony_intent())
+                          << " survival=" << simulation.progress().midnight_ticks
+                          << " leader=" << leader->id << " hp=" << leader->health << '\n';
+            }
+        }
         const AgentId hover = visible_menu == Menu::playing && mouse_in_world()
             ? pick_fish(simulation.world(), mouse, camera) : 0;
         const Agent* fish = simulation.find_agent(hover);

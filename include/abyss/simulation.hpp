@@ -214,6 +214,11 @@ public:
     [[nodiscard]] ColonyIntent colony_intent() const noexcept;
     [[nodiscard]] bool order_attack(AgentId target) noexcept;
     void clear_attack() noexcept { attack_target_ = 0; }
+    void clear_player_commands() noexcept {
+        clear_attack();
+        regroup_ = false;
+        boost_ticks_ = 0;
+    }
 
 private:
     struct FoodAward {
