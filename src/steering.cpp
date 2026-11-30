@@ -21,19 +21,6 @@ Vec2 swim_in_direction(const Agent& agent, Vec2 direction, float speed) noexcept
 
 }  // namespace
 
-bool can_prey_on(const Agent& predator, const Agent& prey, float colony_defense) noexcept {
-    if (predator.id == prey.id || predator.colony == prey.colony || predator.energy <= 0.0F || prey.energy <= 0.0F) {
-        return false;
-    }
-    const float size = prey.body_size * (prey.colony == player_colony ? colony_defense : 1.0F);
-    if (predator.species == Species::hunter) {
-        return (prey.species == Species::reef_swimmer || prey.species == Species::schooling_fish)
-            && predator.body_size >= size * 1.25F;
-    }
-    return predator.species == Species::apex_predator && prey.species != Species::apex_predator
-        && predator.body_size >= size * 1.16F;
-}
-
 Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexcept {
     constexpr double dead_zone = 7.0;
     constexpr double slowdown_distance = 85.0;
@@ -60,11 +47,12 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     double prey_distance = radius_squared;
     for (const Agent& other : world.agents) {
         const double distance = length_squared(other.position - agent.position);
-        if (distance < threat_distance && can_prey_on(other, agent, colony_effects.defense)) {
+        if (distance < threat_distance && other.species != Species::reef_swimmer &&
+            can_bite(other, agent) && other.body_size >= agent.body_size * 0.80F) {
             threat = &other;
             threat_distance = distance;
         }
-        if (distance < prey_distance && can_prey_on(agent, other, colony_effects.defense)) {
+        if (distance < prey_distance && agent.species != Species::reef_swimmer && can_bite(agent, other)) {
             prey = &other;
             prey_distance = distance;
         }
@@ -75,7 +63,7 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
         return {swim_in_direction(agent, away, max_speed), Behavior::flee};
     }
     if (prey && !falling_in && agent.bite_cooldown == 0 && agent.energy < 94.0F) {
-        return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt};
+        return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt, prey->id};
     }
 
     find_neighbors_brute_force(world.agents, agent, radius, neighbors);

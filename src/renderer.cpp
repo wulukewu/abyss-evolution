@@ -66,8 +66,9 @@ void draw_world_edge(const World& world, Rectangle view) {
 
 void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
     const Color body = agent.colony == player_colony ? player_color : schooling_color;
-    const Color fish_color = agent.species == Species::apex_predator ? Color{229, 103, 188, 255}
+    const Color normal = agent.species == Species::apex_predator ? Color{229, 103, 188, 255}
                            : agent.species == Species::hunter ? Color{245, 123, 96, 255} : body;
+    const Color fish_color = agent.hurt_ticks != 0 ? ColorLerp(normal, RAYWHITE, 0.55F) : normal;
     const Vec2 side{-agent.facing.y, agent.facing.x};
     const auto point = [&](float forward, float across) {
         return draw_position(agent.position + (agent.facing * forward + side * across) * agent.body_size);
@@ -83,12 +84,13 @@ void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
 
     DrawTriangle(point(-0.65F, 0.0F), point(-1.72F, -0.54F + tail_swing),
                  point(-1.72F, 0.54F + tail_swing), Fade(fish_color, 0.78F));
-    const std::array body_points{
-        point(0.0F, 0.0F), point(1.15F, 0.0F), point(0.54F, -0.55F), point(-0.25F, -0.65F),
-        point(-0.96F, -0.28F), point(-0.96F, 0.28F), point(-0.25F, 0.65F), point(0.54F, 0.55F),
-        point(1.15F, 0.0F),
-    };
-    DrawTriangleFan(body_points.data(), static_cast<int>(body_points.size()), fish_color);
+    const auto geometry = fish_geometry(agent.pose());
+    DrawLineEx(draw_position(geometry.back), draw_position(geometry.front), geometry.body_radius * 2.0F, fish_color);
+    DrawCircleV(draw_position(geometry.back), geometry.body_radius, fish_color);
+    DrawCircleV(draw_position(geometry.front), geometry.body_radius, fish_color);
+    if (agent.bite_ticks != 0) {
+        DrawCircleV(draw_position(geometry.mouth), geometry.mouth_radius, Color{255, 226, 149, 255});
+    }
     DrawLineEx(point(-0.48F, 0.15F), point(0.44F, 0.22F), 1.4F, Fade(deep_water, 0.42F));
     DrawCircleV(point(0.62F, -0.13F), std::max(1.3F, agent.body_size * 0.12F), deep_water);
 }

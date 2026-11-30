@@ -68,6 +68,7 @@ Agent make_agent(AgentId id, Species species, ColonyId colony, Vec2 position, Ve
     const auto& parameters = species_parameters(species);
     Agent agent{id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
     agent.colony = colony;
+    agent.health = max_health(agent);
     return agent;
 }
 
@@ -190,7 +191,20 @@ Simulation::Simulation(World world, std::uint32_t seed)
         }
 
         agent.velocity = limited(agent.velocity, parameters.max_speed);
-        agent.facing = length_squared(agent.velocity) > 0.0 ? normalized(agent.velocity) : Vec2{1.0F, 0.0F};
+        if (length_squared(agent.velocity) > 0.0) {
+            agent.facing = normalized(agent.velocity);
+        } else {
+            agent.facing = normalized(agent.facing);
+            if (agent.facing == Vec2{}) {
+                agent.facing = {1.0F, 0.0F};
+            }
+        }
+        if (agent.health == -1.0F) {
+            agent.health = max_health(agent);
+        }
+        if (!std::isfinite(agent.health) || agent.health < 0.0F || agent.health > max_health(agent)) {
+            throw std::invalid_argument("Agent health is outside its allowed range");
+        }
     }
     update_leader();
     if (game_over()) {
@@ -206,7 +220,8 @@ Simulation::Simulation(World world, std::uint32_t seed)
     next_agents_.reserve(world_limit);
     neighbors_.reserve(world_limit);
     food_awards_.reserve(world_limit);
-    predation_claims_.reserve(world_limit);
+    bites_.reserve(world_limit);
+    damage_.reserve(world_limit);
 }
 
 void Simulation::update_food() {
@@ -227,7 +242,7 @@ void Simulation::update_food() {
             const Agent& agent = next_agents_[index];
             const double distance = length_squared(agent.position - food.position);
             const double reach = agent.body_size + Food::radius;
-            if (agent.energy > 0.0F && distance <= reach * reach && distance < best_distance) {
+            if (agent.alive() && distance <= reach * reach && distance < best_distance) {
                 winner = index;
                 best_distance = distance;
             }
@@ -255,7 +270,7 @@ void Simulation::update_food() {
 }
 
 void Simulation::update_population() {
-    std::erase_if(next_agents_, [](const Agent& agent) { return agent.energy <= 0.0F; });
+    std::erase_if(next_agents_, [](const Agent& agent) { return !agent.alive(); });
     auto players = static_cast<std::size_t>(std::ranges::count(next_agents_, player_colony, &Agent::colony));
 
     const std::size_t parent_count = next_agents_.size();
@@ -265,6 +280,7 @@ void Simulation::update_population() {
         const auto& parameters = species_parameters(parent.species);
         const auto& effects = effects_for(parent);
         if (parent.birth_cooldown != 0 || parent.energy < effects.birth_threshold ||
+            parent.health < max_health(parent) * 0.50F ||
             parent.body_size < parameters.initial_size + 2.0F ||
             (is_player && (!reproduce_ || players >= player_limit)) ||
             next_id_ > std::numeric_limits<AgentId>::max()) {
@@ -365,6 +381,7 @@ void Simulation::step(const PlayerInput& input) {
         }
         Agent next = current;
         next.behavior = steering.behavior;
+        next.bite_target = steering.bite_target;
         const float acceleration_limit = parameters.max_acceleration * effects.acceleration * (boost ? 1.9F : 1.0F);
         const Vec2 acceleration = limited(steering.acceleration, acceleration_limit);
         next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
@@ -384,11 +401,21 @@ void Simulation::step(const PlayerInput& input) {
         if (next.bite_cooldown > 0) {
             --next.bite_cooldown;
         }
+        if (next.recovery_delay > 0) {
+            --next.recovery_delay;
+        }
+        if (next.hurt_ticks > 0) {
+            --next.hurt_ticks;
+        }
+        if (next.bite_ticks > 0) {
+            --next.bite_ticks;
+        }
         next_agents_[index] = next;
     }
 
-    resolve_predation();
+    resolve_combat();
     update_food();
+    recover_health();
     update_population();
     replenish_population();
     world_.agents.swap(next_agents_);
