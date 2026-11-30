@@ -33,6 +33,6 @@ if(ABYSS_BUILD_GAME)
     )
     FetchContent_MakeAvailable(raylib)
 
-    add_executable(abyss src/main.cpp)
+    add_executable(abyss src/main.cpp src/renderer.cpp)
     target_link_libraries(abyss PRIVATE abyss_core raylib)
 endif()
