@@ -1,6 +1,18 @@
 # Design specification
 
-Derived from the submitted proposal and approved discussion recorded in ai-memory. The game-wide sections describe the target design; the Phase 2 section records what the current prototype implements. Numeric values remain provisional.
+Derived from the submitted proposal and approved discussion recorded in ai-memory. Phase 3 records the current playable rules; Phase 2 below is historical. Numeric values remain provisional.
+
+## Phase 3 核心玩法
+
+- **族群：** 玩家開局為一隻礁魚。能量至少 86、體型比初始值多 2 且冷卻結束可繁殖；消耗 36 能量，其中 32 交給後代。父母與新生個體各有 5 秒冷卻。己方上限 12，全世界上限 100。領頭死亡時取存活同族最低 ID；飢餓或捕食才會移除個體，全族滅絕才結束。
+- **海域：** 世界 `2400 × 1800`；日照帶為深度 `[0%, 38%)`、暮光帶 `[38%, 70%)`、午夜帶 `[70%, 100%]`。三帶食物槽為 115／75／45，能量獎勵為 18／25／38，冷卻 4 秒後在原區再生。深度壓力連續增加，超出物種耐受範圍再加額外成本；不同偏好不會擋住通行。
+- **生態：** 同物種且同族群才能群游。自主行為先考慮逃離威脅，再考慮追捕或集結，平時則巡航、找食物及跟隨領頭。獵魚需至少為獵物體型的 1.25 倍；頂級掠食者需 1.16 倍、也能獵食獵魚，且深海環境成本較低。咬到需相接在體型和的 0.72 倍以內；食物與捕食有各自的競爭裁決。每 8 秒只嘗試補充低於下限的野生物種，生成於偏好海域且離己方至少 310 單位。
+- **演化：** 每一次己方成功攝食給 1 EP。每次花 4 EP，共兩次三選一。第一組為機動（速度 ×1.18、加速度 ×1.12）、代謝（基本消耗 ×0.72）、感知（半徑 ×1.35）。第二組為繁殖（門檻 76、扣 30）、防禦（捕食者所需體型 ×1.20）、深海適應（深度壓力 ×0.45）。效果從族群讀取，不複製進個體；接管與新生個體同樣適用。
+- **控制與目標：** 加速花 7 能量、長 0.3 秒、啟動間隔至少 0.8 秒。放開右鍵後成員擴大找食範圍，按住則提高凝聚與跟隨。相機縮放範圍一般 0.76–1.0、午夜帶至少 0.85。午夜帶要維持含領頭的至少 3 隻健康成員（每隻能量 ≥26）連續 720 刻。進度未完成前失去資格即歸零；達成後保留紀錄、可繼續遊玩。
+
+### 後續調整（Polish Backlog）
+
+優先以 macOS 試玩校準群體跟隨、切換集結時的手感、能量密度及掠食壓力。視覺上可再區分掠食者輪廓、強化交棒與攝食回饋，並改善 HUD 與深度提示。原型目前仍使用固定起始配置、簡化圓形接觸和兩次演化；未做所有路線的難度平衡。
 
 ## Phase 2 原型設計
 
