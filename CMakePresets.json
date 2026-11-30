@@ -1,0 +1,52 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 22,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "headless-debug",
+      "displayName": "Headless Debug",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "ABYSS_BUILD_GAME": "OFF",
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "desktop-debug",
+      "displayName": "Desktop Debug",
+      "inherits": "headless-debug",
+      "cacheVariables": {
+        "ABYSS_BUILD_GAME": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "headless-debug",
+      "configurePreset": "headless-debug"
+    },
+    {
+      "name": "desktop-debug",
+      "configurePreset": "desktop-debug"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "headless-debug",
+      "configurePreset": "headless-debug",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    {
+      "name": "desktop-debug",
+      "inherits": "headless-debug",
+      "configurePreset": "desktop-debug"
+    }
+  ]
+}

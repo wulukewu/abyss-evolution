@@ -1,0 +1,34 @@
+cmake_minimum_required(VERSION 3.22)
+project(AbyssEvolution LANGUAGES CXX)
+
+option(ABYSS_BUILD_GAME "Build the raylib desktop application" OFF)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(abyss_core STATIC src/simulation.cpp)
+target_include_directories(abyss_core PUBLIC include)
+target_compile_features(abyss_core PUBLIC cxx_std_20)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(abyss_tests tests/simulation_test.cpp)
+    target_link_libraries(abyss_tests PRIVATE abyss_core)
+    add_test(NAME simulation_tick COMMAND abyss_tests)
+endif()
+
+if(ABYSS_BUILD_GAME)
+    enable_language(C)
+    include(FetchContent)
+    if(POLICY CMP0135)
+        cmake_policy(SET CMP0135 NEW)
+    endif()
+
+    FetchContent_Declare(raylib
+        URL https://codeload.github.com/raysan5/raylib/tar.gz/c1ab645ca298a2801097931d1079b10ff7eb9df8
+        URL_HASH SHA256=be3443c3fb97f7cbd18ae3f0ea2a73e6c1486128df33b639dce7e44070fc285d
+        TLS_VERIFY TRUE
+    )
+    FetchContent_MakeAvailable(raylib)
+
+    add_executable(abyss src/main.cpp)
+    target_link_libraries(abyss PRIVATE abyss_core raylib)
+endif()
