@@ -43,7 +43,7 @@ out=$(mktemp -d)
 for mode in normal midnight extinction combat orders; do
   xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
     bash tests/linux_gui.sh "$PWD/build/desktop-debug/abyss" "$out" "$mode" ||
-    { status=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$status" >&2; exit "$status"; }
+    { rc=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$rc" >&2; exit "$rc"; }
 done
 ```
 
