@@ -5,7 +5,7 @@ Phase 0 complete (proposal submitted); Phase 1 implementation awaits owner revie
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
 | 0 | Proposal/design | Submitted proposal | COMPLETE (user reported) |
-| 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac window test pending owner; build docs and CI | PASS_WITH_LIMITS — macOS window and owner review PENDING |
+| 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac window test pending owner; build docs and CI | PASS_WITH_LIMITS — hosted CI blocked; macOS window and owner review PENDING |
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | PENDING |
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | PENDING |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
@@ -20,7 +20,8 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 - VM 無圖形版：`cmake --preset headless-debug`、`cmake --build --preset headless-debug`、`ctest --preset headless-debug --output-on-failure`。清除 `DISPLAY`／`WAYLAND_DISPLAY` 並以 `unshare --user --map-root-user --net` 停用網路後，從乾淨副本建置及測試：1/1 通過，未建立 `_deps`。`ldd` 確認測試程式無圖形或音訊動態依賴。
 - 核心可獨立建置：以 `ABYSS_BUILD_GAME=OFF`、`BUILD_TESTING=OFF` 設定，執行 `cmake --build <build-dir> --target abyss_core` 通過。負向測試：將暫存副本的步進改為每次加 2，Release 的 CTest 如預期失敗（`Expected tick 1, got 2`，離開碼 8）。
 - Linux 桌面版：在 Ubuntu 24.04.5 LTS x86_64 容器（GCC 13.3.0、CMake／CTest 3.28.3、Ninja 1.11.1）執行 `cmake --preset desktop-debug`、`cmake --build --preset desktop-debug --parallel 4` 及 `ctest --preset desktop-debug --output-on-failure`，通過 1/1。另於停用容器網路時，以 Xvfb 和 Mesa llvmpipe 啟動 `./build/desktop-debug/abyss`，確認 800×450 視窗顯示專案標題及 `Core tick: 1`，送出 Esc 後正常退出（離開碼 0）。
-- GitHub Actions：Linux 無圖形版及 macOS arm64 桌面版建置與 CTest，實際執行結果見 PR 的 Checks。macOS 原生視窗的顯示與退出仍為 **PENDING**；請從 [README](../README.md) 的原生驗收步驟驗證。
+- GitHub Actions：[首次 PR 執行](https://github.com/wulukewu/abyss-evolution/actions/runs/46420883366)已觸發，但 GitHub 回報帳務或支出上限問題，兩個工作均未啟動。已在 Ubuntu 24.04.5 容器重現 Linux CI 的建置與測試指令（1/1 通過）；macOS arm64 建置與測試未驗證。
+- macOS 原生視窗的顯示與退出仍為 **PENDING**；請依 [README](../README.md) 的原生驗收步驟驗證。
 
 ## Course demo requirements (L10 p.6)
 
