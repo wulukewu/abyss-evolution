@@ -18,7 +18,7 @@ if(BUILD_TESTING)
                                brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick
                                feeding_growth feeding_contention food_regeneration long_running_world
                                colony_lifecycle leader_succession ocean_zones hunting_and_fleeing predation_contention
-                               shared_evolution colony_controls deep_survival bite_geometry)
+                               shared_evolution colony_controls deep_survival bite_geometry cooperative_combat)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
     endforeach()
 endif()

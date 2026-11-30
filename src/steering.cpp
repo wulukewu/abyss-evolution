@@ -19,6 +19,26 @@ Vec2 swim_in_direction(const Agent& agent, Vec2 direction, float speed) noexcept
     return (normalized(direction) * speed - agent.velocity) * 5.0F;
 }
 
+Steering approach_prey(const Agent& agent, const Agent& prey, float max_speed, Vec2 separation) {
+    const Vec2 to_prey = prey.position - agent.position;
+    Vec2 outward = normalized(to_prey) * -1.0F;
+    if (outward == Vec2{}) {
+        outward = agent.facing * -1.0F;
+    }
+    const Vec2 tangent{-outward.y, outward.x};
+    const float lane = agent.id % 2 == 0 ? 1.0F : -1.0F;
+    const double distance = std::sqrt(length_squared(to_prey));
+    const bool reorienting = agent.bite_cooldown > 12 && distance < 105.0;
+    const float reach = agent.body_size * 1.02F + prey.body_size * 0.63F;
+    const Vec2 aim = prey.position + limited(prey.velocity * 0.15F, 21.0F)
+        + outward * (reach + (reorienting ? 21.0F : 0.0F))
+        + tangent * (lane * (reorienting ? 19.0F : (distance > 105.0 ? 28.0F : 0.0F)));
+    const Vec2 desired = limited((aim - agent.position) * 5.0F + prey.velocity * 0.88F, max_speed);
+    const Vec2 look = distance < 105.0 && !reorienting ? to_prey : Vec2{};
+    return {(desired - agent.velocity) * 5.0F + limited(separation, 1.0F) * 145.0F,
+            Behavior::hunt, prey.id, look};
+}
+
 }  // namespace
 
 Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexcept {
@@ -33,7 +53,7 @@ Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexce
 }
 
 Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
-                              const EvolutionEffects& colony_effects, bool regroup,
+                              const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
                               std::vector<std::size_t>& neighbors) {
     const auto& parameters = species_parameters(agent.species);
     const bool in_colony = agent.colony == player_colony;
@@ -45,10 +65,16 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     const Agent* prey = nullptr;
     double threat_distance = radius_squared;
     double prey_distance = radius_squared;
+    Vec2 separation{};
+    std::uint32_t retreat_left = in_colony && ordered && agent.retreat_ticks != 0 ? agent.retreat_ticks - 1 : 0;
     for (const Agent& other : world.agents) {
         const double distance = length_squared(other.position - agent.position);
-        if (distance < threat_distance && other.species != Species::reef_swimmer &&
-            can_bite(other, agent) && other.body_size >= agent.body_size * 0.80F) {
+        const bool wounded_by_colony = other.species == Species::reef_swimmer &&
+            other.bite_target == agent.id && agent.health < max_health(agent) * 0.42F;
+        if (distance < threat_distance && (wounded_by_colony ||
+            (other.species != Species::reef_swimmer && other.body_size >= agent.body_size * 0.80F)) &&
+            can_bite(other, agent) &&
+            (!in_colony || !ordered || (other.id != ordered->id && distance < 115.0 * 115.0))) {
             threat = &other;
             threat_distance = distance;
         }
@@ -56,13 +82,32 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
             prey = &other;
             prey_distance = distance;
         }
+        if (in_colony && ordered && other.id != agent.id && other.colony == agent.colony && distance < 42.0 * 42.0) {
+            const Vec2 away = distance == 0.0 ? Vec2{agent.id < other.id ? -1.0F : 1.0F, 0.0F}
+                                             : normalized(agent.position - other.position);
+            separation = separation + away * (1.0F - static_cast<float>(std::sqrt(distance) / 42.0));
+        }
     }
     // 逃生是獨立的優先分支，避免凝聚、食物或跟隨力抵銷逃離方向。
     if (threat) {
         const Vec2 away = threat_distance == 0.0 ? agent.facing : agent.position - threat->position;
-        return {swim_in_direction(agent, away, max_speed), Behavior::flee};
+        return {swim_in_direction(agent, away, max_speed), Behavior::flee, 0, {}, in_colony && ordered ? 45u : 0u};
     }
-    if (prey && !falling_in && agent.bite_cooldown == 0 && agent.energy < 94.0F) {
+    if (in_colony && ordered && can_bite(agent, *ordered)) {
+        const bool critical = agent.health < max_health(agent) * 0.34F || agent.energy < 16.0F;
+        if (critical || agent.retreat_ticks != 0) {
+            // 低能量時可改找食物；重傷者至少先離開交戰距離。
+            const Vec2 away = agent.position - ordered->position;
+            retreat_left = critical ? 75u : retreat_left;
+            if (length_squared(away) < 150.0 * 150.0) {
+                return {swim_in_direction(agent, away == Vec2{} ? agent.facing : away, max_speed),
+                        Behavior::flee, 0, {}, retreat_left};
+            }
+        } else {
+            return approach_prey(agent, *ordered, max_speed, separation);
+        }
+    }
+    if (prey && !falling_in && agent.bite_cooldown == 0 && (agent.energy < 94.0F || agent.hurt_ticks != 0)) {
         return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt, prey->id};
     }
 
@@ -90,7 +135,7 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
                 Behavior::regroup};
     }
     if (in_colony && leader_distance > 240.0) {
-        return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow};
+        return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow, 0, {}, retreat_left};
     }
     const Food* food_target = nullptr;
     double food_distance = radius_squared * (in_colony ? 2.25 : 1.0);
@@ -103,10 +148,10 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     }
     if (food_target && agent.energy < 93.0F) {
         return {school + swim_in_direction(agent, food_target->position - agent.position,
-                                           max_speed * 0.8F), Behavior::forage};
+                                            max_speed * 0.8F), Behavior::forage, 0, {}, retreat_left};
     }
     if (in_colony) {
-        return {school + limited(toward_leader, 100.0F) * 2.0F, Behavior::follow};
+        return {school + limited(toward_leader, 100.0F) * 2.0F, Behavior::follow, 0, {}, retreat_left};
     }
     return {school, Behavior::wander};
 }

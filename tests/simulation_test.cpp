@@ -601,6 +601,79 @@ void bite_geometry() {
                 healing.leader()->energy < player.energy - 2.4F / 60.0F, "Recovery must cost energy");
 }
 
+void cooperative_combat() {
+    Agent leader = fixture_agent(1, Species::reef_swimmer, {405.0F, 360.0F});
+    leader.energy = 100.0F;
+    Agent prey = fixture_agent(20, Species::apex_predator, {460.0F, 360.0F});
+    prey.colony = apex_colony;
+    prey.energy = 72.0F;
+    prey.facing = {-1.0F, 0.0F};
+    const World solo_world{{1000.0F, 820.0F}, {leader, prey}};
+    World group_world = solo_world;
+    for (const Vec2 position : std::array{Vec2{460, 310}, Vec2{510, 360}, Vec2{460, 410}, Vec2{405, 400}}) {
+        Agent follower = leader;
+        follower.id = static_cast<AgentId>(group_world.agents.size());
+        follower.position = position;
+        follower.facing = normalized(prey.position - position);
+        group_world.agents.push_back(follower);
+    }
+    const auto hunt = [&](const World& world) {
+        Simulation simulation(world);
+        require(simulation.order_attack(prey.id), "A full-energy colony can order a hunt on a larger fish");
+        std::vector<AgentId> biters;
+        for (int tick = 0; tick < 360 && !simulation.game_over() && simulation.find_agent(prey.id); ++tick) {
+            simulation.step(simulation.find_agent(prey.id)->position);
+            for (const BiteEvent& bite : simulation.last_bites()) {
+                if (bite.victim == prey.id && std::ranges::find(biters, bite.attacker) == biters.end()) {
+                    biters.push_back(bite.attacker);
+                }
+            }
+        }
+        return std::pair{simulation.find_agent(prey.id) == nullptr, biters.size()};
+    };
+    const auto solo = hunt(solo_world);
+    const auto group = hunt(group_world);
+    require(!solo.first && group.first && group.second >= 2,
+            "Real individual mouth contacts must give the group an advantage over a solo fish");
+
+    Simulation commands(group_world);
+    require(!commands.order_attack(2) && commands.order_attack(prey.id), "Friendly targets must be rejected");
+    commands.step(PlayerInput{leader.position, false, true});
+    require(commands.attack_target() == 0 && commands.colony_intent() == ColonyIntent::regroup,
+            "Regroup must permanently cancel the attack order");
+    commands.step(leader.position);
+    require(commands.colony_intent() == ColonyIntent::forage, "Releasing regroup must not restore an old target");
+
+    group_world.agents[2].health = 2.0F;
+    group_world.agents[2].position.y -= 48.0F;
+    Simulation injured(group_world);
+    require(injured.order_attack(prey.id), "Target should be valid");
+    injured.step(leader.position);
+    const Agent* retreating = injured.find_agent(2);
+    require(retreating && retreating->behavior == Behavior::flee && retreating->retreat_ticks > 0,
+            "An injured follower must withdraw and hold the decision");
+
+    Agent duel = leader;
+    duel.position = {300, 300};
+    duel.health = 10.0F;
+    Agent hunter = fixture_agent(9, Species::hunter, {324, 300});
+    hunter.colony = hunter_colony;
+    hunter.facing = {-1, 0};
+    hunter.health = 10.0F;
+    Simulation mutual(World{{900, 900}, {duel, hunter}});
+    require(mutual.order_attack(hunter.id), "Duel target must be valid");
+    mutual.step();
+    require(mutual.last_bites().size() == 2 && mutual.game_over() && mutual.world().agents.empty(),
+            "Both eligible bites must land in the same batch, even when both participants die");
+    duel.energy = 2.9F;
+    duel.health = -1.0F;
+    Simulation exhausted(World{{900, 900}, {duel, hunter}});
+    require(exhausted.order_attack(hunter.id), "Low-energy attack can be ordered");
+    exhausted.step();
+    require(exhausted.last_bites().size() == 1 && exhausted.last_bites().front().attacker == hunter.id,
+            "An unaffordable bite must not deal damage or enter cooldown");
+}
+
 void shared_evolution() {
     Agent fragile = fixture_agent(1, Species::reef_swimmer, {200.0F, 180.0F});
     fragile.energy = 0.05F;
@@ -782,6 +855,7 @@ constexpr TestCase cases[]{
     {"colony_controls", colony_controls},
     {"deep_survival", deep_survival},
     {"bite_geometry", bite_geometry},
+    {"cooperative_combat", cooperative_combat},
 };
 
 }  // namespace
