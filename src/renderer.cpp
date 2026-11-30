@@ -1,0 +1,142 @@
+#include "renderer.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace abyss {
+namespace {
+
+constexpr Color shallow_water{22, 75, 87, 255};
+constexpr Color deep_water{5, 19, 34, 255};
+constexpr Color water_mark{125, 183, 192, 48};
+constexpr Color panel{5, 20, 32, 232};
+constexpr Color text{219, 241, 236, 255};
+constexpr Color caption{153, 196, 199, 255};
+constexpr Color player_color{164, 247, 213, 255};
+constexpr Color schooling_color{74, 177, 186, 255};
+constexpr Color food_color{255, 202, 119, 255};
+
+Vector2 draw_position(Vec2 position) {
+    return {position.x, position.y};
+}
+
+Rectangle camera_view(Camera2D camera) {
+    const Vector2 upper_left = GetScreenToWorld2D({0.0F, 0.0F}, camera);
+    return {upper_left.x, upper_left.y, GetScreenWidth() / camera.zoom, GetScreenHeight() / camera.zoom};
+}
+
+void draw_water(const World& world, Rectangle view) {
+    const float top_depth = std::clamp(view.y / world.size.y, 0.0F, 1.0F);
+    const float bottom_depth = std::clamp((view.y + view.height) / world.size.y, 0.0F, 1.0F);
+    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(),
+                           ColorLerp(shallow_water, deep_water, top_depth),
+                           ColorLerp(shallow_water, deep_water, bottom_depth));
+}
+
+void draw_water_marks(Rectangle view) {
+    // 稀疏微粒固定在世界座標，讓相機移動時看得出水域正在平移。
+    constexpr int spacing = 78;
+    const int first_row = static_cast<int>(std::floor(view.y / spacing));
+    const int last_row = static_cast<int>(std::floor((view.y + view.height) / spacing));
+    const int first_column = static_cast<int>(std::floor(view.x / spacing));
+    const int last_column = static_cast<int>(std::floor((view.x + view.width) / spacing));
+    for (int row = first_row; row <= last_row; ++row) {
+        for (int column = first_column; column <= last_column; ++column) {
+            const int x = column * spacing + (row * 37 + column * 13) % spacing;
+            const int y = row * spacing + (column * 29 + row * 13) % spacing;
+            DrawCircle(x, y, 1.2F, water_mark);
+        }
+    }
+}
+
+void draw_world_edge(const World& world, Rectangle view) {
+    constexpr Color outside{4, 13, 23, 255};
+    const float right = view.x + view.width;
+    const float bottom = view.y + view.height;
+    DrawRectangleRec({view.x, view.y, std::max(0.0F, -view.x), view.height}, outside);
+    DrawRectangleRec({world.size.x, view.y, std::max(0.0F, right - world.size.x), view.height}, outside);
+    DrawRectangleRec({view.x, view.y, view.width, std::max(0.0F, -view.y)}, outside);
+    DrawRectangleRec({view.x, world.size.y, view.width, std::max(0.0F, bottom - world.size.y)}, outside);
+    DrawRectangleLinesEx({0.0F, 0.0F, world.size.x, world.size.y}, 4.0F, Color{68, 119, 132, 255});
+}
+
+void draw_fish(const Agent& agent, std::uint64_t tick) {
+    const bool player = agent.species == Species::player;
+    const Color body = player ? player_color : schooling_color;
+    const Vec2 side{-agent.facing.y, agent.facing.x};
+    const auto point = [&](float forward, float across) {
+        return draw_position(agent.position + (agent.facing * forward + side * across) * agent.body_size);
+    };
+    const double swim_speed = std::sqrt(length_squared(agent.velocity));
+    const double amplitude = std::min(0.24, 0.03 + swim_speed * 0.0015);
+    const auto tail_swing = static_cast<float>(std::sin(tick * 0.23 + agent.id * 0.67) * amplitude);
+
+    if (player) {
+        const float radius = agent.body_size * 1.50F;
+        DrawRing(draw_position(agent.position), radius - 1.5F, radius, 0.0F, 360.0F, 32, Fade(body, 0.36F));
+    }
+
+    DrawTriangle(point(-0.65F, 0.0F), point(-1.72F, -0.54F + tail_swing),
+                 point(-1.72F, 0.54F + tail_swing), Fade(body, 0.78F));
+    const std::array body_points{
+        point(0.0F, 0.0F), point(1.15F, 0.0F), point(0.54F, -0.55F), point(-0.25F, -0.65F),
+        point(-0.96F, -0.28F), point(-0.96F, 0.28F), point(-0.25F, 0.65F), point(0.54F, 0.55F),
+        point(1.15F, 0.0F),
+    };
+    DrawTriangleFan(body_points.data(), static_cast<int>(body_points.size()), body);
+    DrawLineEx(point(-0.48F, 0.15F), point(0.44F, 0.22F), 1.4F, Fade(deep_water, 0.42F));
+    DrawCircleV(point(0.62F, -0.13F), std::max(1.3F, agent.body_size * 0.12F), deep_water);
+}
+
+void draw_hud(const Agent& player, std::size_t agent_count) {
+    DrawRectangle(24, 22, 278, 111, panel);
+    DrawRectangle(24, 22, 3, 111, player_color);
+    DrawText("ABYSS: EVOLUTION", 39, 35, 22, text);
+    DrawText(TextFormat("ENERGY  %4.1f", player.energy), 39, 66, 16, text);
+    DrawRectangle(39, 87, 244, 5, Color{36, 65, 76, 255});
+    DrawRectangle(39, 87, static_cast<int>(244 * player.energy / Simulation::max_energy), 5, player_color);
+    DrawText(TextFormat("SIZE  %.1f    FED  %llu", player.body_size,
+                        static_cast<unsigned long long>(player.food_eaten)), 39, 103, 16, caption);
+
+    const char* stats = TextFormat("%d FPS  /  %zu AGENTS", GetFPS(), agent_count);
+    const int stats_width = MeasureText(stats, 16);
+    DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
+    DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
+
+    constexpr const char* controls = "Move the mouse to swim  /  Eat amber plankton  /  Esc to quit";
+    const int controls_width = MeasureText(controls, 16);
+    DrawRectangle(24, GetScreenHeight() - 48, controls_width + 28, 29, panel);
+    DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
+}
+
+}  // namespace
+
+void draw_frame(const World& world, const Agent& player, std::uint64_t tick, Camera2D camera) {
+    const Rectangle view = camera_view(camera);
+    BeginDrawing();
+    draw_water(world, view);
+    BeginMode2D(camera);
+    draw_water_marks(view);
+    draw_world_edge(world, view);
+
+    for (const Food& food : world.food) {
+        const Vector2 center = draw_position(food.position);
+        if (food.active() && CheckCollisionCircleRec(center, Food::radius + 3.0F, view)) {
+            DrawCircleV(center, Food::radius + 3.0F, Fade(food_color, 0.16F));
+            DrawCircleV(center, Food::radius, food_color);
+        }
+    }
+    for (const Agent& agent : world.agents) {
+        if (agent.id != player.id && CheckCollisionCircleRec(draw_position(agent.position),
+                                                              2.0F * agent.body_size, view)) {
+            draw_fish(agent, tick);
+        }
+    }
+    draw_fish(player, tick);
+    EndMode2D();
+    draw_hud(player, world.agents.size());
+    EndDrawing();
+}
+
+}  // namespace abyss
