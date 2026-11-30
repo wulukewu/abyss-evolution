@@ -1,5 +1,7 @@
 #include "abyss/simulation.hpp"
 
+#include "abyss/boids.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,7 +13,15 @@ namespace abyss {
 namespace {
 
 constexpr SpeciesParameters player_parameters{230.0F, 520.0F, 62.0F, 14.0F};
-constexpr SpeciesParameters schooling_fish_parameters{155.0F, 310.0F, 58.0F, 10.0F};
+constexpr SpeciesParameters schooling_fish_parameters{
+    .max_speed = 155.0F,
+    .max_acceleration = 310.0F,
+    .initial_energy = 58.0F,
+    .initial_size = 10.0F,
+    .cruise_speed = 95.0F,
+    .perception_radius = 135.0F,
+    .separation_radius = 34.0F,
+};
 
 Agent make_agent(AgentId id, Species species, Vec2 position, Vec2 velocity) {
     const auto& parameters = species_parameters(species);
@@ -60,6 +70,29 @@ Vec2 player_steering(const Agent& player, Vec2 target) noexcept {
     return (desired_velocity - player.velocity) * response;
 }
 
+float wall_pressure(double position, double extent) noexcept {
+    const double margin = std::min(120.0, extent / 2.0);
+    const double near_wall = std::max(0.0, margin - position);
+    const double far_wall = std::max(0.0, margin - (extent - position));
+    return static_cast<float>((near_wall - far_wall) / margin);
+}
+
+Vec2 school_steering(const World& world, const Agent& agent, const SpeciesParameters& parameters,
+                     std::vector<std::size_t>& neighbors) {
+    find_neighbors_brute_force(world.agents, agent, parameters.perception_radius, neighbors);
+    const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
+    const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * 1.5F;
+    const Vec2 walls{wall_pressure(agent.position.x, world.size.x),
+                     wall_pressure(agent.position.y, world.size.y)};
+    Vec2 along_wall{-walls.y, walls.x};
+    if (along_wall.x * agent.facing.x + along_wall.y * agent.facing.y < 0.0F) {
+        along_wall = along_wall * -1.0F;
+    }
+
+    return cruise + forces.separation * 230.0F + forces.alignment * 1.25F
+        + limited(forces.cohesion, 90.0F) * 1.30F + (walls + along_wall * 0.65F) * 250.0F;
+}
+
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
@@ -103,16 +136,20 @@ Simulation::Simulation(World world) : world_(std::move(world)) {
         throw std::invalid_argument("World must contain exactly one player");
     }
     next_agents_.resize(world_.agents.size());
+    neighbors_.reserve(world_.agents.size());
 }
 
-void Simulation::step(std::optional<Vec2> player_target) noexcept {
+void Simulation::step(std::optional<Vec2> player_target) {
     constexpr float dt = static_cast<float>(step_seconds);
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
-        const Vec2 steering = index == player_index_ && player_target
-            ? player_steering(current, *player_target)
-            : Vec2{};
+        Vec2 steering{};
+        if (current.species == Species::schooling_fish) {
+            steering = school_steering(world_, current, parameters, neighbors_);
+        } else if (player_target) {
+            steering = player_steering(current, *player_target);
+        }
         Agent next = current;
         const Vec2 acceleration = limited(steering, parameters.max_acceleration);
         next.velocity = limited(current.velocity + acceleration * dt, parameters.max_speed);

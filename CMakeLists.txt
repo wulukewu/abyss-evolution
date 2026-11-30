@@ -4,7 +4,7 @@ project(AbyssEvolution LANGUAGES CXX)
 option(ABYSS_BUILD_GAME "Build the raylib desktop application" OFF)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(abyss_core STATIC src/simulation.cpp)
+add_library(abyss_core STATIC src/simulation.cpp src/boids.cpp)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
 
@@ -12,7 +12,8 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(abyss_tests tests/simulation_test.cpp)
     target_link_libraries(abyss_tests PRIVATE abyss_core)
-    foreach(test_case IN ITEMS simulation_tick vector_math seeded_world world_bounds player_movement)
+    foreach(test_case IN ITEMS simulation_tick vector_math seeded_world world_bounds player_movement
+                               brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
     endforeach()
 endif()

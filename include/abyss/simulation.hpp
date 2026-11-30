@@ -18,6 +18,9 @@ struct SpeciesParameters {
     float max_acceleration;
     float initial_energy;
     float initial_size;
+    float cruise_speed = 0.0F;
+    float perception_radius = 0.0F;
+    float separation_radius = 0.0F;
 };
 
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
@@ -47,7 +50,7 @@ public:
     explicit Simulation(std::uint32_t seed = default_seed);
     explicit Simulation(World world);
 
-    void step(std::optional<Vec2> player_target = std::nullopt) noexcept;
+    void step(std::optional<Vec2> player_target = std::nullopt);
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
     [[nodiscard]] const Agent& player() const noexcept;
@@ -55,6 +58,7 @@ public:
 private:
     World world_;
     std::vector<Agent> next_agents_;
+    std::vector<std::size_t> neighbors_;
     std::size_t player_index_ = 0;
     std::uint64_t tick_ = 0;
 };
