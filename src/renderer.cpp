@@ -108,7 +108,7 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
     DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
     DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
 
-    constexpr const char* controls = "Move the mouse to swim  /  Eat amber plankton  /  Esc to quit";
+    constexpr const char* controls = "Mouse swim  /  Space or left-click boost  /  Hold right-click regroup  /  B breed  /  Esc quit";
     const int controls_width = MeasureText(controls, 16);
     DrawRectangle(24, GetScreenHeight() - 48, controls_width + 28, 29, panel);
     DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
@@ -170,14 +170,18 @@ void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zon
         DrawText(TextFormat("COLONY %zu  /  EP %llu  /  BREED %s", simulation.population(),
                             static_cast<unsigned long long>(simulation.evolution_points()),
                             simulation.reproduction_enabled() ? "ON" : "OFF"), 32, 168, 16, text);
+        DrawText(simulation.regrouping() ? "REGROUP" : "FORAGE", 32, 190, 16, player_color);
+        if (simulation.boosting()) {
+            DrawText("BOOST", 129, 190, 16, player_color);
+        }
     } else {
         DrawText("GAME OVER - Colony extinct", 235, 280, 30, text);
     }
     if (notice && leader) {
         const auto& zone = zone_parameters(*notice);
-        DrawRectangle(216, 195, 528, 66, panel);
-        DrawText(zone.name, 232, 206, 22, text);
-        DrawText(zone.description, 232, 235, 16, caption);
+        DrawRectangle(216, 224, 528, 66, panel);
+        DrawText(zone.name, 232, 235, 22, text);
+        DrawText(zone.description, 232, 264, 16, caption);
     }
     if (const auto offers = simulation.evolution_options(); !offers.empty()) {
         draw_evolution(offers);

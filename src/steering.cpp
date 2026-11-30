@@ -46,10 +46,11 @@ Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexce
 }
 
 Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
-                              const EvolutionEffects& colony_effects,
+                              const EvolutionEffects& colony_effects, bool regroup,
                               std::vector<std::size_t>& neighbors) {
     const auto& parameters = species_parameters(agent.species);
     const bool in_colony = agent.colony == player_colony;
+    const bool falling_in = in_colony && regroup;
     const float max_speed = parameters.max_speed * (in_colony ? colony_effects.speed : 1.0F);
     const float radius = parameters.perception_radius * (in_colony ? colony_effects.perception : 1.0F);
     const double radius_squared = static_cast<double>(radius) * radius;
@@ -73,13 +74,13 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
         const Vec2 away = threat_distance == 0.0 ? agent.facing : agent.position - threat->position;
         return {swim_in_direction(agent, away, max_speed), Behavior::flee};
     }
-    if (prey && agent.bite_cooldown == 0 && agent.energy < 94.0F) {
+    if (prey && !falling_in && agent.bite_cooldown == 0 && agent.energy < 94.0F) {
         return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt};
     }
 
     find_neighbors_brute_force(world.agents, agent, radius, neighbors);
     const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
-    const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * 1.5F;
+    const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * (falling_in ? 0.35F : 1.5F);
     const Vec2 walls{wall_pressure(agent.position.x, world.size.x),
                      wall_pressure(agent.position.y, world.size.y)};
     Vec2 along_wall{-walls.y, walls.x};
@@ -90,14 +91,21 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     const float depth_excess = std::max(0.0F, std::abs(depth_offset) - parameters.depth_tolerance);
     const Vec2 preference{0.0F, in_colony ? 0.0F : std::copysign(depth_excess * 625.0F, depth_offset)};
     const Vec2 school = cruise + forces.separation * 230.0F + forces.alignment * 1.25F
-        + limited(forces.cohesion, 90.0F) * 1.30F + (walls + along_wall * 0.65F) * 250.0F + preference;
+        + limited(forces.cohesion, 90.0F) * (falling_in ? 1.85F : 1.30F)
+        + (walls + along_wall * 0.65F) * 250.0F + preference;
 
     const Vec2 toward_leader = leader.position - agent.position;
-    if (in_colony && length_squared(toward_leader) > 185.0 * 185.0) {
+    const double leader_distance = std::sqrt(length_squared(toward_leader));
+    if (falling_in) {
+        const auto speed_fraction = static_cast<float>(std::clamp((leader_distance - 34.0) / 58.0, 0.0, 1.0));
+        return {school + swim_in_direction(agent, toward_leader, max_speed * speed_fraction) * 1.55F,
+                Behavior::regroup};
+    }
+    if (in_colony && leader_distance > 240.0) {
         return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow};
     }
     const Food* food_target = nullptr;
-    double food_distance = radius_squared;
+    double food_distance = radius_squared * (in_colony ? 2.25 : 1.0);
     for (const Food& food : world.food) {
         const double distance = length_squared(food.position - agent.position);
         if (food.active() && distance < food_distance) {

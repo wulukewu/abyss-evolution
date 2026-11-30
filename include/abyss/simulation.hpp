@@ -96,6 +96,12 @@ struct World {
     bool operator==(const World&) const = default;
 };
 
+struct PlayerInput {
+    std::optional<Vec2> target;
+    bool boost = false;
+    bool regroup = false;
+};
+
 class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
@@ -109,6 +115,7 @@ public:
     explicit Simulation(World world, std::uint32_t seed = default_seed);
 
     void step(std::optional<Vec2> player_target = std::nullopt);
+    void step(const PlayerInput& input);
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
     [[nodiscard]] const Agent* leader() const noexcept;
@@ -120,6 +127,8 @@ public:
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade) noexcept;
     [[nodiscard]] const EvolutionEffects& effects_for(const Agent& agent) const noexcept;
+    [[nodiscard]] bool regrouping() const noexcept { return regroup_; }
+    [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
 
 private:
     struct FoodAward {
@@ -147,6 +156,9 @@ private:
     AgentId leader_id_ = 0;
     std::uint64_t next_id_ = 1;
     bool reproduce_ = true;
+    bool regroup_ = false;
+    std::uint32_t boost_ticks_ = 0;
+    std::uint32_t boost_cooldown_ = 0;
     EvolutionEffects colony_effects_;
     std::uint64_t evolution_points_ = 0;
     std::size_t evolution_tier_ = 0;

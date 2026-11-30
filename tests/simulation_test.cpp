@@ -594,6 +594,53 @@ void shared_evolution() {
             "Depth adaptation must change the actual deep-water energy loss");
 }
 
+void colony_controls() {
+    const Agent leader = fixture_agent(1, Species::reef_swimmer, {600.0F, 250.0F});
+    const Agent follower = fixture_agent(2, Species::reef_swimmer, {460.0F, 250.0F});
+    const World world{{1400.0F, 1000.0F}, {leader, follower}, {{{270.0F, 250.0F}}}};
+    Simulation foraging(world);
+    Simulation regrouped(world);
+    foraging.step(PlayerInput{leader.position, false, false});
+    regrouped.step(PlayerInput{leader.position, false, true});
+    require(foraging.world().agents[1].behavior == Behavior::forage && foraging.world().agents[1].velocity.x < 0.0F,
+            "Foraging should seek food outside the ordinary perception radius");
+    require(regrouped.regrouping() && regrouped.world().agents[1].behavior == Behavior::regroup
+                && regrouped.world().agents[1].velocity.x > 0.0F, "Regroup should override food and pull members inward");
+    regrouped.step(PlayerInput{leader.position, false, false});
+    require(!regrouped.regrouping() && regrouped.world().agents[1].behavior == Behavior::forage,
+            "Releasing regroup must restore autonomous foraging");
+
+    Agent hunter = fixture_agent(3, Species::hunter, {500.0F, 250.0F});
+    hunter.colony = hunter_colony;
+    Simulation threatened(World{{1400.0F, 1000.0F}, {leader, follower, hunter}});
+    threatened.step(PlayerInput{leader.position, false, true});
+    require(threatened.world().agents[1].behavior == Behavior::flee && threatened.world().agents[1].velocity.x < 0.0F,
+            "Escaping a threat must take priority over regroup");
+
+    const Vec2 target{1200.0F, 250.0F};
+    Simulation burst(World{{1400.0F, 1000.0F}, {leader}});
+    Simulation normal(World{{1400.0F, 1000.0F}, {leader}});
+    burst.step(PlayerInput{target, true, false});
+    normal.step(target);
+    require(burst.boosting() && controlled(burst).velocity.x > controlled(normal).velocity.x
+                && near(controlled(normal).energy - controlled(burst).energy, 7.0),
+            "The boost must accelerate the leader and debit seven energy once");
+    for (int tick = 1; tick < 20; ++tick) {
+        burst.step(PlayerInput{target, true, false});
+        normal.step(target);
+    }
+    require(!burst.boosting() && near(controlled(normal).energy - controlled(burst).energy, 7.0),
+            "The burst must end and presses during the cooldown must not spend energy");
+    require(controlled(burst).velocity.x <= species_parameters(leader.species).max_speed + 0.001,
+            "Normal speed limit must return after a burst");
+
+    Agent exhausted = leader;
+    exhausted.energy = 6.0F;
+    Simulation low_energy(World{{1400.0F, 1000.0F}, {exhausted}});
+    low_energy.step(PlayerInput{target, true, false});
+    require(!low_energy.boosting() && !low_energy.game_over(), "An unaffordable boost must be rejected");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -620,6 +667,7 @@ constexpr TestCase cases[]{
     {"hunting_and_fleeing", hunting_and_fleeing},
     {"predation_contention", predation_contention},
     {"shared_evolution", shared_evolution},
+    {"colony_controls", colony_controls},
 };
 
 }  // namespace

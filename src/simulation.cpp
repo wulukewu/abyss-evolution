@@ -325,26 +325,45 @@ void Simulation::replenish_population() {
 }
 
 void Simulation::step(std::optional<Vec2> player_target) {
+    step(PlayerInput{player_target});
+}
+
+void Simulation::step(const PlayerInput& input) {
     if (game_over() || !evolution_options().empty()) {
         return;
     }
     const Agent* controlled = leader();
     next_agents_.resize(world_.agents.size());
+    regroup_ = input.regroup;
+    constexpr float boost_cost = 7.0F;
+    if (boost_cooldown_ > 0) {
+        --boost_cooldown_;
+    }
+    const bool boost_started = input.boost && boost_cooldown_ == 0 && controlled->energy > boost_cost;
+    if (boost_started) {
+        boost_ticks_ = 18;
+        boost_cooldown_ = 48;
+    }
     constexpr float dt = static_cast<float>(step_seconds);
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
         const auto& effects = effects_for(current);
-        const float speed_limit = parameters.max_speed * effects.speed;
+        const bool boost = current.id == leader_id_ && boosting();
+        const float speed_limit = parameters.max_speed * effects.speed * (boost ? 1.58F : 1.0F);
         Steering steering{{}, Behavior::wander};
         if (current.id != leader_id_) {
-            steering = autonomous_steering(world_, current, *controlled, colony_effects_, neighbors_);
-        } else if (player_target) {
-            steering.acceleration = player_steering(current, *player_target, speed_limit);
+            steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, neighbors_);
+        } else if (boost && (!input.target || !is_finite(*input.target) ||
+                             length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
+            steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
+        } else if (input.target) {
+            steering.acceleration = player_steering(current, *input.target, speed_limit);
         }
         Agent next = current;
         next.behavior = steering.behavior;
-        const Vec2 acceleration = limited(steering.acceleration, parameters.max_acceleration * effects.acceleration);
+        const float acceleration_limit = parameters.max_acceleration * effects.acceleration * (boost ? 1.9F : 1.0F);
+        const Vec2 acceleration = limited(steering.acceleration, acceleration_limit);
         next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
@@ -354,7 +373,8 @@ void Simulation::step(std::optional<Vec2> player_target) {
         }
         const float energy_rate = parameters.metabolism_per_second * effects.metabolism
             + depth_stress(current.species, world_.depth_at(next.position)) * effects.depth_stress;
-        next.energy = std::max(0.0F, current.energy - energy_rate * dt);
+        const float burst_energy = boost_started && current.id == leader_id_ ? boost_cost : 0.0F;
+        next.energy = std::max(0.0F, current.energy - energy_rate * dt - burst_energy);
         if (next.birth_cooldown > 0) {
             --next.birth_cooldown;
         }
@@ -369,7 +389,13 @@ void Simulation::step(std::optional<Vec2> player_target) {
     update_population();
     replenish_population();
     world_.agents.swap(next_agents_);
+    const AgentId previous_leader = leader_id_;
     update_leader();
+    if (previous_leader != leader_id_) {
+        boost_ticks_ = 0;
+    } else if (boost_ticks_ > 0) {
+        --boost_ticks_;
+    }
     ++tick_;
 }
 
