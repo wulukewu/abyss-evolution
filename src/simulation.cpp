@@ -84,7 +84,7 @@ World seeded_world(std::uint32_t seed) {
     std::uniform_real_distribution<float> offset(-44.0F, 44.0F);
     std::uniform_real_distribution<float> angle(0.0F, 6.283185F);
     constexpr std::array<Vec2, 4> school_centers{{
-        {1130.0F, 300.0F}, {670.0F, 590.0F}, {1650.0F, 950.0F}, {1700.0F, 230.0F},
+        {1130.0F, 155.0F}, {670.0F, 590.0F}, {1650.0F, 950.0F}, {1700.0F, 230.0F},
     }};
     world.agents.reserve(1 + school_centers.size() * 10);
     world.agents.push_back(make_agent(1, Species::reef_swimmer, player_colony, {960.0F, 350.0F}, {}));
@@ -290,6 +290,9 @@ void Simulation::update_population() {
         parent.energy -= effects.birth_cost;
         players += is_player;
         next_agents_.push_back(child);
+        if (is_player) {
+            progress_.record(Milestone::first_birth);
+        }
     }
 }
 
@@ -397,6 +400,7 @@ void Simulation::step(const PlayerInput& input) {
         --boost_ticks_;
     }
     ++tick_;
+    update_progress();
 }
 
 std::uint64_t Simulation::tick() const noexcept {

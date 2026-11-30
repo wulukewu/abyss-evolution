@@ -108,10 +108,38 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
     DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
     DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
 
-    constexpr const char* controls = "Mouse swim  /  Space or left-click boost  /  Hold right-click regroup  /  B breed  /  Esc quit";
+    constexpr const char* controls = "Mouse swim / Space or LMB boost / Hold RMB regroup / B breed / Esc pause / Q quit";
     const int controls_width = MeasureText(controls, 16);
     DrawRectangle(24, GetScreenHeight() - 48, controls_width + 28, 29, panel);
     DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
+}
+
+void draw_objective(const Progress& progress, bool demo) {
+    constexpr int x = 660;
+    DrawRectangle(x, 72, 276, 126, panel);
+    DrawText(demo ? "DEMO SCENARIO" : "PRIMARY OBJECTIVE", x + 13, 84, 16, caption);
+    if (progress.reached(Milestone::deep_survival)) {
+        DrawText("Deep survival achieved", x + 13, 111, 20, player_color);
+        DrawText("Keep exploring the ocean.", x + 13, 142, 16, text);
+    } else {
+        DrawText("Survive in Midnight", x + 13, 107, 20, text);
+        DrawText("3 members incl. leader / 26+ energy", x + 13, 136, 14, caption);
+        DrawText(TextFormat("%.1f / %.0f s", progress.midnight_ticks * Simulation::step_seconds,
+                            Simulation::survival_ticks * Simulation::step_seconds),
+                 x + 13, 161, 19, player_color);
+    }
+    if (progress.latest) {
+        DrawRectangle(x, 206, 276, 28, panel);
+        DrawText(milestone_name(*progress.latest), x + 13, 212, 15, text);
+    }
+}
+
+void draw_run_overlay(const char* title, const char* message) {
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{3, 10, 19, 190});
+    DrawRectangle(219, 226, 522, 135, panel);
+    DrawRectangle(219, 226, 522, 4, player_color);
+    DrawText(title, 244, 250, 34, text);
+    DrawText(message, 245, 310, 18, caption);
 }
 
 void draw_evolution(std::span<const Upgrade> offers) {
@@ -131,7 +159,7 @@ void draw_evolution(std::span<const Upgrade> offers) {
 
 }  // namespace
 
-void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zone> notice) {
+void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zone> notice, bool paused, bool demo) {
     const World& world = simulation.world();
     const Agent* leader = simulation.leader();
     const auto tick = simulation.tick();
@@ -174,8 +202,7 @@ void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zon
         if (simulation.boosting()) {
             DrawText("BOOST", 129, 190, 16, player_color);
         }
-    } else {
-        DrawText("GAME OVER - Colony extinct", 235, 280, 30, text);
+        draw_objective(simulation.progress(), demo);
     }
     if (notice && leader) {
         const auto& zone = zone_parameters(*notice);
@@ -183,7 +210,14 @@ void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zon
         DrawText(zone.name, 232, 235, 22, text);
         DrawText(zone.description, 232, 264, 16, caption);
     }
-    if (const auto offers = simulation.evolution_options(); !offers.empty()) {
+    if (simulation.game_over()) {
+        draw_run_overlay("Game Over", "Colony extinct.  R: restart  /  Q: quit");
+        if (demo) {
+            DrawText("DEMO SCENARIO", 246, 205, 17, caption);
+        }
+    } else if (paused) {
+        draw_run_overlay("Paused", "Esc: resume  /  Q: quit");
+    } else if (const auto offers = simulation.evolution_options(); !offers.empty()) {
         draw_evolution(offers);
     }
     EndDrawing();
