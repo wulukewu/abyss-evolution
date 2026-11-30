@@ -13,7 +13,7 @@ void find_neighbors_brute_force(std::span<const Agent> agents, const Agent& subj
     const double radius_squared = static_cast<double>(radius) * radius;
     for (std::size_t index = 0; index < agents.size(); ++index) {
         const Agent& candidate = agents[index];
-        if (candidate.id != subject.id && candidate.species == subject.species &&
+        if (candidate.id != subject.id && candidate.species == subject.species && candidate.colony == subject.colony &&
             length_squared(candidate.position - subject.position) <= radius_squared) {
             neighbors.push_back(index);
         }

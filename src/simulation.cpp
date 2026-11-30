@@ -1,6 +1,6 @@
 #include "abyss/simulation.hpp"
 
-#include "abyss/boids.hpp"
+#include "steering.hpp"
 
 #include <algorithm>
 #include <array>
@@ -38,6 +38,31 @@ constexpr SpeciesParameters schooling_fish_parameters{
     .preferred_depth = 0.33F,
     .depth_tolerance = 0.24F,
 };
+constexpr SpeciesParameters hunter_parameters{
+    .max_speed = 188.0F, .max_acceleration = 405.0F, .initial_energy = 68.0F,
+    .initial_size = 22.0F, .max_body_size = 29.0F, .metabolism_per_second = 2.7F,
+    .cruise_speed = 100.0F, .perception_radius = 170.0F, .separation_radius = 58.0F,
+    .preferred_depth = 0.56F, .depth_tolerance = 0.17F, .depth_resistance = 0.72F,
+};
+constexpr SpeciesParameters apex_parameters{
+    .max_speed = 166.0F, .max_acceleration = 315.0F, .initial_energy = 72.0F,
+    .initial_size = 34.0F, .max_body_size = 42.0F, .metabolism_per_second = 2.35F,
+    .cruise_speed = 82.0F, .perception_radius = 215.0F, .separation_radius = 85.0F,
+    .preferred_depth = 0.86F, .depth_tolerance = 0.12F, .depth_resistance = 0.30F,
+};
+
+struct WildPopulation {
+    Species species;
+    ColonyId colony;
+    std::size_t floor;
+    std::size_t ceiling;
+};
+
+constexpr std::array wild_populations{
+    WildPopulation{Species::schooling_fish, schooling_colony, 18, 56},
+    WildPopulation{Species::hunter, hunter_colony, 5, 16},
+    WildPopulation{Species::apex_predator, apex_colony, 2, 6},
+};
 
 Agent make_agent(AgentId id, Species species, ColonyId colony, Vec2 position, Vec2 velocity) {
     const auto& parameters = species_parameters(species);
@@ -72,6 +97,17 @@ World seeded_world(std::uint32_t seed) {
             world.agents.push_back(make_agent(id++, Species::schooling_fish, schooling_colony, center + jitter, velocity));
         }
     }
+    for (const auto& group : wild_populations) {
+        if (group.species == Species::schooling_fish) {
+            continue;
+        }
+        const auto zone = zone_at(species_parameters(group.species).preferred_depth);
+        for (std::size_t index = 0; index < group.floor; ++index) {
+            const Vec2 position = random_food_position(world.size, zone, random);
+            world.agents.push_back(make_agent(id++, group.species, group.colony, position, {65.0F, 0.0F}));
+        }
+    }
+    world.replenish_npcs = true;
     world.food = {
         {{1008.0F, 350.0F}}, {{1070.0F, 350.0F}}, {{1130.0F, 350.0F}}, {{1190.0F, 350.0F}},
         {{1250.0F, 350.0F}}, {{1310.0F, 350.0F}}, {{907.0F, 385.0F}}, {{962.0F, 292.0F}},
@@ -102,49 +138,16 @@ void constrain_axis(float& position, float& velocity, float maximum) noexcept {
     }
 }
 
-Vec2 player_steering(const Agent& player, Vec2 target) noexcept {
-    constexpr double dead_zone = 7.0;
-    constexpr double slowdown_distance = 85.0;
-    constexpr float response = 6.0F;
-    const Vec2 offset = is_finite(target) ? target - player.position : Vec2{};
-    const double distance = std::sqrt(length_squared(offset));
-    const auto speed_fraction = static_cast<float>(
-        std::clamp((distance - dead_zone) / (slowdown_distance - dead_zone), 0.0, 1.0));
-    const Vec2 desired_velocity =
-        normalized(offset) * (species_parameters(player.species).max_speed * speed_fraction);
-    return (desired_velocity - player.velocity) * response;
-}
-
-float wall_pressure(double position, double extent) noexcept {
-    const double margin = std::min(120.0, extent / 2.0);
-    const double near_wall = std::max(0.0, margin - position);
-    const double far_wall = std::max(0.0, margin - (extent - position));
-    return static_cast<float>((near_wall - far_wall) / margin);
-}
-
-Vec2 school_steering(const World& world, const Agent& agent, const SpeciesParameters& parameters,
-                     std::vector<std::size_t>& neighbors) {
-    find_neighbors_brute_force(world.agents, agent, parameters.perception_radius, neighbors);
-    const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
-    const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * 1.5F;
-    const Vec2 walls{wall_pressure(agent.position.x, world.size.x),
-                     wall_pressure(agent.position.y, world.size.y)};
-    Vec2 along_wall{-walls.y, walls.x};
-    if (along_wall.x * agent.facing.x + along_wall.y * agent.facing.y < 0.0F) {
-        along_wall = along_wall * -1.0F;
-    }
-    const float depth_offset = parameters.preferred_depth - world.depth_at(agent.position);
-    const float depth_excess = std::max(0.0F, std::abs(depth_offset) - parameters.depth_tolerance);
-    const Vec2 preference{0.0F, agent.colony == player_colony ? 0.0F : std::copysign(depth_excess * 500.0F, depth_offset)};
-
-    return cruise + forces.separation * 230.0F + forces.alignment * 1.25F
-        + limited(forces.cohesion, 90.0F) * 1.30F + (walls + along_wall * 0.65F) * 250.0F + preference;
-}
-
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
-    return species == Species::reef_swimmer ? reef_swimmer_parameters : schooling_fish_parameters;
+    switch (species) {
+    case Species::reef_swimmer: return reef_swimmer_parameters;
+    case Species::schooling_fish: return schooling_fish_parameters;
+    case Species::hunter: return hunter_parameters;
+    case Species::apex_predator: return apex_parameters;
+    }
+    return schooling_fish_parameters;
 }
 
 float depth_stress(Species species, float depth_fraction) noexcept {
@@ -174,7 +177,8 @@ Simulation::Simulation(World world, std::uint32_t seed)
             throw std::invalid_argument("Agent IDs must be positive and unique");
         }
         previous_id = agent.id;
-        if (agent.species != Species::reef_swimmer && agent.species != Species::schooling_fish) {
+        if (agent.species != Species::reef_swimmer && agent.species != Species::schooling_fish &&
+            agent.species != Species::hunter && agent.species != Species::apex_predator) {
             throw std::invalid_argument("Unknown agent species");
         }
         const auto& parameters = species_parameters(agent.species);
@@ -202,6 +206,7 @@ Simulation::Simulation(World world, std::uint32_t seed)
     next_agents_.reserve(world_limit);
     neighbors_.reserve(world_limit);
     food_awards_.reserve(world_limit);
+    predation_claims_.reserve(world_limit);
 }
 
 void Simulation::update_food() {
@@ -261,6 +266,14 @@ void Simulation::update_population() {
             next_id_ > std::numeric_limits<AgentId>::max()) {
             continue;
         }
+        const auto limit = std::ranges::find(wild_populations, parent.species, &WildPopulation::species);
+        const bool species_full = !is_player && limit != wild_populations.end() &&
+            std::ranges::count_if(next_agents_, [&](const Agent& agent) {
+                return agent.colony != player_colony && agent.species == parent.species;
+            }) >= static_cast<std::ptrdiff_t>(limit->ceiling);
+        if (!is_player && (species_full || next_agents_.size() - players >= world_limit - player_limit)) {
+            continue;
+        }
 
         Vec2 position = parent.position + Vec2{-parent.facing.y, parent.facing.x} * (parent.body_size + 8.0F);
         position.x = std::clamp(position.x, 0.0F, world_.size.x);
@@ -276,6 +289,37 @@ void Simulation::update_population() {
     }
 }
 
+void Simulation::replenish_population() {
+    constexpr std::uint64_t spawn_interval = 480;
+    if (!world_.replenish_npcs || (tick_ + 1) % spawn_interval != 0) {
+        return;
+    }
+    const auto players = static_cast<std::size_t>(std::ranges::count(next_agents_, player_colony, &Agent::colony));
+    if (players == 0) {
+        return;
+    }
+    for (const auto& group : wild_populations) {
+        if (next_agents_.size() - players >= world_limit - player_limit ||
+            next_id_ > std::numeric_limits<AgentId>::max()) {
+            break;
+        }
+        const auto count = std::ranges::count_if(next_agents_, [&](const Agent& agent) {
+            return agent.colony != player_colony && agent.species == group.species;
+        });
+        if (count >= static_cast<std::ptrdiff_t>(group.floor)) {
+            continue;
+        }
+        const auto zone = zone_at(species_parameters(group.species).preferred_depth);
+        const Vec2 position = random_food_position(world_.size, zone, respawn_random_);
+        if (std::ranges::none_of(next_agents_, [&](const Agent& agent) {
+                return agent.colony == player_colony && length_squared(agent.position - position) < 310.0 * 310.0;
+            })) {
+            next_agents_.push_back(make_agent(static_cast<AgentId>(next_id_++), group.species, group.colony,
+                                              position, {45.0F, 0.0F}));
+        }
+    }
+}
+
 void Simulation::step(std::optional<Vec2> player_target) {
     if (game_over()) {
         return;
@@ -286,17 +330,15 @@ void Simulation::step(std::optional<Vec2> player_target) {
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
-        Vec2 steering{};
+        Steering steering{{}, Behavior::wander};
         if (current.id != leader_id_) {
-            steering = school_steering(world_, current, parameters, neighbors_);
-            if (current.colony == player_colony) {
-                steering = steering + limited(controlled->position - current.position, 220.0F) * 2.5F;
-            }
+            steering = autonomous_steering(world_, current, *controlled, neighbors_);
         } else if (player_target) {
-            steering = player_steering(current, *player_target);
+            steering.acceleration = player_steering(current, *player_target);
         }
         Agent next = current;
-        const Vec2 acceleration = limited(steering, parameters.max_acceleration);
+        next.behavior = steering.behavior;
+        const Vec2 acceleration = limited(steering.acceleration, parameters.max_acceleration);
         next.velocity = limited(current.velocity + acceleration * dt, parameters.max_speed);
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
@@ -309,11 +351,16 @@ void Simulation::step(std::optional<Vec2> player_target) {
         if (next.birth_cooldown > 0) {
             --next.birth_cooldown;
         }
+        if (next.bite_cooldown > 0) {
+            --next.bite_cooldown;
+        }
         next_agents_[index] = next;
     }
 
+    resolve_predation();
     update_food();
     update_population();
+    replenish_population();
     world_.agents.swap(next_agents_);
     update_leader();
     ++tick_;
