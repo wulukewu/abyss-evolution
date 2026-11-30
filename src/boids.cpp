@@ -1,0 +1,57 @@
+#include "abyss/boids.hpp"
+
+#include <cmath>
+
+namespace abyss {
+
+void find_neighbors_brute_force(std::span<const Agent> agents, const Agent& subject, float radius,
+                                std::vector<std::size_t>& neighbors) {
+    neighbors.clear();
+    if (!std::isfinite(radius) || radius < 0.0F) {
+        return;
+    }
+    const double radius_squared = static_cast<double>(radius) * radius;
+    for (std::size_t index = 0; index < agents.size(); ++index) {
+        const Agent& candidate = agents[index];
+        if (candidate.id != subject.id && candidate.species == subject.species &&
+            length_squared(candidate.position - subject.position) <= radius_squared) {
+            neighbors.push_back(index);
+        }
+    }
+}
+
+BoidsForces boids_forces(std::span<const Agent> agents, const Agent& subject,
+                       std::span<const std::size_t> neighbors, float separation_radius) noexcept {
+    if (neighbors.empty()) {
+        return {};
+    }
+
+    Vec2 away_sum{};
+    Vec2 velocity_sum{};
+    Vec2 offset_sum{};
+    const double separation_squared = static_cast<double>(separation_radius) * separation_radius;
+    for (std::size_t index : neighbors) {
+        const Agent& other = agents[index];
+        const Vec2 offset = other.position - subject.position;
+        velocity_sum = velocity_sum + other.velocity;
+        offset_sum = offset_sum + offset;
+
+        const double distance_squared = length_squared(offset);
+        if (distance_squared < separation_squared) {
+            // 重疊時讓同一對個體往相反方向分離，不依賴更新順序或隨機數。
+            const Vec2 away = distance_squared == 0.0
+                ? Vec2{subject.id < other.id ? -1.0F : 1.0F, 0.0F}
+                : normalized(offset) * -1.0F;
+            const auto strength = static_cast<float>(1.0 - std::sqrt(distance_squared) / separation_radius);
+            away_sum = away_sum + away * strength;
+        }
+    }
+    const float inverse_count = 1.0F / static_cast<float>(neighbors.size());
+    return {
+        limited(away_sum, 1.0F),
+        velocity_sum * inverse_count - subject.velocity,
+        offset_sum * inverse_count,
+    };
+}
+
+}  // namespace abyss

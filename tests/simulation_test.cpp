@@ -1,6 +1,8 @@
+#include "abyss/boids.hpp"
 #include "abyss/simulation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -141,6 +143,101 @@ void player_movement() {
     require(is_finite(simulation.player().position), "Nonfinite input must not poison player state");
 }
 
+void brute_force_neighbors() {
+    const std::array agents{
+        fixture_agent(1, Species::schooling_fish, {0.0F, 0.0F}),
+        fixture_agent(2, Species::schooling_fish, {18.0F, 24.0F}),
+        fixture_agent(3, Species::schooling_fish, {18.0F, 24.01F}),
+        fixture_agent(4, Species::player, {0.0F, 0.0F}),
+        fixture_agent(5, Species::schooling_fish, {0.0F, 0.0F}),
+    };
+    std::vector<std::size_t> neighbors;
+    find_neighbors_brute_force(agents, agents[0], 30.0F, neighbors);
+    require(neighbors == std::vector<std::size_t>{1, 4}, "Filter range, exact boundary, species, and self");
+    find_neighbors_brute_force(agents, agents[0], 0.0F, neighbors);
+    require(neighbors == std::vector<std::size_t>{4}, "Zero radius must still include overlapping neighbors");
+    find_neighbors_brute_force(agents, agents[0], -1.0F, neighbors);
+    require(neighbors.empty(), "Negative radii must produce no neighbors");
+}
+
+void boids_separation() {
+    const std::array agents{
+        fixture_agent(1, Species::schooling_fish, {20.0F, 20.0F}),
+        fixture_agent(2, Species::schooling_fish, {25.0F, 20.0F}),
+        fixture_agent(3, Species::schooling_fish, {20.0F, 20.0F}),
+    };
+    const std::array<std::size_t, 1> close_neighbor{1};
+    const auto close = boids_forces(agents, agents[0], close_neighbor, 10.0F);
+    require(close.separation == Vec2{-0.5F, 0.0F}, "Separation must point away with distance falloff");
+    const auto edge = boids_forces(agents, agents[0], close_neighbor, 5.0F);
+    require(edge.separation == Vec2{}, "Separation must stop at its shorter radius");
+    const auto overlap_left = boids_forces(agents, agents[0], std::array<std::size_t, 1>{2}, 10.0F);
+    const auto overlap_right = boids_forces(agents, agents[2], std::array<std::size_t, 1>{0}, 10.0F);
+    require(overlap_left.separation == Vec2{-1.0F, 0.0F}
+                && overlap_right.separation == Vec2{1.0F, 0.0F},
+            "Overlapping fish need finite and opposite separation directions");
+}
+
+void boids_alignment() {
+    const std::array agents{
+        fixture_agent(1, Species::schooling_fish, {0.0F, 0.0F}, {15.0F, -5.0F}),
+        fixture_agent(2, Species::schooling_fish, {10.0F, 20.0F}, {35.0F, 45.0F}),
+        fixture_agent(3, Species::schooling_fish, {20.0F, 10.0F}, {5.0F, 25.0F}),
+    };
+    const auto forces = boids_forces(agents, agents[0], std::array<std::size_t, 2>{1, 2}, 0.0F);
+    require(forces.alignment == Vec2{5.0F, 40.0F}, "Alignment must approach the mean neighbor velocity");
+}
+
+void boids_cohesion() {
+    const std::array agents{
+        fixture_agent(1, Species::schooling_fish, {15.0F, 5.0F}),
+        fixture_agent(2, Species::schooling_fish, {5.0F, 20.0F}),
+        fixture_agent(3, Species::schooling_fish, {15.0F, 30.0F}),
+    };
+    const auto forces = boids_forces(agents, agents[0], std::array<std::size_t, 2>{1, 2}, 0.0F);
+    require(forces.cohesion == Vec2{-5.0F, 20.0F}, "Cohesion must point to the local center");
+    const auto alone = boids_forces(agents, agents[0], {}, 34.0F);
+    require(alone.cohesion == Vec2{} && alone.alignment == Vec2{} && alone.separation == Vec2{},
+            "An empty neighborhood must provide no Boids forces");
+}
+
+void schooling_tick() {
+    const float largest = std::numeric_limits<float>::max();
+    Simulation simulation(World{{1000.0F, 1000.0F}, {
+        fixture_agent(1, Species::player, {50.0F, 50.0F}),
+        fixture_agent(2, Species::schooling_fish, {300.0F, 300.0F}, {largest, 0.0F}),
+        fixture_agent(3, Species::schooling_fish, {360.0F, 300.0F}, {-largest, 0.0F}),
+        fixture_agent(4, Species::schooling_fish, {800.0F, 500.0F}),
+        fixture_agent(5, Species::schooling_fish, {320.0F, 700.0F}, {36.0F, 0.0F}),
+        fixture_agent(6, Species::schooling_fish, {380.0F, 700.0F}, {-36.0F, 0.0F}),
+    }});
+    const auto& parameters = species_parameters(Species::schooling_fish);
+    const float initial_speed = simulation.world().agents[1].velocity.x;
+    require(near(initial_speed, parameters.max_speed), "Extreme initial velocity must clamp safely");
+    simulation.step();
+    const auto& agents = simulation.world().agents;
+    require(agents[1].velocity.x < initial_speed, "Neighbor steering must affect the next state");
+    require(near(agents[4].velocity.x, -agents[5].velocity.x),
+            "Mirror velocities must use the same immutable snapshot");
+    require(near(agents[4].position.x + agents[5].position.x, 700.0),
+            "Mirror positions must stay symmetric");
+    require(agents[3].position.x > 800.0F && is_finite(agents[3].velocity),
+            "An isolated NPC must swim autonomously");
+    require(near(initial_speed - agents[1].velocity.x, parameters.max_acceleration * Simulation::step_seconds),
+            "Strong steering must be capped by the NPC acceleration limit");
+
+    Simulation head_on_wall(World{{1000.0F, 1000.0F}, {
+        fixture_agent(1, Species::player, {50.0F, 50.0F}),
+        fixture_agent(2, Species::schooling_fish, {970.0F, 500.0F}, {95.0F, 0.0F}),
+    }});
+    for (int step = 0; step < 180; ++step) {
+        head_on_wall.step();
+    }
+    const Vec2 turned = head_on_wall.world().agents[1].position;
+    require(turned.x <= 1000.0F && std::abs(turned.y - 500.0F) > 30.0F,
+            "A head-on approach must turn along the wall instead of getting stuck");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -152,6 +249,11 @@ constexpr TestCase cases[]{
     {"seeded_world", seeded_world},
     {"world_bounds", world_bounds},
     {"player_movement", player_movement},
+    {"brute_force_neighbors", brute_force_neighbors},
+    {"boids_separation", boids_separation},
+    {"boids_alignment", boids_alignment},
+    {"boids_cohesion", boids_cohesion},
+    {"schooling_tick", schooling_tick},
 };
 
 }  // namespace
