@@ -8,7 +8,7 @@ Ubuntu 與原生 macOS 的套件、建置及執行步驟見 [README](../README.m
 
 ## Git workflow
 
-main = accepted checkpoints. Agent works on `feature/phase-1-foundation` (later analogous branches); commits and pushes and opens PR. Owner fetches same commit on Mac, tests, reviews, merges. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach origin/feature/phase-1-foundation` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture. Ensure .gitignore excludes build caches.
+main = accepted checkpoints. Agent works on the current gate's feature branch (next: `feature/phase-2-playable-prototype`); commits and pushes and opens PR. Owner fetches same commit on Mac, tests, reviews, merges. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach <reviewed-commit-sha>` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture. Ensure .gitignore excludes build caches.
 
 ## Phase 1 建置約定
 
@@ -16,6 +16,8 @@ main = accepted checkpoints. Agent works on `feature/phase-1-foundation` (later 
 - `abyss_core` 是標準 C++ 靜態函式庫。`Simulation` 由各呼叫端以值持有，`step()` 明確推進一個步數，不讀取系統時鐘。圖形程式啟動時呼叫一次並顯示結果；這個占位測試不定義世界更新頻率。
 - `abyss_tests` 直接連結核心並由 CTest 執行。兩組預設都啟用測試，若沒有註冊測試也會以錯誤離開。`abyss` 是唯一連結 raylib 的專案目標，負責開啟視窗、繪圖與釋放視窗資源。
 - 持續整合（CI）以 GitHub Actions 在 Ubuntu 建置無圖形版，並在 arm64 macOS 建置桌面版及執行核心測試。CI 不開視窗；以 [README](../README.md#apple-silicon-macos原生建置與視窗驗收) 的本機步驟驗收。
+
+Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
 
 ## Performance
 
