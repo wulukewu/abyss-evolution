@@ -5,19 +5,28 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <random>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
 namespace abyss {
 namespace {
 
-constexpr SpeciesParameters player_parameters{230.0F, 520.0F, 62.0F, 14.0F};
+constexpr SpeciesParameters player_parameters{
+    .max_speed = 230.0F,
+    .max_acceleration = 520.0F,
+    .initial_energy = 62.0F,
+    .initial_size = 14.0F,
+    .max_body_size = 30.0F,
+    .metabolism_per_second = 2.4F,
+};
 constexpr SpeciesParameters schooling_fish_parameters{
     .max_speed = 155.0F,
     .max_acceleration = 310.0F,
     .initial_energy = 58.0F,
     .initial_size = 10.0F,
+    .max_body_size = 17.0F,
+    .metabolism_per_second = 1.2F,
     .cruise_speed = 95.0F,
     .perception_radius = 135.0F,
     .separation_radius = 34.0F,
@@ -26,6 +35,11 @@ constexpr SpeciesParameters schooling_fish_parameters{
 Agent make_agent(AgentId id, Species species, Vec2 position, Vec2 velocity) {
     const auto& parameters = species_parameters(species);
     return {id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+}
+
+Vec2 random_food_position(Vec2 world_size, std::mt19937& random) {
+    std::uniform_real_distribution<float> fraction(0.03F, 0.97F);
+    return {world_size.x * fraction(random), world_size.y * fraction(random)};
 }
 
 World seeded_world(std::uint32_t seed) {
@@ -47,7 +61,25 @@ World seeded_world(std::uint32_t seed) {
             world.agents.push_back(make_agent(id++, Species::schooling_fish, center + jitter, velocity));
         }
     }
+    world.food = {
+        {{1008.0F, 675.0F}}, {{1070.0F, 675.0F}}, {{1140.0F, 694.0F}},
+        {{907.0F, 710.0F}}, {{962.0F, 617.0F}}, {{890.0F, 631.0F}},
+    };
+    constexpr std::size_t food_slots = 160;
+    world.food.reserve(food_slots);
+    while (world.food.size() < food_slots) {
+        const Vec2 position = random_food_position(world.size, random);
+        // 保留出生點附近的初始操作空間，避免開始前就被動攝食。
+        if (length_squared(position - world.agents.front().position) > 32.0 * 32.0) {
+            world.food.push_back({position});
+        }
+    }
     return world;
+}
+
+bool inside_world(Vec2 position, Vec2 size) noexcept {
+    return is_finite(position) && position.x >= 0.0F && position.x <= size.x
+        && position.y >= 0.0F && position.y <= size.y;
 }
 
 void constrain_axis(float& position, float& velocity, float maximum) noexcept {
@@ -99,9 +131,10 @@ const SpeciesParameters& species_parameters(Species species) noexcept {
     return species == Species::player ? player_parameters : schooling_fish_parameters;
 }
 
-Simulation::Simulation(std::uint32_t seed) : Simulation(seeded_world(seed)) {}
+Simulation::Simulation(std::uint32_t seed) : Simulation(seeded_world(seed), seed) {}
 
-Simulation::Simulation(World world) : world_(std::move(world)) {
+Simulation::Simulation(World world, std::uint32_t seed)
+    : world_(std::move(world)), respawn_random_(seed ^ 0x9e3779b9u) {
     if (!is_finite(world_.size) || world_.size.x <= 0.0F || world_.size.y <= 0.0F) {
         throw std::invalid_argument("World dimensions must be finite and positive");
     }
@@ -118,14 +151,15 @@ Simulation::Simulation(World world) : world_(std::move(world)) {
         if (agent.species != Species::player && agent.species != Species::schooling_fish) {
             throw std::invalid_argument("Unknown agent species");
         }
-        if (!is_finite(agent.position) || agent.position.x < 0.0F || agent.position.x > world_.size.x ||
-            agent.position.y < 0.0F || agent.position.y > world_.size.y || !is_finite(agent.velocity) ||
-            !std::isfinite(agent.energy) || agent.energy < 0.0F ||
-            !std::isfinite(agent.body_size) || agent.body_size <= 0.0F) {
+        const auto& parameters = species_parameters(agent.species);
+        if (!inside_world(agent.position, world_.size) || !is_finite(agent.velocity) ||
+            !std::isfinite(agent.energy) || agent.energy < 0.0F || agent.energy > max_energy ||
+            !std::isfinite(agent.body_size) || agent.body_size <= 0.0F ||
+            agent.body_size > parameters.max_body_size) {
             throw std::invalid_argument("Agent state is outside the world or invalid");
         }
 
-        agent.velocity = limited(agent.velocity, species_parameters(agent.species).max_speed);
+        agent.velocity = limited(agent.velocity, parameters.max_speed);
         agent.facing = length_squared(agent.velocity) > 0.0 ? normalized(agent.velocity) : Vec2{1.0F, 0.0F};
         if (agent.species == Species::player) {
             player_index_ = index;
@@ -135,8 +169,53 @@ Simulation::Simulation(World world) : world_(std::move(world)) {
     if (player_count != 1) {
         throw std::invalid_argument("World must contain exactly one player");
     }
+    for (const Food& food : world_.food) {
+        if (!inside_world(food.position, world_.size) || food.cooldown_ticks > Food::respawn_ticks) {
+            throw std::invalid_argument("Food position or cooldown is invalid");
+        }
+    }
     next_agents_.resize(world_.agents.size());
     neighbors_.reserve(world_.agents.size());
+    food_awards_.resize(world_.agents.size());
+}
+
+void Simulation::update_food() {
+    std::ranges::fill(food_awards_, 0);
+    for (Food& food : world_.food) {
+        if (!food.active()) {
+            if (--food.cooldown_ticks == 0) {
+                food.position = random_food_position(world_.size, respawn_random_);
+            }
+            continue;
+        }
+
+        std::size_t winner = next_agents_.size();
+        double best_distance = std::numeric_limits<double>::infinity();
+        // 依 ID 由小到大檢查；距離相等時保留先找到的個體。
+        for (std::size_t index = 0; index < next_agents_.size(); ++index) {
+            const Agent& agent = next_agents_[index];
+            const double distance = length_squared(agent.position - food.position);
+            const double reach = agent.body_size + Food::radius;
+            if (distance <= reach * reach && distance < best_distance) {
+                winner = index;
+                best_distance = distance;
+            }
+        }
+        if (winner != next_agents_.size()) {
+            ++food_awards_[winner];
+            food.cooldown_ticks = Food::respawn_ticks;
+        }
+    }
+
+    // 先裁決所有食物再成長，這一刻的成長不會擴大同一刻的攝食範圍。
+    for (std::size_t index = 0; index < next_agents_.size(); ++index) {
+        Agent& agent = next_agents_[index];
+        const auto reward = static_cast<float>(food_awards_[index]);
+        agent.energy = std::min(max_energy, agent.energy + reward * Food::energy_gain);
+        agent.body_size = std::min(species_parameters(agent.species).max_body_size,
+                                   agent.body_size + reward * Food::growth_gain);
+        agent.food_eaten += food_awards_[index];
+    }
 }
 
 void Simulation::step(std::optional<Vec2> player_target) {
@@ -159,9 +238,11 @@ void Simulation::step(std::optional<Vec2> player_target) {
         if (length_squared(next.velocity) >= 1.0) {
             next.facing = normalized(next.velocity);
         }
+        next.energy = std::max(0.0F, current.energy - parameters.metabolism_per_second * dt);
         next_agents_[index] = next;
     }
 
+    update_food();
     world_.agents.swap(next_agents_);
     ++tick_;
 }

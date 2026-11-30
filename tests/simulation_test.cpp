@@ -69,7 +69,7 @@ void seeded_world() {
 
     World reversed_world = first.world();
     std::ranges::reverse(reversed_world.agents);
-    Simulation reversed(std::move(reversed_world));
+    Simulation reversed(std::move(reversed_world), 42);
     for (int step = 0; step < 300; ++step) {
         const Vec2 aim{static_cast<float>((step * 53) % 2400), static_cast<float>((step * 37) % 1500)};
         first.step(aim);
@@ -238,6 +238,126 @@ void schooling_tick() {
             "A head-on approach must turn along the wall instead of getting stuck");
 }
 
+void feeding_growth() {
+    const Agent player = fixture_agent(1, Species::player, {100.0F, 100.0F});
+    Simulation simulation(World{{300.0F, 300.0F}, {player}, {
+        {{118.0F, 100.0F}}, {{119.0F, 100.0F}},
+    }});
+    const auto& parameters = species_parameters(Species::player);
+    simulation.step();
+    require(simulation.player().food_eaten == 1, "Food at the reach boundary must be eaten");
+    require(near(simulation.player().energy,
+                 player.energy - parameters.metabolism_per_second * Simulation::step_seconds + Food::energy_gain),
+            "Feeding must add exactly one reward after metabolism");
+    require(near(simulation.player().body_size, player.body_size + Food::growth_gain),
+            "Feeding must increase body size");
+    require(!simulation.world().food[0].active() && simulation.world().food[1].active(),
+            "Growth must not extend reach until the next tick");
+    simulation.step();
+    require(simulation.player().food_eaten == 2, "Newly reachable food must be eligible in the next tick");
+
+    World buffet{{300.0F, 300.0F}, {player}, std::vector<Food>(30, Food{player.position})};
+    Simulation full(std::move(buffet));
+    full.step();
+    require(full.player().energy == Simulation::max_energy && full.player().body_size == parameters.max_body_size,
+            "Energy and size must respect their caps");
+    require(full.player().food_eaten == 30, "Two distinct foods must not share a consumption claim");
+
+    Agent empty_player = player;
+    empty_player.energy = 0.0F;
+    Simulation empty(World{{300.0F, 300.0F}, {empty_player}});
+    empty.step();
+    require(empty.player().energy == 0.0F, "Metabolism must not underflow energy");
+}
+
+void feeding_contention() {
+    const Agent player = fixture_agent(1, Species::player, {50.0F, 50.0F});
+    const Agent left = fixture_agent(8, Species::schooling_fish, {290.0F, 300.0F}, {40.0F, 0.0F});
+    const Agent right = fixture_agent(3, Species::schooling_fish, {310.0F, 300.0F}, {-40.0F, 0.0F});
+    Simulation tied(World{{600.0F, 600.0F}, {left, player, right}, {{{300.0F, 300.0F}}}});
+    tied.step();
+    const auto& agents = tied.world().agents;
+    require(near(agents[1].position.x + agents[2].position.x, 600.0), "Contest fixture must be symmetric");
+    require(agents[1].id == 3 && agents[1].food_eaten == 1 && agents[2].food_eaten == 0,
+            "A tie must reward only the lowest ID, regardless of fixture order");
+    require(near(agents[1].energy - agents[2].energy, Food::energy_gain),
+            "The losing agent must receive no energy");
+    tied.step();
+    require(tied.world().agents[1].food_eaten == 1 && tied.world().agents[2].food_eaten == 0,
+            "An inactive food slot must not award a second bite");
+
+    const Agent nearer_player = fixture_agent(1, Species::player, {300.0F, 300.0F});
+    const Agent nearer_fish = fixture_agent(2, Species::schooling_fish, {305.0F, 300.0F});
+    Simulation nearest(World{{600.0F, 600.0F}, {nearer_player, nearer_fish}, {{{307.0F, 300.0F}}}});
+    nearest.step();
+    require(nearest.player().food_eaten == 0 && nearest.world().agents[1].food_eaten == 1,
+            "A nearer agent must beat a lower ID when distances differ");
+}
+
+void food_regeneration() {
+    const Agent player = fixture_agent(1, Species::player, {250.0F, 250.0F});
+    const World world{{500.0F, 500.0F}, {player}, {{player.position}}};
+    Simulation simulation(world, 212);
+    Simulation replay(world, 212);
+    simulation.step();
+    replay.step();
+    require(simulation.world().food[0].cooldown_ticks == Food::respawn_ticks, "A bite must begin a full cooldown");
+    for (std::uint32_t elapsed = 1; elapsed < Food::respawn_ticks; ++elapsed) {
+        simulation.step();
+        replay.step();
+        require(!simulation.world().food[0].active(), "Food must stay inactive until cooldown ends");
+    }
+    simulation.step();
+    replay.step();
+    require(simulation.world().food.size() == 1 && simulation.world().food[0].active(),
+            "Food must regenerate without increasing the number of slots");
+    require(simulation.player().food_eaten == 1, "Regeneration must not feed an agent in the same tick");
+    require(simulation.world().food[0].position != player.position && simulation.world() == replay.world(),
+            "Regenerated food positions must be seeded and reproducible");
+}
+
+void long_running_world() {
+    Simulation simulation;
+    constexpr std::array<Vec2, 6> course{{
+        {1500.0F, 675.0F}, {2350.0F, 80.0F}, {2400.0F, 1500.0F},
+        {-100.0F, 1500.0F}, {0.0F, -100.0F}, {950.0F, 675.0F},
+    }};
+    const std::size_t agent_count = simulation.world().agents.size();
+    const std::size_t food_count = simulation.world().food.size();
+    for (std::size_t step = 0; step < 3600; ++step) {
+        simulation.step(course[(step / 300) % course.size()]);
+        const World& world = simulation.world();
+        require(world.agents.size() == agent_count && world.food.size() == food_count,
+                "Populations and food slots must stay constant in Phase 2");
+        AgentId previous_id = 0;
+        for (const Agent& agent : world.agents) {
+            const auto& parameters = species_parameters(agent.species);
+            require(agent.id > previous_id, "Agent IDs must remain unique");
+            previous_id = agent.id;
+            require(is_finite(agent.position) && is_finite(agent.velocity) && is_finite(agent.facing),
+                    "Agent vectors must remain finite");
+            require(agent.position.x >= 0.0F && agent.position.x <= world.size.x
+                        && agent.position.y >= 0.0F && agent.position.y <= world.size.y,
+                    "All agents must stay inside the world");
+            require(std::sqrt(length_squared(agent.velocity)) <= parameters.max_speed + 0.001
+                        && near(length_squared(agent.facing), 1.0),
+                    "Speed and facing must remain valid");
+            require(std::isfinite(agent.energy) && agent.energy >= 0.0F && agent.energy <= Simulation::max_energy,
+                    "Energy must stay finite and within bounds");
+            require(std::isfinite(agent.body_size) && agent.body_size >= parameters.initial_size
+                        && agent.body_size <= parameters.max_body_size,
+                    "Size must stay finite and within bounds");
+        }
+        for (const Food& food : world.food) {
+            require(is_finite(food.position) && food.position.x >= 0.0F && food.position.x <= world.size.x
+                        && food.position.y >= 0.0F && food.position.y <= world.size.y,
+                    "Every food slot must stay inside the world");
+            require(food.cooldown_ticks <= Food::respawn_ticks, "Food cooldown must remain bounded");
+        }
+    }
+    require(simulation.player().food_eaten > 0, "The scripted swim must exercise the feeding loop");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -254,6 +374,10 @@ constexpr TestCase cases[]{
     {"boids_alignment", boids_alignment},
     {"boids_cohesion", boids_cohesion},
     {"schooling_tick", schooling_tick},
+    {"feeding_growth", feeding_growth},
+    {"feeding_contention", feeding_contention},
+    {"food_regeneration", food_regeneration},
+    {"long_running_world", long_running_world},
 };
 
 }  // namespace
