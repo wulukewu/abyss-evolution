@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 1 — Project Foundation。** 可執行無圖形測試與視窗啟動程式；Apple Silicon macOS 視窗人工驗收待執行。實測結果見[開發路線圖](docs/ROADMAP.md#phase-1-驗證紀錄)。
+**目前進度：Phase 1 — Project Foundation 已驗收（PASS_WITH_LIMITS），下一階段 Phase 2。** Ubuntu 無圖形測試與 Apple Silicon macOS 原生建置／視窗啟動已驗證；GitHub hosted CI 仍受阻。實測結果見[開發路線圖](docs/ROADMAP.md#phase-1-驗證紀錄)。
 
 ## Ubuntu：無圖形建置與測試
 
@@ -21,11 +21,9 @@ ctest --preset headless-debug --output-on-failure
 
 ## Apple Silicon macOS：原生建置與視窗驗收
 
-在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install` 並完成安裝。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。下列 Git 指令請在乾淨的專案工作目錄內執行：
+在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install` 並完成安裝。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。請先同步要驗收的版本（已驗收版本為 main，待審版本可 checkout PR 的確切 commit），再於專案根目錄執行：
 
 ```sh
-git fetch origin feature/phase-1-foundation
-git switch --detach FETCH_HEAD
 git rev-parse HEAD
 uname -m
 xcode-select -p
