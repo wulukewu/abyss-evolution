@@ -84,7 +84,7 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 | ASan／UBSan | 同一 VM，啟用 AddressSanitizer、UndefinedBehaviorSanitizer 與 leak detection，**28/28**，未回報錯誤。精確組態見 [DEVELOPMENT](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)。 |
 | Linux Desktop Debug | Ubuntu 24.04.5 x86_64 容器、GCC 13.3.0、CMake／CTest 3.28.3、Ninja 1.11.1；維持 raylib 5.5，**28/28**。 |
 | Linux Xvfb／Mesa | 960×600 遊戲視窗，Xvfb 1200×800×24、Mesa llvmpipe，五組實際 X11 滑鼠驗證均通過。正式開局攝食與繁殖切換、Space 加速、暫停／繼續、重開取消／確認；午夜場景兩輪點選、領頭交接與達成後移動；滅絕重開；縮放中獵物選取、個別咬擊與分食；右鍵撤回、空水清除、面板不穿透、失焦暫停與恢復。 |
-| Hosted CI／macOS | [PR Checks](https://github.com/wulukewu/abyss-evolution/pull/3/checks) 獨立於本機結果。原生 macOS 建置與作者試玩為 **PENDING**；見 [README 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)。 |
+| Hosted CI／macOS | Phase 3.1 [首次提交驗證](https://github.com/wulukewu/abyss-evolution/actions/runs/46485529604) 的 Linux、macOS 工作均因 GitHub 帳務或支出上限而未啟動。最新結果見 [PR Checks](https://github.com/wulukewu/abyss-evolution/pull/3/checks)。原生 macOS 建置與作者試玩為 **PENDING**；見 [README 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)。 |
 
 無圖形命令：對 `headless-debug` 及 `headless-release` 分別執行 `cmake --preset <preset>`、`cmake --build --preset <preset>`、`ctest --preset <preset> --output-on-failure`。桌面容器在 `/src` 以已設定的 `desktop-debug` 快取執行 `cmake --build "$desktop_build" --parallel 4`、`ctest --test-dir "$desktop_build" --output-on-failure`；GUI 命令見 [Linux 真實滑鼠驗證](DEVELOPMENT.md#linux-真實滑鼠驗證)。同一 Linux Release 執行檔兩次跑預設路線，標準輸出由 `cmp` 比對一致。
 
