@@ -12,7 +12,7 @@ void Simulation::resolve_predation() {
         const Agent& attacker = next_agents_[predator];
         if ((attacker.species != Species::hunter && attacker.species != Species::apex_predator) ||
             attacker.bite_cooldown != 0 || attacker.energy >= 94.0F || attacker.energy <= 0.0F ||
-            attacker.behavior == Behavior::flee) {
+            attacker.behavior == Behavior::flee || attacker.behavior == Behavior::regroup) {
             continue;
         }
         double best_distance = std::numeric_limits<double>::infinity();
