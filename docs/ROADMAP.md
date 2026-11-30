@@ -1,12 +1,12 @@
 # Roadmap and acceptance gates
 
-Phase 0 complete (proposal submitted); Phase 1 accepted by owner on 2026-11-30; Phase 2 is next. Hosted CI remains blocked. Dates below are targets, not completed work. Prioritize a working game over optional optimization. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm actual session date with teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phase 0 complete (proposal submitted); Phase 1 accepted by owner on 2026-11-30; Phase 2 implemented and awaiting owner review and native playtest. Dates below are targets, not completed work. Prioritize a working game over optional optimization. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm actual session date with teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
 | 0 | Proposal/design | Submitted proposal | COMPLETE (user reported) |
 | 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac native build and window smoke test; build docs and CI | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked) |
-| 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | NEXT |
+| 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | PASS_WITH_LIMITS — Linux verified; native macOS playtest and owner review PENDING |
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | PENDING |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
 | 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
@@ -23,6 +23,23 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 - GitHub Actions：[首次 PR 執行](https://github.com/wulukewu/abyss-evolution/actions/runs/46420883366)已觸發，但 GitHub 回報帳務或支出上限問題，兩個工作均未啟動。已在 Ubuntu 24.04.5 容器重現 Linux CI 的建置與測試指令（1/1 通過）；macOS hosted CI 未驗證；原生本機驗證見下一項。
 - 2026-11-30 作者於 Apple M4 Pro 原生 macOS 終端驗證 commit `5364a166a078d17f9cbb073559731fae6e6326cc`：arm64、AppleClang 21.0.0.21000334、CMake 4.5.1、Ninja 1.13.2、Command Line Tools。desktop-debug configure/build 成功，CTest 1/1 通過，Mach-O 64-bit arm64；raylib 5.5 GLFW/Cocoa 初始化成功，Apple M4 Pro OpenGL 4.1 / GLSL 4.10，800×450 視窗正常關閉，exit 0。上游 CMake/OpenGL/stb_vorbis 警告非阻塞。作者同意結束 Phase 1 並進入下一階段；貼出的 log 只含一次退出，未分別提供 Esc、關閉按鈕與畫面文字的獨立證據，不宣稱兩次實測皆有紀錄。
 - Review: PR #1 的全部 11 個變更檔案已審閱，無阻塞性程式碼問題。Phase 1 判定 **PASS_WITH_LIMITS / ACCEPTED**；接受 GitHub hosted CI 未啟動的限制，以實際 Ubuntu 與 macOS 測試作為此次驗收依據。
+
+## Phase 2 驗證紀錄
+
+以 `2d06b5a00991a6880543bbf2611003e6598696bf` 建立分支。`62726b0`（2A 世界）、`126f5f1`（2B 玩家／相機）、`5775be9`（2C 群游）、`17b1b57`（2D 攝食）、`90ef91f`（2E 繪製）分別驗證 Ubuntu 無圖形與 Linux 桌面建置。
+
+| 驗證 | 實際環境與結果 |
+|---|---|
+| Headless Debug | Ubuntu 22.04.5 x86_64 VM，GCC 11.4.0、CMake／CTest 3.22.6、Ninja 1.13.0。停用網路及顯示環境後從乾淨輸出目錄建置，CTest 14/14；直接執行 `abyss_tests` 也通過，無 `_deps`，`ldd` 無圖形及音訊連結。 |
+| Headless Release | 同 VM，使用 `headless-release`。CTest 14/14。 |
+| ASan／UBSan | 同 VM，使用 [消毒器指令](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)，CTest 14/14，未回報錯誤。 |
+| 反向測試 | 隔離副本的 Release 建置：故意把個體狀態提早寫回，`schooling_tick` 因對稱性被破壞而失敗；故意讓同距離的高 ID 搶走食物，`feeding_contention` 失敗。兩個 CTest 皆回傳 8。 |
+| Linux 桌面／Xvfb | Ubuntu 24.04.5 x86_64 容器，GCC 13.3.0、CMake／CTest 3.28.3、Ninja 1.11.1，CTest 14/14。以 1200×800×24 Xvfb、Mesa llvmpipe 及 `xdotool` 操作：960×600 視窗可見，滑鼠向右可移動並攝食，HUD 體型 14.0→15.6、`FED` 0→1；移至右牆仍見玩家。Esc 和 X11 `WM_DELETE_WINDOW` 訊息分別測試，皆正常關閉、狀態碼 0。 |
+| GitHub hosted CI／macOS | Hosted CI 的結果見 PR Checks；Phase 1 帳務阻塞紀錄見上方。Apple Silicon 的 Phase 2 原生建置、操作手感及試玩均為 **PENDING**。 |
+
+無圖形與桌面建置指令見 [README](../README.md)。離線 Debug 以 `env -u DISPLAY -u WAYLAND_DISPLAY unshare --user --map-root-user --net` 執行 `cmake --preset headless-debug -B "$build_dir"`、`cmake --build "$build_dir"` 及 `ctest --test-dir "$build_dir" --output-on-failure`。桌面容器設定 `cmake --preset desktop-debug -B "$desktop_build"`、`cmake --build "$desktop_build" --parallel 4`、`ctest --test-dir "$desktop_build" --output-on-failure`，在停用網路的容器內以 `xvfb-run -a -s '-screen 0 1200x800x24'` 啟動，對視窗送出滑鼠與關窗事件並用 `xwd` 擷取畫面。
+
+同一次 Linux 執行： [攝食前](evidence/phase-2-before.png) · [攝食後與魚群](evidence/phase-2-after.png) · [右側邊界](evidence/phase-2-wall.png)。HUD 的 FPS 是當時畫面顯示，未作為效能評估。
 
 ## Course demo requirements (L10 p.6)
 

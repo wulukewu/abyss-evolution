@@ -22,3 +22,9 @@ Record every added library, borrowed source, font, image, sound and license here
 ## Phase 1 AI 協助
 
 OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文件，並執行 Linux 驗證。作者於 2026-11-30 提供原生 macOS 建置、CTest 及視窗正常退出紀錄並同意進入 Phase 2；ChatGPT 協助審查 PR #1 及整理驗收文件。課程 AI 使用規範仍應依教師公告確認。
+
+## Phase 2 引用與協助
+
+- `src/boids.cpp` 依 Reynolds 1987 的分離、對齊、凝聚概念設計，未引用外部 Boids 原始碼。鄰居搜尋、步進、邊界、攝食裁決及測試均為本專案內實作。
+- 持續使用 Phase 1 固定的 raylib 5.5。魚形、魚尾、水域微粒及 HUD 皆由程式繪製，文字沿用 raylib 內建字型；未新增執行期依賴、圖片、音效或字型素材。`docs/evidence/` 的圖是本專案在 Linux 執行時截取的畫面。
+- OpenCode 中的 AI 助手協助實作原型、測試及文件，並驗證 Ubuntu 無圖形建置與 Linux 圖形啟動。專題作者的 Phase 2 程式碼審查與 macOS 手動試玩尚待完成。
