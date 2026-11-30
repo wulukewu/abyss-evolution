@@ -225,16 +225,36 @@ Simulation::Simulation(World world, std::uint32_t seed)
     }
     next_id_ = static_cast<std::uint64_t>(previous_id) + 1;
     for (const Food& food : world_.food) {
-        if (!inside_world(food.position, world_.size) || food.cooldown_ticks > Food::respawn_ticks) {
+        if (!inside_world(food.position, world_.size) || food.cooldown_ticks > Food::respawn_ticks ||
+            food.generation == 0) {
             throw std::invalid_argument("Food position or cooldown is invalid");
         }
     }
+    if (world_.carcasses.size() > carcass_limit) {
+        throw std::invalid_argument("Initial carcass count exceeds its limit");
+    }
+    std::ranges::sort(world_.carcasses, {}, &Carcass::source);
+    AgentId previous_carcass = 0;
+    for (const Carcass& carcass : world_.carcasses) {
+        if (carcass.source <= previous_carcass || find_agent(carcass.source) || carcass.colony == 0 ||
+            carcass.colony == player_colony || !inside_world(carcass.position, world_.size) ||
+            !std::isfinite(carcass.energy) || carcass.energy <= 0.0F || carcass.energy > 138.0F ||
+            !std::isfinite(carcass.radius) || carcass.radius <= 0.0F || carcass.radius > 15.0F ||
+            carcass.ticks_left == 0 || carcass.ticks_left > Carcass::lifetime) {
+            throw std::invalid_argument("Invalid initial carcass");
+        }
+        previous_carcass = carcass.source;
+    }
+    next_id_ = std::max(next_id_, static_cast<std::uint64_t>(previous_carcass) + 1);
+    world_.carcasses.reserve(carcass_limit);
     world_.agents.reserve(world_limit);
     next_agents_.reserve(world_limit);
     neighbors_.reserve(world_limit);
     food_awards_.reserve(world_limit);
     bites_.reserve(world_limit);
     damage_.reserve(world_limit);
+    reservations_.resize(world_.food.size());
+    scavenges_.reserve(world_limit);
 }
 
 void Simulation::update_food() {
@@ -244,6 +264,7 @@ void Simulation::update_food() {
         if (!food.active()) {
             if (--food.cooldown_ticks == 0) {
                 food.position = random_food_position(world_.size, zone, respawn_random_);
+                ++food.generation;
             }
             continue;
         }
@@ -254,10 +275,14 @@ void Simulation::update_food() {
         for (std::size_t index = 0; index < next_agents_.size(); ++index) {
             const Agent& agent = next_agents_[index];
             const double distance = length_squared(agent.position - food.position);
-            const double reach = agent.body_size + Food::radius;
-            if (agent.alive() && distance <= reach * reach && distance < best_distance) {
-                winner = index;
-                best_distance = distance;
+            const double reach_bound = 1.15F * agent.body_size + Food::radius;
+            if (agent.alive() && distance < best_distance && distance <= reach_bound * reach_bound) {
+                const auto body = fish_geometry(agent.pose());
+                const double reach = body.body_radius + Food::radius;
+                if (body_distance_squared(food.position, body) <= reach * reach) {
+                    winner = index;
+                    best_distance = distance;
+                }
             }
         }
         if (winner != next_agents_.size()) {
@@ -276,8 +301,14 @@ void Simulation::update_food() {
         agent.body_size = std::min(species_parameters(agent.species).max_body_size,
                                    agent.body_size + reward * Food::growth_gain);
         agent.food_eaten += award.bites;
+        if (award.bites != 0) {
+            agent.fed_ticks = 16;
+        }
+        if (agent.food_target && !world_.valid_food_target(*agent.food_target)) {
+            agent.food_target.reset();
+        }
         if (agent.colony == player_colony) {
-            evolution_points_ += award.bites;
+            earn_evolution(award.bites);
         }
     }
 }
@@ -372,6 +403,12 @@ void Simulation::step(const PlayerInput& input) {
         clear_attack();
         ordered = nullptr;
     }
+    std::ranges::fill(reservations_, 0u);
+    for (const Agent& agent : world_.agents) {
+        if (agent.colony == player_colony && agent.food_target && world_.valid_food_target(*agent.food_target)) {
+            ++reservations_[agent.food_target->slot];
+        }
+    }
     constexpr float boost_cost = 7.0F;
     if (boost_cooldown_ > 0) {
         --boost_cooldown_;
@@ -386,11 +423,15 @@ void Simulation::step(const PlayerInput& input) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
         const auto& effects = effects_for(current);
+        if (current.colony == player_colony && current.food_target && world_.valid_food_target(*current.food_target)) {
+            --reservations_[current.food_target->slot];
+        }
         const bool boost = current.id == leader_id_ && boosting();
         const float speed_limit = parameters.max_speed * effects.speed * (boost ? 1.58F : 1.0F);
         Steering steering{{}, Behavior::wander};
         if (current.id != leader_id_) {
-            steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered, neighbors_);
+            steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered,
+                                            reservations_, neighbors_);
         } else if (boost && (!input.target || !is_finite(*input.target) ||
                              length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
             steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
@@ -401,6 +442,10 @@ void Simulation::step(const PlayerInput& input) {
         next.behavior = steering.behavior;
         next.bite_target = current.id == leader_id_ && ordered ? ordered->id : steering.bite_target;
         next.retreat_ticks = steering.retreat_ticks;
+        next.food_target = steering.food_target;
+        if (current.colony == player_colony && next.food_target) {
+            ++reservations_[next.food_target->slot];
+        }
         const float acceleration_limit = parameters.max_acceleration * effects.acceleration * (boost ? 1.9F : 1.0F);
         const Vec2 acceleration = limited(steering.acceleration, acceleration_limit);
         next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
@@ -431,11 +476,18 @@ void Simulation::step(const PlayerInput& input) {
         if (next.bite_ticks > 0) {
             --next.bite_ticks;
         }
+        if (next.feed_cooldown > 0) {
+            --next.feed_cooldown;
+        }
+        if (next.fed_ticks > 0) {
+            --next.fed_ticks;
+        }
         next_agents_[index] = next;
     }
 
     resolve_combat();
     update_food();
+    update_carcasses();
     recover_health();
     update_population();
     replenish_population();

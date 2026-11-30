@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace abyss {
 namespace {
@@ -54,7 +55,7 @@ Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexce
 
 Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
                               const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
-                              std::vector<std::size_t>& neighbors) {
+                              std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors) {
     const auto& parameters = species_parameters(agent.species);
     const bool in_colony = agent.colony == player_colony;
     const bool falling_in = in_colony && regroup;
@@ -137,18 +138,45 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     if (in_colony && leader_distance > 240.0) {
         return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow, 0, {}, retreat_left};
     }
-    const Food* food_target = nullptr;
-    double food_distance = radius_squared * (in_colony ? 2.25 : 1.0);
-    for (const Food& food : world.food) {
-        const double distance = length_squared(food.position - agent.position);
-        if (food.active() && distance < food_distance) {
-            food_target = &food;
-            food_distance = distance;
+    if (agent.energy < 96.0F) {
+        std::optional<FoodTarget> food_target;
+        std::optional<Vec2> forage_position;
+        const double hunger = 1.0 - agent.energy / Simulation::max_energy;
+        const double reach_squared = radius_squared * (in_colony ? 2.25 + hunger : 1.0);
+        double priority = std::numeric_limits<double>::infinity();
+        for (std::size_t slot = 0; slot < world.food.size(); ++slot) {
+            const Food& food = world.food[slot];
+            const double distance = length_squared(food.position - agent.position);
+            if (!food.active() || distance > reach_squared ||
+                (in_colony && length_squared(food.position - leader.position) > 285.0 * 285.0)) {
+                continue;
+            }
+            const FoodTarget key{slot, food.generation};
+            const bool previous = agent.food_target == key;
+            const double score = distance * (previous ? 0.85 : 1.0) +
+                (in_colony ? reservations[slot] * (14500.0 - hunger * 4000.0) : 0.0);
+            if (score < priority) {
+                priority = score;
+                food_target = key;
+                forage_position = food.position;
+            }
         }
-    }
-    if (food_target && agent.energy < 93.0F) {
-        return {school + swim_in_direction(agent, food_target->position - agent.position,
-                                            max_speed * 0.8F), Behavior::forage, 0, {}, retreat_left};
+        if (agent.energy < 94.0F) {
+            for (const Carcass& carcass : world.carcasses) {
+                const double distance = length_squared(carcass.position - agent.position);
+                if (can_scavenge(agent, carcass) && distance < reach_squared &&
+                    (!in_colony || length_squared(carcass.position - leader.position) <= 285.0 * 285.0) &&
+                    distance * 0.53 < priority) {
+                    priority = distance * 0.53;
+                    food_target.reset();
+                    forage_position = carcass.position;
+                }
+            }
+        }
+        if (forage_position) {
+            return {school + swim_in_direction(agent, *forage_position - agent.position, max_speed * 0.8F),
+                    Behavior::forage, 0, {}, retreat_left, food_target};
+        }
     }
     if (in_colony) {
         return {school + limited(toward_leader, 100.0F) * 2.0F, Behavior::follow, 0, {}, retreat_left};

@@ -264,7 +264,7 @@ void schooling_tick() {
 void feeding_growth() {
     const Agent player = fixture_agent(1, Species::reef_swimmer, {100.0F, 100.0F});
     Simulation simulation(World{{300.0F, 300.0F}, {player}, {
-        {{118.0F, 100.0F}}, {{119.0F, 100.0F}},
+        {{120.0F, 100.0F}}, {{121.3F, 100.0F}},
     }});
     const auto& parameters = species_parameters(Species::reef_swimmer);
     simulation.step();
@@ -538,8 +538,7 @@ void predation_contention() {
     Agent hunter_b = fixture_agent(5, Species::hunter, {322.0F, 300.0F});
     hunter_a.colony = hunter_b.colony = hunter_colony;
     hunter_b.facing = {-1.0F, 0.0F};
-    Simulation simulation(World{{900.0F, 900.0F}, {hunter_b, prey, hunter_a, successor},
-                               {{{300.0F, 317.0F}}}});
+    Simulation simulation(World{{900.0F, 900.0F}, {hunter_b, prey, hunter_a, successor}});
     simulation.step();
     const auto& agents = simulation.world().agents;
     require(agents.size() == 3 && controlled(simulation).id == 2,
@@ -547,7 +546,12 @@ void predation_contention() {
     require(simulation.last_bites().size() == 2 && agents[1].bite_cooldown > 0 &&
                 agents[2].bite_cooldown > 0 && agents[1].energy < 65.0F && agents[2].energy < 65.0F,
             "Both bites must land and both attackers must pay, with no direct energy reward");
-    require(simulation.world().food[0].active(), "A dead victim must not eat an otherwise reachable food");
+    Agent wounded = prey;
+    wounded.health = 20.0F;
+    Simulation poisoned_meal(World{{900.0F, 900.0F}, {wounded, hunter_a, successor}, {{{317.0F, 300.0F}}}});
+    poisoned_meal.step();
+    require(poisoned_meal.evolution_points() == 0 && poisoned_meal.world().food[0].active(),
+            "A dead victim must not eat reachable food");
 
     prey.body_size = 26.0F;
     prey.health = -1.0F;
@@ -665,6 +669,8 @@ void cooperative_combat() {
     mutual.step();
     require(mutual.last_bites().size() == 2 && mutual.game_over() && mutual.world().agents.empty(),
             "Both eligible bites must land in the same batch, even when both participants die");
+    require(mutual.world().carcasses.size() == 1 && mutual.world().carcasses.front().source == hunter.id,
+            "Only the defeated wild fish may produce a carcass in the mutual kill");
     duel.energy = 2.9F;
     duel.health = -1.0F;
     Simulation exhausted(World{{900, 900}, {duel, hunter}});
@@ -672,6 +678,72 @@ void cooperative_combat() {
     exhausted.step();
     require(exhausted.last_bites().size() == 1 && exhausted.last_bites().front().attacker == hunter.id,
             "An unaffordable bite must not deal damage or enter cooldown");
+}
+
+void shared_resources() {
+    Agent leader = fixture_agent(1, Species::reef_swimmer, {300, 240});
+    Agent follower = fixture_agent(2, Species::reef_swimmer, {313, 244});
+    Agent scavenger = fixture_agent(3, Species::schooling_fish, {307, 233});
+    leader.energy = 38.0F;
+    follower.energy = 34.0F;
+    scavenger.energy = 42.0F;
+    const Carcass pool{44, hunter_colony, {306, 240}, 12.0F, 37.0F};
+    Simulation feeding(World{{1000, 900}, {scavenger, leader, follower}, {}, false, {pool}});
+    feeding.step(leader.position);
+    const auto bites = feeding.last_scavenges();
+    require(bites.size() == 3 && bites[0].eater == 2 && bites[1].eater == 1 && bites[2].eater == 3,
+            "Nearby hungry colony members and a wild competitor must each receive a portion");
+    require(near(bites[0].energy + bites[1].energy + bites[2].energy, pool.energy) &&
+                feeding.world().carcasses.empty() && feeding.evolution_points() == 1,
+            "Every portion must debit the finite pool, and one carcass earns at most one point");
+    feeding.step();
+    require(feeding.last_scavenges().empty() && feeding.evolution_points() == 1, "No duplicate resource payout");
+
+    Carcass expiring = pool;
+    expiring.ticks_left = 1;
+    Simulation timeout(World{{1000, 900}, {leader}, {}, false, {expiring}});
+    timeout.step();
+    require(timeout.world().carcasses.empty() && timeout.last_scavenges().empty(),
+            "A carcass expires before consumption at its deadline");
+
+    Agent prey = fixture_agent(4, Species::schooling_fish, {318, 240});
+    prey.health = 5.0F;
+    Simulation killed(World{{1000, 900}, {leader, follower, prey}});
+    require(killed.order_attack(prey.id), "Prey order must be valid");
+    killed.step();
+    require(!killed.find_agent(prey.id) && killed.world().carcasses.size() == 1 &&
+                killed.last_scavenges().empty() && killed.attack_target() == 0 &&
+                near(killed.world().carcasses[0].energy, 12.0 + prey.body_size * 3.0),
+            "One live kill generates one budget and clears the stable target; feeding begins next tick");
+    killed.step();
+    require(!killed.last_scavenges().empty() && killed.world().carcasses.size() <= 1,
+            "Following ticks may debit, but never recreate, the resource");
+}
+
+void forage_reservations() {
+    const Agent leader = fixture_agent(1, Species::reef_swimmer, {500, 260});
+    const Agent scout = fixture_agent(2, Species::reef_swimmer, {470, 260});
+    const Agent second = fixture_agent(3, Species::reef_swimmer, {470, 266});
+    const Food west{{419, 255}};
+    const Food east{{535, 265}};
+    const World world{{900, 900}, {leader, scout, second}, {west, east}};
+    Simulation spread(world);
+    spread.step();
+    const auto first = spread.find_agent(2)->food_target;
+    const auto other = spread.find_agent(3)->food_target;
+    require(first && other && first->slot != other->slot, "Soft reservations must spread a group across nearby food");
+
+    World invalid = world;
+    invalid.agents[1].food_target = FoodTarget{0, 1};
+    invalid.food[0].cooldown_ticks = 150;
+    Simulation reselect(std::move(invalid));
+    reselect.step();
+    const auto reassigned = reselect.find_agent(2)->food_target;
+    require(reassigned && reassigned->slot == 1 && reselect.world().valid_food_target(*reassigned),
+            "Inactive targets must be released and replaced");
+    reselect.step(PlayerInput{leader.position, false, true});
+    require(!reselect.find_agent(2)->food_target && !reselect.find_agent(3)->food_target,
+            "Regroup must clear foraging reservations");
 }
 
 void shared_evolution() {
@@ -732,7 +804,7 @@ void shared_evolution() {
 }
 
 void colony_controls() {
-    const Agent leader = fixture_agent(1, Species::reef_swimmer, {600.0F, 250.0F});
+    const Agent leader = fixture_agent(1, Species::reef_swimmer, {550.0F, 250.0F});
     const Agent follower = fixture_agent(2, Species::reef_swimmer, {460.0F, 250.0F});
     const World world{{1400.0F, 1000.0F}, {leader, follower}, {{{270.0F, 250.0F}}}};
     Simulation foraging(world);
@@ -856,6 +928,8 @@ constexpr TestCase cases[]{
     {"deep_survival", deep_survival},
     {"bite_geometry", bite_geometry},
     {"cooperative_combat", cooperative_combat},
+    {"shared_resources", shared_resources},
+    {"forage_reservations", forage_reservations},
 };
 
 }  // namespace
