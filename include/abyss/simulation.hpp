@@ -102,6 +102,27 @@ struct PlayerInput {
     bool regroup = false;
 };
 
+enum class Milestone : unsigned {
+    first_birth = 1u << 0,
+    established_colony = 1u << 1,
+    twilight = 1u << 2,
+    first_evolution = 1u << 3,
+    midnight = 1u << 4,
+    deep_survival = 1u << 5,
+};
+
+struct Progress {
+    unsigned milestones = 0;
+    std::uint32_t midnight_ticks = 0;
+    std::optional<Milestone> latest;
+
+    [[nodiscard]] bool reached(Milestone milestone) const noexcept;
+    void record(Milestone milestone) noexcept;
+    bool operator==(const Progress&) const = default;
+};
+
+[[nodiscard]] const char* milestone_name(Milestone milestone) noexcept;
+
 class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
@@ -110,6 +131,9 @@ public:
     static constexpr std::size_t player_limit = 12;
     static constexpr std::size_t world_limit = 100;
     static constexpr std::uint64_t evolution_cost = 4;
+    static constexpr std::size_t survival_population = 3;
+    static constexpr float survival_energy = 26.0F;
+    static constexpr std::uint32_t survival_ticks = 12 * 60;
 
     explicit Simulation(std::uint32_t seed = default_seed);
     explicit Simulation(World world, std::uint32_t seed = default_seed);
@@ -129,6 +153,7 @@ public:
     [[nodiscard]] const EvolutionEffects& effects_for(const Agent& agent) const noexcept;
     [[nodiscard]] bool regrouping() const noexcept { return regroup_; }
     [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
+    [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
 
 private:
     struct FoodAward {
@@ -146,6 +171,7 @@ private:
     void update_population();
     void replenish_population();
     void update_leader() noexcept;
+    void update_progress() noexcept;
 
     World world_;
     std::vector<Agent> next_agents_;
@@ -162,6 +188,7 @@ private:
     EvolutionEffects colony_effects_;
     std::uint64_t evolution_points_ = 0;
     std::size_t evolution_tier_ = 0;
+    Progress progress_;
     std::uint64_t tick_ = 0;
 };
 

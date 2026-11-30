@@ -54,6 +54,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) noexcept {
     }
     evolution_points_ -= evolution_cost;
     ++evolution_tier_;
+    progress_.record(Milestone::first_evolution);
     return true;
 }
 

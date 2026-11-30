@@ -87,15 +87,19 @@ void seeded_world() {
     Simulation reversed(std::move(reversed_world), 42);
     for (int step = 0; step < 300; ++step) {
         const Vec2 aim{static_cast<float>((step * 53) % 2400), static_cast<float>((step * 37) % 1500)};
+        const PlayerInput input{aim, step % 60 == 0, step % 100 < 30};
         choose_survival_upgrades(first);
         choose_survival_upgrades(replay);
         choose_survival_upgrades(reversed);
-        first.step(aim);
-        replay.step(aim);
-        reversed.step(aim);
+        first.step(input);
+        replay.step(input);
+        reversed.step(input);
     }
     require(first.world() == replay.world(), "A fixed number of ticks must replay identically");
     require(first.world() == reversed.world(), "Initial storage order must not change agent state");
+    require(first.tick() == 300 && first.progress() == replay.progress() && first.progress() == reversed.progress()
+                && first.evolution_points() == replay.evolution_points(),
+            "Replay must also preserve progress and shared rewards");
 
     AgentId previous_id = 0;
     for (const Agent& agent : first.world().agents) {
@@ -339,15 +343,29 @@ void food_regeneration() {
 
 void long_running_world() {
     Simulation simulation;
-    constexpr std::array<Vec2, 6> course{{
-        {1500.0F, 350.0F}, {2350.0F, 80.0F}, {2400.0F, 1500.0F},
-        {-100.0F, 1500.0F}, {0.0F, -100.0F}, {950.0F, 675.0F},
-    }};
     const std::size_t food_count = simulation.world().food.size();
     bool fed = false;
+    bool births = false;
+    bool deaths = false;
+    AgentId highest_id = simulation.world().agents.back().id;
+    std::size_t previous_population = simulation.world().agents.size();
     for (std::size_t step = 0; step < 3600; ++step) {
         choose_survival_upgrades(simulation);
-        simulation.step(course[(step / 300) % course.size()]);
+        const Vec2 position = controlled(simulation).position;
+        Vec2 target = position;
+        double distance = std::numeric_limits<double>::infinity();
+        for (const Food& food : simulation.world().food) {
+            if (!food.active() || zone_at(simulation.world().depth_at(food.position)) != Zone::sunlight) {
+                continue;
+            }
+            const double distance_squared = length_squared(food.position - position);
+            if (distance_squared < distance) {
+                target = food.position;
+                distance = distance_squared;
+            }
+        }
+        simulation.step(target);
+        require(simulation.tick() == step + 1, "The long-running fixture must actually advance every tick");
         const World& world = simulation.world();
         require(world.agents.size() <= Simulation::world_limit && simulation.population() <= Simulation::player_limit
                     && world.food.size() == food_count, "Population and food slots must stay bounded");
@@ -355,9 +373,11 @@ void long_running_world() {
             fed = fed || leader->food_eaten != 0;
         }
         AgentId previous_id = 0;
+        std::size_t fresh_ids = 0;
         for (const Agent& agent : world.agents) {
             const auto& parameters = species_parameters(agent.species);
             require(agent.id > previous_id, "Agent IDs must remain unique");
+            fresh_ids += agent.id > highest_id;
             previous_id = agent.id;
             require(is_finite(agent.position) && is_finite(agent.velocity) && is_finite(agent.facing),
                     "Agent vectors must remain finite");
@@ -373,6 +393,10 @@ void long_running_world() {
                         && agent.body_size <= parameters.max_body_size,
                     "Size must stay finite and within bounds");
         }
+        births = births || fresh_ids > 0;
+        deaths = deaths || previous_population + fresh_ids > world.agents.size();
+        highest_id = std::max(highest_id, previous_id);
+        previous_population = world.agents.size();
         for (const Food& food : world.food) {
             require(is_finite(food.position) && food.position.x >= 0.0F && food.position.x <= world.size.x
                         && food.position.y >= 0.0F && food.position.y <= world.size.y,
@@ -380,7 +404,7 @@ void long_running_world() {
             require(food.cooldown_ticks <= Food::respawn_ticks, "Food cooldown must remain bounded");
         }
     }
-    require(fed, "The scripted swim must exercise the feeding loop");
+    require(fed && births && deaths, "The scripted swim must exercise feeding and population turnover");
 }
 
 void colony_lifecycle() {
@@ -641,6 +665,54 @@ void colony_controls() {
     require(!low_energy.boosting() && !low_energy.game_over(), "An unaffordable boost must be rejected");
 }
 
+void deep_survival() {
+    Agent leader = fixture_agent(1, Species::reef_swimmer, {600.0F, 768.0F});
+    leader.energy = 100.0F;
+    Agent second = leader;
+    second.id = 2;
+    second.position.x -= 48.0F;
+    Agent third = leader;
+    third.id = 3;
+    third.position.x += 48.0F;
+    const World world{{1200.0F, 1000.0F}, {leader, second, third}};
+    const PlayerInput stay{leader.position, false, true};
+    Simulation simulation(world);
+    for (std::uint32_t tick = 1; tick < Simulation::survival_ticks; ++tick) {
+        simulation.step(stay);
+    }
+    require(simulation.progress().midnight_ticks == Simulation::survival_ticks - 1
+                && !simulation.progress().reached(Milestone::deep_survival), "A short stay cannot win");
+    simulation.step(stay);
+    require(simulation.progress().reached(Milestone::midnight)
+                && simulation.progress().reached(Milestone::deep_survival), "A viable 12-second stay must win");
+    const auto won_at = simulation.tick();
+    for (int tick = 0; tick < 140; ++tick) {
+        simulation.step(PlayerInput{Vec2{600.0F, 480.0F}, false, true});
+    }
+    require(simulation.tick() > won_at && simulation.progress().reached(Milestone::deep_survival)
+                && simulation.progress().reached(Milestone::twilight), "Victory must persist after leaving Midnight");
+
+    Simulation reset(world);
+    for (int tick = 0; tick < 100; ++tick) {
+        reset.step(stay);
+    }
+    require(reset.progress().midnight_ticks == 100, "Viable time must accumulate");
+    for (int tick = 0; tick < 130; ++tick) {
+        reset.step(PlayerInput{Vec2{600.0F, 480.0F}, false, true});
+    }
+    require(reset.progress().midnight_ticks == 0 && !reset.progress().reached(Milestone::deep_survival),
+            "Leaving Midnight must reset unfinished progress");
+
+    third.energy = 20.0F;
+    Simulation insufficient(World{{1200.0F, 1000.0F}, {leader, second, third}});
+    insufficient.step(stay);
+    require(insufficient.population() == 3 && insufficient.progress().midnight_ticks == 0,
+            "Low-energy members must not qualify solely by being alive");
+    Simulation solo(World{{1200.0F, 1000.0F}, {leader}});
+    solo.step(stay);
+    require(solo.progress().midnight_ticks == 0, "A solo leader cannot satisfy the colony goal");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -668,6 +740,7 @@ constexpr TestCase cases[]{
     {"predation_contention", predation_contention},
     {"shared_evolution", shared_evolution},
     {"colony_controls", colony_controls},
+    {"deep_survival", deep_survival},
 };
 
 }  // namespace
