@@ -13,26 +13,41 @@ main = accepted checkpoints. Phase 3 uses `feature/phase-3-core-gameplay`; the o
 ## 建置約定
 
 - `headless-debug`、`headless-release`、`desktop-debug` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。
-- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests` 與 `abyss` 連結；只有後者連結 raylib。各預設都由 CTest 執行測試，未註冊測試也會以錯誤離開。
+- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough` 與 `abyss` 連結；只有後者連結 raylib。各預設都由 CTest 執行測試，未註冊測試也會以錯誤離開。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
 Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
 
 ## 核心資料與更新順序
 
-`Vec2` 自行實作向量運算，以 `double` 計算長度平方。`World` 持有 `std::vector<Agent>`（AoS）、食物槽與世界尺寸。每個 `Agent` 各有穩定 ID、物種、族群 ID、位置、速度、能量、體型及冷卻；`SpeciesParameters` 由同物種共用。`Simulation` 保存領頭的 ID（以已排序的陣列查找），負責更新、族群狀態、演化與里程碑。`Simulation(seed)` 建立完整生態，`Simulation(World, seed)` 可注入測試世界；只有明確啟用的世界會補充野生動物。
+`Vec2` 自行實作向量運算，以 `double` 計算長度平方。`World` 持有個體結構陣列（array of structures, AoS）、食物槽、屍體池與世界尺寸。個體有穩定 ID、物種、族群、姿態、HP、能量、體型和冷卻。`Simulation` 以 ID 排序的陣列查找領頭與狩獵對象。`Simulation(seed)` 建立完整生態，`Simulation(World, seed)` 可注入測試世界；只有明確啟用的世界會補充野生動物。
 
 每次 `Simulation::step()` 固定推進 1/60 秒：
 
-1. 取 `PlayerInput`（目標、加速脈衝、集結狀態），以 ID 排列的當前個體／食物為唯讀資料。領頭由玩家操控；`autonomous_steering()` 依威脅優先序與 `find_neighbors_brute_force()`／`boids_forces()` 計算自主移動。每個個體只寫自己的下一刻位置、速度、朝向、冷卻及扣除代謝／深度／加速後的能量。
-2. `resolve_predation()` 用移動後的狀態產生每個捕食者最多一項競爭。先處理頂級掠食者，再按接觸距離、捕食者 ID、獵物 ID 排序。兩方仍存活才可成交；同一獵物死亡後不可再次成交，後續也不能攝食。飢餓歸零的個體在這一步已不具資格。
-3. `update_food()` 為每槽選最近的存活個體，同距保留最低 ID，先收集再結算能量、成長與 EP。捕食獎勵只給能量。食物再生後下一刻才可食用。
-4. 移除死亡個體，存活父母按 ID 繁殖，最後才補充野生族群。新生／補充使用單調增加的 ID；本刻不再參加移動、捕食或繁殖。暫存索引只在刪除前使用，每刻依當前人口重新調整工作陣列。
-5. 交換陣列；如果領頭死亡，查找存活同族的最低 ID、取消舊領頭的加速。最後更新里程碑及連續深海存活刻數。`world()` 與 `leader()` 只提供本刻的唯讀視圖，跨刻不得保存指標或個體索引。
+1. 取 `PlayerInput`（游向、加速、集結）與狩獵 ID。以當前姿態及食物為唯讀資料，領頭手動操控；跟隨魚依威脅、狩獵、集結或覓食決定方向，群游仍用暴力鄰居搜尋。食物保留由上一刻有效的 `(slot, generation)` 開始，按 ID 逐一移除舊保留並加入新保留。這是確定性的意圖分配，接觸競爭不受保留影響。移動、扣代謝／加速成本及冷卻都寫入下一刻陣列。
+2. `combat.cpp` 以兩個姿態的相對運動判定每隻攻擊者至多一個有效咬擊，操作者按 ID 檢查，先扣各自咬擊能量及設定冷卻，再一次套用所有 HP 傷害。代謝後已飢餓歸零者不參與；被本批咬死者仍可留下原本有效的咬擊。`geometry.cpp` 在朝向固定時將相對線段與固定膠囊比較；有旋轉時以最短轉角的八段嘴部弦線與各段中點的獵物朝向近似。急轉的擦邊接觸可能有誤差，沒有實體推擠。
+3. `update_food()` 依移動後、成長前的活體接觸分配浮游食物，再結算能量、成長與 EP。食物再生時提高世代，下一刻才可取食。`resources.cpp` 先處理既有屍體的期限及有限份額，再按新死亡的 ID 建立屍體，因此新屍體下一刻才可吃。屍體 ID 永不轉移給其他魚；屍體池滿時略過新屍體。有效咬擊沒有直接能量獎勵。
+4. 存活者恢復 HP；移除死亡個體，存活父母按 ID 繁殖，最後才補充野生族群。新生／補充使用單調增加的 ID，本刻不再參加移動、咬擊或繁殖。
+5. 交換陣列，必要時由存活同族最低 ID 接管、清除舊領頭加速，退出失效狩獵，再更新里程碑與連續深海存活刻數。`world()`／`leader()` 是當前唯讀視圖；跨刻只保留 ID，不能快取指標或索引。
 
 `evolution.cpp` 提供固定兩輪選單；有待選選項或已滅絕時，核心拒絕推進 `step()`。升級效果只存一份，`effects_for()` 按族群決定是否套用。`progress.cpp` 集中紀錄里程碑、資格及勝利後的持續遊玩。
 
-應用程式以相機將畫面座標轉成世界座標（`GetScreenToWorld2D`）；每幀最多補算 8 步，停頓超過的部分捨棄，暫停或演化不累積欠步。`renderer.cpp` 只讀提交狀態，依可見範圍繪製。兩個 `--demo` 場景只在桌面程式顯式選用，按 R 一律回正式開局。暴力鄰居、威脅與接觸搜尋保留 `O(N²)`；個體／食物掃描為 `O(F×N)`。同建置、種子與輸入序列可重播；跨工具鏈的浮點位元一致性並未保證。
+`ui.cpp` 以共用矩形繪製並命中按鈕；`main.cpp` 先處理選單，再使用畫面顯示的相機將游標反推為世界座標（`GetScreenToWorld2D`）。局部選魚以身體膠囊加 4 個畫面像素的容差判斷，重疊時按最近中心及 ID 選一隻。游標在介面時以領頭所在位置作減速目標；失焦立即暫停並清除狩獵、集結與加速。每幀最多補算 8 步，暫停或演化不累積欠步。`renderer.cpp` 只讀提交狀態，配合相同幾何繪製。三個 `--demo` 僅由桌面程式顯式啟動；重開一律回正式開局。暴力鄰居、威脅與分離保留 `O(N²)`，個體／食物掃描為 `O(F×N)`；同建置、種子與輸入序列可重播，跨工具鏈的浮點位元一致性未保證。
+
+## Linux 真實滑鼠驗證
+
+先依 [Ubuntu 圖形建置](../README.md#ubuntu選擇性建置圖形版) 建好 `desktop-debug`。需要 `xvfb`（含 `xvfb-run`）、`xauth`、`xdotool`、`x11-apps`（`xwd`）與 `x11-utils`（`xwininfo`）。在儲存庫根目錄執行；腳本只在隔離 X11 畫面操作，將真實畫面和 `--trace` 記錄寫至指定目錄：
+
+```sh
+out=$(mktemp -d)
+for mode in normal midnight extinction combat orders; do
+  xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
+    bash tests/linux_gui.sh "$PWD/build/desktop-debug/abyss" "$out" "$mode" ||
+    { status=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$status" >&2; exit "$status"; }
+done
+```
+
+用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。`--trace` 可單獨用於診斷，活動中每四刻取樣，另外逐刻列出實際咬擊與屍體攝食；事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
 
 ## Linux 無圖形消毒器（Sanitizers）
 

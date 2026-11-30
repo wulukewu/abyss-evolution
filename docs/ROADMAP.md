@@ -1,14 +1,14 @@
 # Roadmap and acceptance gates
 
-Phases 0–2 are accepted. Phase 3 is implemented but owner playtest identified core interaction/combat/cooperation issues. Phase 3.1 refinement is required before Phase 3 acceptance or Phase 4. See [approved refinement specification](PHASE_3_1.md). Dates below are targets, not completed work. Prioritize a working game over optional optimization. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm actual session date with teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–2 are accepted. The owner identified interaction, combat and cooperation issues in the Phase 3 prototype; the Phase 3.1 revision is ready for owner review in [Draft PR #3](https://github.com/wulukewu/abyss-evolution/pull/3). See the [approved specification](PHASE_3_1.md). The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
 | 0 | Proposal/design | Submitted proposal | COMPLETE (user reported) |
 | 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac native build and window smoke test; build docs and CI | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked) |
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked; owner reports successful native run) |
-| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | REWORK REQUIRED — Linux tests passed; owner dissatisfied with interaction and colony gameplay |
-| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest; see [PHASE_3_1](PHASE_3_1.md) | NEXT — required before Phase 3 acceptance |
+| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | PENDING OWNER RE-ACCEPTANCE — see 3.1 |
+| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | LINUX VERIFIED — macOS and owner acceptance PENDING |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
 | 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
@@ -52,6 +52,8 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 
 ## Phase 3 驗證紀錄
 
+下列為 Phase 3 原型的歷史紀錄；不可用來驗收 Phase 3.1。
+
 基底 `52ed3df0ccec6619c776a75ef93488350d114728`。分開提交：`ddc39d0`（3A 族群生命週期）、`999743a`（3B 海域）、`1e35ea5`（3C 捕食）、`7c5a5c2`（3D 演化）、`83cb1e3`（3E 族群控制）、`42615c9`（3F 目標與重開）。
 
 | 驗證 | 實際結果 |
@@ -71,6 +73,36 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 - `--demo=extinction`：[Game Over](evidence/phase-3-extinction.png)、[按 R 回到正常開局](evidence/phase-3-restarted.png)。
 
 Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。遊戲數值與視覺仍待 [後續調整](DESIGN.md#後續調整polish-backlog)。本階段不以 HUD FPS 作效能結論。
+
+## Phase 3.1 驗證紀錄
+
+本輪以 `5697c4e` 為基底，依賴順序是 3.1B 幾何／咬擊 `b9f9fef` → C 狩獵 `7a17acf` → D 資源 `5a3c550` → A 操作 `01a6b43` → E 正式開局回歸、演示與驗證 `80c6b32`。原型的舊通關時間不沿用。
+
+| 驗證 | 環境與實際結果 |
+|---|---|
+| Headless Debug／Release | Ubuntu 22.04.5 x86_64 VM、GCC 11.4.0、CMake／CTest 3.22.6、Ninja 1.13.0。各 **28/28**。 |
+| ASan／UBSan | 同一 VM，啟用 AddressSanitizer、UndefinedBehaviorSanitizer 與 leak detection，**28/28**，未回報錯誤。精確組態見 [DEVELOPMENT](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)。 |
+| Linux Desktop Debug | Ubuntu 24.04.5 x86_64 容器、GCC 13.3.0、CMake／CTest 3.28.3、Ninja 1.11.1；維持 raylib 5.5，**28/28**。 |
+| Linux Xvfb／Mesa | 960×600 遊戲視窗，Xvfb 1200×800×24、Mesa llvmpipe，五組實際 X11 滑鼠驗證均通過。正式開局攝食與繁殖切換、Space 加速、暫停／繼續、重開取消／確認；午夜場景兩輪點選、領頭交接與達成後移動；滅絕重開；縮放中獵物選取、個別咬擊與分食；右鍵撤回、空水清除、面板不穿透、失焦暫停與恢復。 |
+| Hosted CI／macOS | [PR Checks](https://github.com/wulukewu/abyss-evolution/pull/3/checks) 獨立於本機結果。原生 macOS 建置與作者試玩為 **PENDING**；見 [README 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)。 |
+
+無圖形命令：對 `headless-debug` 及 `headless-release` 分別執行 `cmake --preset <preset>`、`cmake --build --preset <preset>`、`ctest --preset <preset> --output-on-failure`。桌面容器在 `/src` 以已設定的 `desktop-debug` 快取執行 `cmake --build "$desktop_build" --parallel 4`、`ctest --test-dir "$desktop_build" --output-on-failure`；GUI 命令見 [Linux 真實滑鼠驗證](DEVELOPMENT.md#linux-真實滑鼠驗證)。同一 Linux Release 執行檔兩次跑預設路線，標準輸出由 `cmp` 比對一致。
+
+正式開局驅動：`./build/headless-release/abyss_playthrough <seed> <corridor-x>`。僅呼叫公開命令和輸入，策略為日照帶覓食、選代謝與深海適應、下令狩獵及分食、集結下潛、午夜帶就地覓食；有機會時繞開掠食者。兩個 CTest 回歸案例要求出生、兩輪升級、實際咬中及至少兩隻分食，並達成目標後存活 120 刻。多魚咬同一獵物另由 `cooperative_combat` 和桌面場景驗證。
+
+| 種子／下潛 X | 最高族群 | 咬中者／分食者 | Linux Release 結果 |
+|---|---:|---:|---|
+| `20261130 / 2100`（預設回歸） | 7 | 1／3 | 第 2,485 刻勝利、6 隻存活；續玩到 2,605 刻 |
+| `73 / 1550`（替代回歸） | 8 | 2／4 | 第 2,283 刻勝利、6 隻存活；續玩到 2,403 刻 |
+| `42 / 1680` | 6 | 2／3 | 第 2,135 刻勝利、5 隻存活；續玩到 2,255 刻 |
+| `20261130 / 1900` | 7 | 1／3 | 未達標；第 4,370 刻滅絕 |
+| `20261130 / 600` | 7 | 1／3 | 未達標；第 8,515 刻滅絕 |
+
+- 正常開局：[出生](evidence/phase-3.1/normal-start.png)、[實際攝食](evidence/phase-3.1/normal-feeding.png)、[重開確認](evidence/phase-3.1/restart-confirm.png)。
+- 狩獵：[滑鼠鎖定](evidence/phase-3.1/combat-target.png)、[命中及幾何](evidence/phase-3.1/combat-bites.png)、[屍體分食](evidence/phase-3.1/combat-feeding.png)、[撤回與集結](evidence/phase-3.1/regroup.png)、[失焦暫停](evidence/phase-3.1/focus-paused.png)。
+- 選單和結局：[第一輪演化](evidence/phase-3.1/evolution-one.png)、[第二輪演化](evidence/phase-3.1/evolution-two.png)、[深海目標](evidence/phase-3.1/midnight-victory.png)、[勝利後探索](evidence/phase-3.1/midnight-exploring.png)、[滅絕](evidence/phase-3.1/game-over.png)。另附 [實際事件摘錄](evidence/phase-3.1/events.txt)。
+
+限制：Linux 桌面自動操作驗到正式開局攝食；完整正式路線是無圖形回歸，桌面狩獵與深海目標使用明示場景。跨平台數值及原生上手體驗待 macOS 試玩，五組路線也不足以宣稱整體平衡。Phase 3 尚未重新驗收。
 
 ## Course demo requirements (L10 p.6)
 

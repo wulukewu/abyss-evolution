@@ -1,0 +1,50 @@
+Phase 3.1：Linux Xvfb 實際操作事件摘錄
+Ubuntu 24.04.5 x86_64／GCC 13.3／raylib 5.5／Mesa llvmpipe (LLVM 20.1.2)
+tests/linux_gui.sh 使用 xdotool 送出 X11 事件，並以 xwd 擷取同一批畫面。
+GUI 事件時間受排程及輸入取樣影響，以下是這批截圖的執行結果。
+
+[正常開局：繁殖開關、Space、暫停／繼續、重開取消／確認]
+ui 1 tick=19 target=0 breeding=0 points=0
+ui 1 tick=27 target=0 breeding=1 points=0
+boost tick=36
+ui 2 tick=110 target=0 breeding=1 points=1
+ui 3 tick=110 target=0 breeding=1 points=1
+ui 4 tick=118 target=0 breeding=1 points=1
+ui 6 tick=118 target=0 breeding=1 points=1
+ui 4 tick=118 target=0 breeding=1 points=1
+ui 5 tick=0 target=0 breeding=1 points=0
+
+[午夜場景：接管、兩輪滑鼠點選、勝利後繼續]
+successor tick=1 leader=2
+menu 2 tick=1 survival=1
+ui 9 tick=1 target=0 breeding=0 points=4
+ui 10 tick=1 target=0 breeding=0 points=0
+state tick=720 colony=3 fed=8 target=0 intent=2 survival=720 leader=2 hp=85
+ui 7 tick=762 target=0 breeding=0 points=0
+
+[滅絕場景：Game Over 後以滑鼠重開]
+menu 3 tick=1 survival=0
+ui 5 tick=0 target=0 breeding=1 points=0
+
+[戰鬥場景：縮放中選取 ID 90、五個攻擊者實際命中、同一份屍體分食]
+order attack target=90 tick=25 zoom=0.911674
+bite tick=76 attacker=1 victim=90 damage=21.75
+bite tick=76 attacker=4 victim=90 damage=21.75
+bite tick=78 attacker=5 victim=90 damage=21.75
+bite tick=85 attacker=3 victim=90 damage=21.75
+bite tick=91 attacker=2 victim=90 damage=21.75
+bite tick=107 attacker=1 victim=90 damage=21.75
+bite tick=107 attacker=4 victim=90 damage=21.75
+meal tick=111 eater=1 source=90 energy=14
+meal tick=114 eater=4 source=90 energy=14
+ui 7 tick=123 target=0 breeding=0 points=1
+
+[狩獵指令：點面板保留目標、右鍵撤退、點空水域清除、失焦暫停]
+order attack target=90 tick=25 zoom=0.912266
+ui 1 tick=35 target=90 breeding=1 points=0
+order withdraw tick=43
+order attack target=90 tick=49 zoom=0.901527
+order clear tick=58
+order attack target=90 tick=67 zoom=0.90034
+focus lost tick=77 target=0
+ui 3 tick=77 target=0 breeding=1 points=0

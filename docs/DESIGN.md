@@ -1,18 +1,21 @@
 # Design specification
 
-Derived from the submitted proposal and approved discussion recorded in ai-memory. Phase 3 records the current playable rules; Phase 2 below is historical. Numeric values remain provisional.
+Derived from the submitted proposal and approved discussion recorded in ai-memory. Phase 3.1 below records the current playable rules; Phase 2 is historical. Numeric values remain provisional.
 
-## Phase 3 核心玩法
+## Phase 3.1 核心玩法
 
-- **族群：** 玩家開局為一隻礁魚。能量至少 86、體型比初始值多 2 且冷卻結束可繁殖；消耗 36 能量，其中 32 交給後代。父母與新生個體各有 5 秒冷卻。己方上限 12，全世界上限 100。領頭死亡時取存活同族最低 ID；飢餓或捕食才會移除個體，全族滅絕才結束。
-- **海域：** 世界 `2400 × 1800`；日照帶為深度 `[0%, 38%)`、暮光帶 `[38%, 70%)`、午夜帶 `[70%, 100%]`。三帶食物槽為 115／75／45，能量獎勵為 18／25／38，冷卻 4 秒後在原區再生。深度壓力連續增加，超出物種耐受範圍再加額外成本；不同偏好不會擋住通行。
-- **生態：** 同物種且同族群才能群游。自主行為先考慮逃離威脅，再考慮追捕或集結，平時則巡航、找食物及跟隨領頭。獵魚需至少為獵物體型的 1.25 倍；頂級掠食者需 1.16 倍、也能獵食獵魚，且深海環境成本較低。咬到需相接在體型和的 0.72 倍以內；食物與捕食有各自的競爭裁決。每 8 秒只嘗試補充低於下限的野生物種，生成於偏好海域且離己方至少 310 單位。
-- **演化：** 每一次己方成功攝食給 1 EP。每次花 4 EP，共兩次三選一。第一組為機動（速度 ×1.18、加速度 ×1.12）、代謝（基本消耗 ×0.72）、感知（半徑 ×1.35）。第二組為繁殖（門檻 76、扣 30）、防禦（捕食者所需體型 ×1.20）、深海適應（深度壓力 ×0.45）。效果從族群讀取，不複製進個體；接管與新生個體同樣適用。
-- **控制與目標：** 加速花 7 能量、長 0.3 秒、啟動間隔至少 0.8 秒。放開右鍵後成員擴大找食範圍，按住則提高凝聚與跟隨。相機縮放範圍一般 0.76–1.0、午夜帶至少 0.85。午夜帶要維持含領頭的至少 3 隻健康成員（每隻能量 ≥26）連續 720 刻。進度未完成前失去資格即歸零；達成後保留紀錄、可繼續遊玩。
+- **族群：** 正常開局一隻礁魚（體型 14、53 HP、62 能量）。能量至少 86、HP 至少一半、體型比初始值多 2 且冷卻結束才可繁殖；消耗 36 能量，其中 32 交給後代。父母與新生個體各有 5 秒冷卻。己方上限 12，全世界上限 100。領頭死亡時取存活同族最低 ID；HP 或能量歸零即死亡，全族滅絕才結束。
+- **海域：** 世界 `2400 × 1800`；日照帶 `[0%, 38%)`、暮光帶 `[38%, 70%)`、午夜帶 `[70%, 100%]`。三帶食物槽為 115／75／45，分別提供 18／25／38 能量，4 秒後在原區再生。深度壓力連續增加，超出物種耐受範圍再加額外成本。每 8 秒嘗試補充偏好海域中低於下限的野生物種，出生點離己方至少 310 單位。
+- **咬擊：** 以身體膠囊（capsule）和前方嘴圓定義命中，魚尾與鰭是裝飾。嘴圓掃掠（sweep）需要接觸另一隻魚的身體；同族免疫。雙方傷害同批結算，可互殺。成長只增加最大 HP；脫戰 120 刻且能量 >40 才以每秒 2.2 HP 緩慢恢復，每恢復 1 HP 消耗 0.65 能量。
+- **食性與體型：** 最大 HP 為物種常數加上體型乘數，礁魚 `25 + 2×體型`，群游魚 `18 + 1.65×體型`，獵魚 `41 + 2×體型`，頂級掠食者 `59 + 2.4×體型`。有效咬擊傷害為物種基值 `6／10／15` 加 `1.05×攻擊者體型`，分別耗能 `3／4／5` 並冷卻 `31／46／63` 刻；未命中不扣費。礁魚按指令狩獵非同族，群游魚以逃離為主且不咬，獵魚攻擊礁魚與群游魚，頂級掠食者還攻擊獵魚。野生掠食者依飢餓與近來受傷選擇追捕；受重傷也可能撤離。
+- **協作：** 以穩定 ID 記錄狩獵對象，超過領頭 720 單位或目標死亡即清除。領頭手動操控；跟隨魚按位置與 ID 選接近方向，稍作速度預測並保持間距，咬後拉開再切回。未被選中的近距離威脅可打斷狩獵；低於 34% HP 或 16 能量的成員撤離交戰距離，短暫延後重新追擊。右鍵立即撤回指令；集結仍讓位給逃生。
+- **食物／屍體：** 浮游食物由移動後接觸身體的最近魚取得，同距以 ID 決勝；跟隨魚用距離、飢餓、原目標及軟保留（soft reservation）分散。咬死的野生魚留下 `12 + 3×體型` 能量，下一刻起可食，池上限 48、壽命 720 刻。身體接觸屍體且能量 <96 才可取食，按較低能量、距離、ID 依序裁決；每口最多 14 能量，間隔 27 刻，不超過剩餘或個體容量。同族不能取食、玩家魚與飢餓死亡不產屍體。
+- **演化：** 每份己方浮游食物及每具由己方實際取食的屍體各給 1 EP。每輪花 4 EP，共兩次三選一；最多保留剩餘輪次所需點數。第一輪：機動（速度 ×1.18、加速度 ×1.12）、代謝（基本消耗 ×0.72）、感知（跟隨魚半徑 ×1.35）。第二輪：繁殖（門檻 76、能量消耗 30）、防禦（咬擊傷害 ×0.75）、深海適應（深度壓力 ×0.45）。效果屬全族群，接管與新生個體均適用。
+- **控制與目標：** Space 加速花 7 能量、長 0.3 秒、間隔至少 0.8 秒；左鍵選敵或清除，右鍵撤回並集結。畫面一般縮放 0.76–1.0、午夜帶至少 0.85。讓領頭在內至少 3 隻成員留在午夜帶、各有 ≥26 能量，連續 720 刻；未完成前失去資格歸零，達成後可繼續遊玩。
 
 ### 後續調整（Polish Backlog）
 
-優先以 macOS 試玩校準群體跟隨、切換集結時的手感、能量密度及掠食壓力。視覺上可再區分掠食者輪廓、強化交棒與攝食回饋，並改善 HUD 與深度提示。原型目前仍使用固定起始配置、簡化圓形接觸和兩次演化；未做所有路線的難度平衡。
+優先以 macOS 試玩校準群體跟隨、咬擊辨識、切換集結的手感、能量密度及掠食壓力。兩輪演化及命中近似保留簡單可解釋的規則；不同下潛路線仍可能滅絕。
 
 ## Phase 2 原型設計
 
@@ -26,7 +29,7 @@ Derived from the submitted proposal and approved discussion recorded in ai-memor
 
 A finite, continuous 2D side-view ocean with three ecological depth zones: Sunlight (abundant food, recovery), Twilight (more competition/predators), Midnight (rare valuable resources, higher stress, special predators). No level selection or hard gates. Player and NPCs freely move horizontally and vertically across boundaries. Depth-dependent gradients/light/particles, brief non-blocking zone introductions. Depth preference and tolerance guide NPC distributions; no scientific accuracy claim.
 
-The player starts as one aquatic organism, steering the leader with a mouse using smooth acceleration and turning. Other members autonomously follow, forage, avoid predators and maintain separation. Foraging spreads the colony; regrouping increases cohesion/leader-following. Tentative controls: mouse direction, Space or left click boost (energy cost), hold right mouse to regroup, release to forage, Esc pause. Camera follows leader and smoothly zooms out with colony size, within limits. Leader death transfers control to a surviving member; only extinction ends the run.
+The player starts as one aquatic organism and steers the leader with the mouse. Other members follow, forage, hunt, avoid predators and maintain separation. The camera follows the leader and smoothly zooms out with colony size. See the current control and combat rules above.
 
 Core loop: explore → feed → grow/reproduce → evolve → adapt/survive → deeper exploration. Each organism has independent energy and size. Food replenishes energy; metabolism, movement, stress, growth and reproduction consume it. Reproduction is autonomous when eligible; player can pause/resume own colony reproduction. Shared evolution points earned by feeding allow three-choice colony-wide upgrades, retained throughout a run and inherited by new members. Candidate upgrade families: mobility, metabolism, reproduction, defense, perception, depth adaptation. Implement simple meaningful upgrades first; expand after playtesting. Bigger population is not always better because food demand increases. No predefined classes; player choices can favor exploration, expansion or survival.
 
@@ -46,12 +49,12 @@ Boids separation, alignment, cohesion use local compatible neighbors; extend wit
 
 Separate portable simulation core from raylib app/renderer and headless CLI. CMake builds tests and benchmarks without graphics dependencies. Initial baseline uses exhaustive neighbor search O(N²). Uniform Grid indexes current positions and checks all relevant cells then exact distance and relationship; grid neighbor sets must match brute force. Expected O(N+Nk) only under linear index build, bounded cell visits and efficient access; dense cases remain quadratic. Keep brute-force mode for verification and benchmarks. Consider spatial hashing only when evidence warrants.
 
-Reusable std-library worker pool; no per-tick thread creation. Each tick: capture input/current immutable state → build grid → compute disjoint next slots and per-worker interaction events → barrier → validate/order/resolve events → commit and swap buffers. Workers cannot resize shared containers or mutate other agents. One prey can be consumed at most once; rejected predators receive no energy. Define birth/death/feeding ordering and stable ID handling, including leader succession. Renderer consumes only committed state on the main thread initially. Deterministic event ordering and RNG independent of worker scheduling; compare same-environment results with explicit tolerance policy. Cross-platform bitwise equality not promised.
+Future optimization: reusable std-library worker pool, without per-tick thread creation. Each tick: capture input/current immutable state → build grid → compute disjoint next slots and per-worker interaction events → barrier → validate/order/resolve events → commit and swap buffers. Workers cannot resize shared containers or mutate other agents. Preserve the combat batch and unique resource identity, and compare same-environment results with an explicit tolerance policy. Cross-platform bitwise equality is not promised.
 
 Developer overlay: FPS, agent count, worker count, tick time; optional phase times and memory. Optional profiling-driven SoA/SIMD/cache tuning, not necessary for first playable build. No Linux kernel modifications, dedicated server, GPU compute or network protocol needed. User-space performance analysis is a learning goal.
 
 ## Evaluation
 
-Functional tests plus manual playtesting; invariant checks (unique IDs, bounds, finite values, valid live energy, population accounting, single predation, leader succession). Compare brute-force and grid neighbor sets across edge cases; compare sequential/parallel execution with fixed seeds/inputs and documented float policy. Use ASan/UBSan and TSan separately where supported. Retain evidence; limitations explicit.
+Functional tests plus manual playtesting; invariant checks (unique IDs, bounds, finite values, live energy and HP, population accounting, unique carcasses, leader succession). For optimization, compare brute-force and grid neighbor sets across edge cases and compare sequential/parallel execution with fixed seeds and inputs. Use ASan/UBSan and TSan separately where supported. Retain evidence and state limitations.
 
 Headless benchmark V0 brute force sequential, V1 grid sequential, V2 grid parallel, optional V3 layout/SIMD. Candidate agent counts 100/500/1000/2000/5000/10000, optional 50000+; uniform/clustered/dense distributions, 1/2/4/8 workers as hardware permits. Fixed workload, warmup, repeat trials, release flags, same machine and comparable conditions. Report mean/P95 tick time and speedup, optionally parallel efficiency, CPU/RAM and phase timing. No promised FPS/population/speedup before measurements. Do not compare VM x86 vs Mac ARM as if differences were attributable only to algorithms.

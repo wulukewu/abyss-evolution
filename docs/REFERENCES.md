@@ -32,4 +32,5 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 ## Phase 3 引用與協助
 
 - 群游延續 Reynolds（1987）的三項行為；個體生命週期、事件裁決、深度成本、演化與目標由此專案實作。未新增外部原始碼、執行期函式庫或素材；仍使用 raylib 5.5 的基元與內建字型。
-- OpenCode 中的 AI 助手協助實作、撰寫測試及整理證據；Linux 圖片取自正在執行的遊戲。作者的 Phase 3 程式碼審查與 macOS 試玩尚待完成；課程 AI 使用規定由作者確認。
+- Phase 3.1 的嘴圓／膠囊相對掃掠、HP 同批結算、追擊與資源競爭由專案實作；圖形仍使用 raylib 5.5，沒有新增執行期依賴或外部素材。Linux 驗證用 [X.Org](https://www.x.org/) 的 Xvfb／`xwd`（MIT/X11）與 [xdotool](https://github.com/jordansissel/xdotool)（BSD-3-Clause）輸入真正的 X11 事件；測試工具不隨遊戲發行。
+- OpenCode 中的 AI 助手協助實作、撰寫測試與文件，並執行 Linux 驗證。PNG 為實際執行時的 X11 視窗畫面，僅轉換檔案格式。原型已由作者試玩並提出調整；Phase 3.1 的程式碼審查與原生 macOS 試玩仍待作者完成。課程 AI 使用規定由作者確認。
