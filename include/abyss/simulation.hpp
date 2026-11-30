@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abyss/geometry.hpp"
 #include "abyss/ocean.hpp"
 #include "abyss/vec2.hpp"
 
@@ -72,8 +73,24 @@ struct Agent {
     std::uint32_t birth_cooldown = 0;
     std::uint32_t bite_cooldown = 0;
     Behavior behavior = Behavior::wander;
+    float health = -1.0F;
+    std::uint32_t recovery_delay = 0;
+    std::uint32_t hurt_ticks = 0;
+    std::uint32_t bite_ticks = 0;
+    AgentId bite_target = 0;
+    [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
+    [[nodiscard]] bool alive() const noexcept { return energy > 0.0F && health > 0.0F; }
     bool operator==(const Agent&) const = default;
 };
+
+struct BiteEvent {
+    AgentId attacker;
+    AgentId victim;
+    float damage;
+};
+
+[[nodiscard]] float max_health(const Agent& agent) noexcept;
+[[nodiscard]] bool can_bite(const Agent& attacker, const Agent& victim) noexcept;
 
 struct Food {
     static constexpr float radius = 4.0F;
@@ -154,19 +171,15 @@ public:
     [[nodiscard]] bool regrouping() const noexcept { return regroup_; }
     [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
+    [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
 
 private:
     struct FoodAward {
         std::size_t bites = 0;
         float energy = 0.0F;
     };
-    struct PredationClaim {
-        std::size_t predator;
-        std::size_t prey;
-        double distance_squared;
-    };
-
-    void resolve_predation();
+    void resolve_combat();
+    void recover_health() noexcept;
     void update_food();
     void update_population();
     void replenish_population();
@@ -177,7 +190,8 @@ private:
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
     std::vector<FoodAward> food_awards_;
-    std::vector<PredationClaim> predation_claims_;
+    std::vector<BiteEvent> bites_;
+    std::vector<float> damage_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
     std::uint64_t next_id_ = 1;

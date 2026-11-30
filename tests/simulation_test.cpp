@@ -30,6 +30,7 @@ Agent fixture_agent(AgentId id, Species species, Vec2 position, Vec2 velocity = 
     const auto& parameters = species_parameters(species);
     Agent agent{id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
     agent.colony = species == Species::reef_swimmer ? player_colony : schooling_colony;
+    agent.recovery_delay = 120;
     return agent;
 }
 
@@ -531,34 +532,73 @@ void hunting_and_fleeing() {
 
 void predation_contention() {
     Agent prey = fixture_agent(1, Species::reef_swimmer, {300.0F, 300.0F});
+    prey.health = 50.0F;
     Agent successor = fixture_agent(2, Species::reef_swimmer, {750.0F, 100.0F});
     Agent hunter_a = fixture_agent(4, Species::hunter, {278.0F, 300.0F});
     Agent hunter_b = fixture_agent(5, Species::hunter, {322.0F, 300.0F});
     hunter_a.colony = hunter_b.colony = hunter_colony;
+    hunter_b.facing = {-1.0F, 0.0F};
     Simulation simulation(World{{900.0F, 900.0F}, {hunter_b, prey, hunter_a, successor},
                                {{{300.0F, 317.0F}}}});
     simulation.step();
     const auto& agents = simulation.world().agents;
     require(agents.size() == 3 && controlled(simulation).id == 2,
             "A killed leader must disappear and cause succession");
-    require(agents[1].id == 4 && agents[1].bite_cooldown > 0 && agents[1].energy == 100.0F
-                && agents[2].bite_cooldown == 0 && agents[2].energy < 68.0F,
-            "Only one hunter may win an exact tie and earn the reward");
+    require(simulation.last_bites().size() == 2 && agents[1].bite_cooldown > 0 &&
+                agents[2].bite_cooldown > 0 && agents[1].energy < 65.0F && agents[2].energy < 65.0F,
+            "Both bites must land and both attackers must pay, with no direct energy reward");
     require(simulation.world().food[0].active(), "A dead victim must not eat an otherwise reachable food");
 
     prey.body_size = 26.0F;
+    prey.health = -1.0F;
     Simulation too_large(World{{900.0F, 900.0F}, {prey, hunter_a}});
     too_large.step();
-    require(!too_large.game_over() && too_large.world().agents.size() == 2,
-            "Hunters cannot kill a fish that fails the size ratio");
+    require(!too_large.game_over() && too_large.leader()->health < max_health(*too_large.leader()),
+            "An attacker can damage a larger fish without killing it immediately");
+    too_large.step();
+    require(too_large.last_bites().empty(), "Attack cooldown must prevent consecutive bites");
 
-    Agent apex = fixture_agent(6, Species::apex_predator, {278.0F, 300.0F});
+    Agent apex = fixture_agent(6, Species::apex_predator, {246.0F, 300.0F});
     apex.colony = apex_colony;
+    hunter_a.health = 38.0F;
     Simulation food_chain(World{{900.0F, 900.0F}, {hunter_a, apex, successor}});
     food_chain.step();
     require(food_chain.world().agents.size() == 2 && food_chain.world().agents.back().id == 6
                 && food_chain.world().agents.back().bite_cooldown > 0,
             "The apex predator can consume a hunter");
+}
+
+void bite_geometry() {
+    const Pose attacker{{0.0F, 0.0F}, {1.0F, 0.0F}, 10.0F};
+    const Pose frontal{{18.2F, 0.0F}, {-1.0F, 0.0F}, 10.0F};
+    require(mouth_contact(attacker, attacker, frontal, frontal), "A mouth at the front must contact the prey");
+    for (const Pose miss : std::array{Pose{{0.0F, 8.0F}, {1.0F, 0.0F}, 10.0F},
+                                      Pose{{-10.0F, 0.0F}, {1.0F, 0.0F}, 10.0F},
+                                      Pose{{18.0F, 20.0F}, {-1.0F, 0.0F}, 10.0F}}) {
+        require(!mouth_contact(attacker, attacker, miss, miss), "Side, tail, and off-axis misses must not hit");
+    }
+    Pose fast = attacker;
+    fast.position.x = 65.0F;
+    Pose moving = frontal;
+    moving.position.x = 35.0F;
+    Pose prey_end = moving;
+    prey_end.position.x = -30.0F;
+    require(mouth_contact(attacker, fast, moving, prey_end), "Crossing relative motion must not tunnel");
+    const Pose turning{{0.0F, 0.0F}, {0.0F, 1.0F}, 10.0F};
+    const Pose turn_prey{{9.8F, 10.2F}, {0.0F, 1.0F}, 3.0F};
+    require(!mouth_contact(attacker, attacker, turn_prey, turn_prey) &&
+                !mouth_contact(turning, turning, turn_prey, turn_prey) &&
+                mouth_contact(attacker, turning, turn_prey, turn_prey), "The rotating mouth must sweep its arc");
+    require(std::isfinite(body_distance_squared({}, fish_geometry({{}, {}, 0.0F}))),
+            "Degenerate capsule must not divide by zero");
+
+    Agent player = fixture_agent(1, Species::reef_swimmer, {300.0F, 200.0F});
+    player.health = 20.0F;
+    player.recovery_delay = 0;
+    Simulation healing(World{{900.0F, 900.0F}, {player}});
+    healing.step();
+    require(healing.leader()->health > 20.0F && healing.leader()->health <= max_health(*healing.leader()) &&
+                healing.leader()->energy < player.energy - 2.4F / 60.0F, "Recovery must cost energy");
 }
 
 void shared_evolution() {
@@ -741,6 +781,7 @@ constexpr TestCase cases[]{
     {"shared_evolution", shared_evolution},
     {"colony_controls", colony_controls},
     {"deep_survival", deep_survival},
+    {"bite_geometry", bite_geometry},
 };
 
 }  // namespace

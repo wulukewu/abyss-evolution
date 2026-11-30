@@ -13,9 +13,9 @@ constexpr std::array offers{
 constexpr std::array upgrades{
     UpgradeInfo{"Mobility", "Swim 18% faster and accelerate 12% faster."},
     UpgradeInfo{"Metabolism", "Use 28% less base energy."},
-    UpgradeInfo{"Perception", "See threats and food 35% farther."},
+    UpgradeInfo{"Perception", "Followers sense threats and food 35% farther."},
     UpgradeInfo{"Reproduction", "Breed at 76 energy and spend 30 per birth."},
-    UpgradeInfo{"Defense", "Predators must be 20% larger to bite."},
+    UpgradeInfo{"Defense", "All members take 25% less bite damage."},
     UpgradeInfo{"Depth adaptation", "Reduce depth stress by 55%."},
 };
 constexpr EvolutionEffects wild_effects{};
@@ -49,7 +49,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) noexcept {
         colony_effects_.birth_threshold = 76.0F;
         colony_effects_.birth_cost = 30.0F;
         break;
-    case Upgrade::defense: colony_effects_.defense = 1.20F; break;
+    case Upgrade::defense: colony_effects_.defense = 0.75F; break;
     case Upgrade::depth_adaptation: colony_effects_.depth_stress = 0.45F; break;
     }
     evolution_points_ -= evolution_cost;

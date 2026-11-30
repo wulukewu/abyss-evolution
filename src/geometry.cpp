@@ -1,0 +1,101 @@
+#include "abyss/geometry.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace abyss {
+namespace {
+
+double dot(Vec2 a, Vec2 b) noexcept {
+    return static_cast<double>(a.x) * b.x + static_cast<double>(a.y) * b.y;
+}
+
+double cross(Vec2 a, Vec2 b) noexcept {
+    return static_cast<double>(a.x) * b.y - static_cast<double>(a.y) * b.x;
+}
+
+double point_segment(Vec2 point, Vec2 start, Vec2 end) noexcept {
+    const Vec2 axis = end - start;
+    const double length = length_squared(axis);
+    if (length == 0.0) {
+        return length_squared(point - start);
+    }
+    const auto t = static_cast<float>(std::clamp(dot(point - start, axis) / length, 0.0, 1.0));
+    return length_squared(point - (start + axis * t));
+}
+
+double segment_distance(Vec2 a, Vec2 b, Vec2 c, Vec2 d) noexcept {
+    const Vec2 ab = b - a;
+    const Vec2 cd = d - c;
+    const double determinant = cross(ab, cd);
+    if (determinant != 0.0) {
+        const double t = cross(c - a, cd) / determinant;
+        const double u = cross(c - a, ab) / determinant;
+        if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0) {
+            return 0.0;
+        }
+    }
+    return std::min({point_segment(a, c, d), point_segment(b, c, d),
+                     point_segment(c, a, b), point_segment(d, a, b)});
+}
+
+Vec2 unit_facing(Vec2 facing) noexcept {
+    const Vec2 unit = normalized(facing);
+    return unit == Vec2{} ? Vec2{1.0F, 0.0F} : unit;
+}
+
+Vec2 turn_between(Vec2 from, Vec2 to, float fraction) noexcept {
+    const double radians = std::atan2(cross(from, to), dot(from, to)) * fraction;
+    const auto sine = static_cast<float>(std::sin(radians));
+    const auto cosine = static_cast<float>(std::cos(radians));
+    return {from.x * cosine - from.y * sine, from.x * sine + from.y * cosine};
+}
+
+}  // namespace
+
+FishGeometry fish_geometry(Pose pose) noexcept {
+    const Vec2 facing = unit_facing(pose.facing);
+    return {
+        pose.position - facing * (0.38F * pose.size),
+        pose.position + facing * (0.57F * pose.size),
+        pose.position + facing * (1.02F * pose.size),
+        0.58F * pose.size,
+        0.23F * pose.size,
+    };
+}
+
+double body_distance_squared(Vec2 point, const FishGeometry& body) noexcept {
+    return point_segment(point, body.back, body.front);
+}
+
+bool mouth_contact(Pose from, Pose to, Pose prey_from, Pose prey_to) noexcept {
+    const float reach = 1.25F * from.size + 1.15F * prey_from.size;
+    const Vec2 start = from.position - prey_from.position;
+    const Vec2 end = to.position - prey_to.position;
+    if (point_segment({}, start, end) > static_cast<double>(reach) * reach) {
+        return false;
+    }
+
+    const Vec2 initial_facing = unit_facing(from.facing);
+    const Vec2 final_facing = unit_facing(to.facing);
+    const Vec2 initial_prey_facing = unit_facing(prey_from.facing);
+    const Vec2 final_prey_facing = unit_facing(prey_to.facing);
+    const int slices = initial_facing == final_facing && initial_prey_facing == final_prey_facing ? 1 : 8;
+    Vec2 mouth = fish_geometry({start, initial_facing, from.size}).mouth;
+    for (int slice = 0; slice < slices; ++slice) {
+        const float upper = static_cast<float>(slice + 1) / slices;
+        const float mid = upper - 0.5F / slices;
+        const auto body = fish_geometry({{}, turn_between(initial_prey_facing, final_prey_facing, mid),
+                                         prey_from.size});
+        const auto next_mouth = fish_geometry({start + (end - start) * upper,
+            turn_between(initial_facing, final_facing, upper), from.size});
+        const double radius = body.body_radius + next_mouth.mouth_radius;
+        if (segment_distance(mouth, next_mouth.mouth, body.back, body.front) <= radius * radius) {
+            return true;
+        }
+        mouth = next_mouth.mouth;
+    }
+    return false;
+}
+
+}  // namespace abyss
