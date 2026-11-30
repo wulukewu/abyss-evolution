@@ -1,13 +1,13 @@
 # Roadmap and acceptance gates
 
-Phase 0 complete (proposal submitted); Phase 1 accepted by owner on 2026-11-30; Phase 2 accepted by owner on 2026-11-30; Phase 3 is next. Dates below are targets, not completed work. Prioritize a working game over optional optimization. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm actual session date with teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–2 are accepted. Phase 3 is implemented and awaits owner review and the native macOS playtest. Dates below are targets, not completed work. Prioritize a working game over optional optimization. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm actual session date with teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
 | 0 | Proposal/design | Submitted proposal | COMPLETE (user reported) |
 | 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac native build and window smoke test; build docs and CI | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked) |
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked; owner reports successful native run) |
-| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | NEXT |
+| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | PASS_WITH_LIMITS — Linux verified; owner review and native macOS playtest PENDING |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
 | 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
@@ -48,6 +48,28 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 - Linux Debug/Release/ASan+UBSan 14/14 and GUI smoke results are agent-reported and recorded above. Hosted CI remains blocked before job execution. Acceptance: **PASS_WITH_LIMITS**. Proceed to Phase 3.
 - Defer visual polish, numerical tuning, movement/camera feel and minor boundary presentation until integrated gameplay is available. No specific bug was reported by the owner. Correctness, crashes, core architecture and cross-platform regressions remain blocking.
 - Phase 3 must separate species, colony membership and controlled leader identity; preserve stable IDs and immutable current/next updates, deterministic interaction resolution and the brute-force reference. Phase 4 will address neighbor/feeding scan costs and per-worker scratch storage.
+
+## Phase 3 驗證紀錄
+
+基底 `52ed3df0ccec6619c776a75ef93488350d114728`。分開提交：`ddc39d0`（3A 族群生命週期）、`999743a`（3B 海域）、`1e35ea5`（3C 捕食）、`7c5a5c2`（3D 演化）、`83cb1e3`（3E 族群控制）、`42615c9`（3F 目標與重開）。
+
+| 驗證 | 實際結果 |
+|---|---|
+| Offline Headless Debug | Ubuntu 22.04.5 x86_64 VM、GCC 11.4.0、CMake／CTest 3.22.6、Ninja 1.13.0。乾淨目錄、無顯示和網路，22/22；沒有 `_deps`，測試執行檔無圖形動態依賴。 |
+| Headless Release | 同一 VM，22/22。 |
+| ASan／UBSan | 同一 VM，22/22，未回報錯誤；指令見 [DEVELOPMENT](DEVELOPMENT.md)。 |
+| Linux Desktop Debug | Ubuntu 24.04.5 x86_64 容器、GCC 13.3.0、CMake／CTest 3.28.3、Ninja 1.11.1，22/22。 |
+| Linux Xvfb／Mesa 實機視窗 | `xdotool` 實際送出滑鼠與鍵盤。正常開局驗證攝食、繁殖、開關、加速、演化、暫停及穿入暮光帶；兩個顯式場景驗證交棒、深海達成後移動、滅絕及 R 重開。Q 與 X11 `WM_DELETE_WINDOW` 都以 `0` 退出。 |
+| 正式種子無圖形試跑 | 暫存 C++ 驅動程式只使用公開操作，沒有套用演示場景：先逐一瞄準淺海活躍食物，選代謝與深海適應，達六隻後停止繁殖，集結往 `x≈1900` 下潛，於午夜帶就地覓食。第 **3,225** 刻有三隻存活並達成目標；同一建置重跑輸出一致。另兩條測試路線未勝，不視為平衡驗收。 |
+| Hosted CI／macOS | 以 PR Checks 為準，既有帳務限制不可當成通過。作者在 Apple Silicon 上針對 Phase 3 的原生建置與操作為 **PENDING**。 |
+
+主要命令：`cmake --preset headless-debug`／`headless-release`、`cmake --build --preset <preset>`、`ctest --preset <preset> --output-on-failure`。離線 Debug 另在 `env -u DISPLAY -u WAYLAND_DISPLAY unshare --user --map-root-user --net` 內用 `cmake --preset headless-debug -B "$build_dir"`、`cmake --build "$build_dir"`、`ctest --test-dir "$build_dir" --output-on-failure`。Linux 桌面容器用 `cmake --preset desktop-debug -B "$desktop_build"`、`cmake --build "$desktop_build" --parallel 4`、`ctest --test-dir "$desktop_build" --output-on-failure`；GUI 在無網路容器內用 `xvfb-run -a -s '-screen 0 1200x800x24 -noreset'` 啟動，擷取工具為 `xwd`。
+
+- 正式開局：[初次繁殖與演化](evidence/phase-3-normal-feed.png)（`FED 4 / COLONY 2`）、[進入暮光帶並集結](evidence/phase-3-twilight.png)（`COLONY 3`，畫面可見獵魚及深處的頂級掠食者）。
+- `--demo=midnight`：[原領頭死後的三隻成員及第二輪演化](evidence/phase-3-offer-two.png)、[目標達成](evidence/phase-3-victory.png)、[達成後繼續探索](evidence/phase-3-exploring.png)。
+- `--demo=extinction`：[Game Over](evidence/phase-3-extinction.png)、[按 R 回到正常開局](evidence/phase-3-restarted.png)。
+
+Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。遊戲數值與視覺仍待 [後續調整](DESIGN.md#後續調整polish-backlog)。本階段不以 HUD FPS 作效能結論。
 
 ## Course demo requirements (L10 p.6)
 
