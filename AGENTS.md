@@ -1,0 +1,11 @@
+# Agent instructions
+
+Read README.md, docs/DESIGN.md, docs/ROADMAP.md, docs/DEVELOPMENT.md, docs/REFERENCES.md and the submitted proposal before modifying code. The submitted proposal is the authoritative course scope; the design document elaborates it. Optional ideas and provisional values are not requirements. Report conflicts rather than silently changing the design.
+
+- Work one acceptance gate at a time. Start with Phase 1; do not implement the entire game in one pass. Keep each change buildable and reviewable. Use a dedicated feature branch and PR, do not directly push/merge main after bootstrap. Do not start the next gate until the owner reviews the current one.
+- Keep simulation logic independent of raylib, display server, audio, and wall-clock time. Use C++20, CMake, RAII, clear ownership, and simple modules. Avoid external ECS, physics, or parallel frameworks that replace core student work. Use raylib only for presentation/input/audio.
+- Correctness before performance; retain a sequential brute-force oracle. Tests must fail on invalid states; no fake benchmark data, no skipped tests presented as passed. Use seeded inputs, fixed timestep, reproducible commands; label platform and compiler. Do not use global mutable RNG in workers. Resolve cross-agent events centrally before publishing state.
+- Make small justified changes, document external dependencies and licenses (including assets), explain important algorithms, ownership, concurrency and tradeoffs so the student can inspect, reproduce and explain them. Record AI assistance honestly; owner must verify applicable course rules.
+- Linux automated evidence does not establish native macOS gameplay quality. Mark manual checks PENDING until owner actually runs them. Do not claim cross-platform bitwise determinism, race freedom from sanitizer results alone, or measured speedups without controlled experiments.
+- No secrets, generated build output, large raw traces, credentials, or machine-specific paths in Git. Do not change host services or deploy anything without authorization.
+- At gate end: report commit SHA/PR, changed files, exact commands and test results, known limitations, manual verification instructions, and update docs/ROADMAP.md with actual status. Preserve accepted functionality. Never invent execution evidence.
