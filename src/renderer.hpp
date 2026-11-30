@@ -1,11 +1,21 @@
 #pragma once
 
 #include "abyss/simulation.hpp"
+#include "ui.hpp"
 
 #include <raylib.h>
 
 namespace abyss {
 
-void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zone> notice, bool paused, bool demo);
+struct ViewState {
+    Menu menu = Menu::playing;
+    std::optional<Zone> notice;
+    AgentId hover = 0;
+    const char* message = nullptr;
+    bool demo = false;
+    bool hitboxes = false;
+};
+
+void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state);
 
 }  // namespace abyss
