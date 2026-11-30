@@ -8,7 +8,7 @@ Ubuntu 與原生 macOS 的套件、建置及執行步驟見 [README](../README.m
 
 ## Git workflow
 
-main = accepted checkpoints. Phase 2 uses `feature/phase-2-playable-prototype`; the owner fetches the same commit on Mac, tests, reviews, and merges. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach <reviewed-commit-sha>` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture.
+main = accepted checkpoints. Phase 3 uses `feature/phase-3-core-gameplay`; the owner fetches the same commit on Mac, tests, reviews, and merges. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach <reviewed-commit-sha>` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture.
 
 ## 建置約定
 
@@ -16,7 +16,7 @@ main = accepted checkpoints. Phase 2 uses `feature/phase-2-playable-prototype`; 
 - `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests` 與 `abyss` 連結；只有後者連結 raylib。各預設都由 CTest 執行測試，未註冊測試也會以錯誤離開。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
-Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
+Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
 
 ## 核心資料與更新順序
 
