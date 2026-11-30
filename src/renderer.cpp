@@ -114,10 +114,27 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
     DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
 }
 
+void draw_evolution(std::span<const Upgrade> offers) {
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{3, 10, 19, 195});
+    DrawRectangle(183, 132, 594, 340, panel);
+    DrawRectangle(183, 132, 594, 4, player_color);
+    DrawText("Colony evolution", 211, 153, 30, text);
+    DrawText("Simulation paused. Press 1, 2, or 3 to choose.", 212, 191, 17, caption);
+    for (std::size_t index = 0; index < offers.size(); ++index) {
+        const auto& upgrade = upgrade_info(offers[index]);
+        const int y = 227 + static_cast<int>(index) * 73;
+        DrawRectangle(211, y, 538, 61, Color{14, 38, 51, 255});
+        DrawText(TextFormat("%d   %s", static_cast<int>(index + 1), upgrade.name), 225, y + 8, 20, player_color);
+        DrawText(upgrade.description, 225, y + 33, 16, text);
+    }
+}
+
 }  // namespace
 
-void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Camera2D camera,
-                std::optional<Zone> notice) {
+void draw_frame(const Simulation& simulation, Camera2D camera, std::optional<Zone> notice) {
+    const World& world = simulation.world();
+    const Agent* leader = simulation.leader();
+    const auto tick = simulation.tick();
     const Rectangle view = camera_view(camera);
     BeginDrawing();
     draw_water(world, view);
@@ -150,6 +167,9 @@ void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Cam
         const float depth = world.depth_at(leader->position);
         DrawText(TextFormat("%s  /  %.0f%% depth", zone_parameters(zone_at(depth)).name, depth * 100.0F),
                  32, 146, 16, text);
+        DrawText(TextFormat("COLONY %zu  /  EP %llu  /  BREED %s", simulation.population(),
+                            static_cast<unsigned long long>(simulation.evolution_points()),
+                            simulation.reproduction_enabled() ? "ON" : "OFF"), 32, 168, 16, text);
     } else {
         DrawText("GAME OVER - Colony extinct", 235, 280, 30, text);
     }
@@ -158,6 +178,9 @@ void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Cam
         DrawRectangle(216, 195, 528, 66, panel);
         DrawText(zone.name, 232, 206, 22, text);
         DrawText(zone.description, 232, 235, 16, caption);
+    }
+    if (const auto offers = simulation.evolution_options(); !offers.empty()) {
+        draw_evolution(offers);
     }
     EndDrawing();
 }

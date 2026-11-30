@@ -248,6 +248,9 @@ void Simulation::update_food() {
         agent.body_size = std::min(species_parameters(agent.species).max_body_size,
                                    agent.body_size + reward * Food::growth_gain);
         agent.food_eaten += award.bites;
+        if (agent.colony == player_colony) {
+            evolution_points_ += award.bites;
+        }
     }
 }
 
@@ -260,7 +263,8 @@ void Simulation::update_population() {
         Agent& parent = next_agents_[index];
         const bool is_player = parent.colony == player_colony;
         const auto& parameters = species_parameters(parent.species);
-        if (parent.birth_cooldown != 0 || parent.energy < 86.0F ||
+        const auto& effects = effects_for(parent);
+        if (parent.birth_cooldown != 0 || parent.energy < effects.birth_threshold ||
             parent.body_size < parameters.initial_size + 2.0F ||
             (is_player && (!reproduce_ || players >= player_limit)) ||
             next_id_ > std::numeric_limits<AgentId>::max()) {
@@ -281,9 +285,9 @@ void Simulation::update_population() {
         Agent child = make_agent(static_cast<AgentId>(next_id_++), parent.species, parent.colony,
                                  position, parent.velocity);
         child.facing = parent.facing;
-        child.energy = 32.0F;
+        child.energy = effects.birth_cost - 4.0F;
         child.birth_cooldown = parent.birth_cooldown = 300;
-        parent.energy -= 36.0F;
+        parent.energy -= effects.birth_cost;
         players += is_player;
         next_agents_.push_back(child);
     }
@@ -321,7 +325,7 @@ void Simulation::replenish_population() {
 }
 
 void Simulation::step(std::optional<Vec2> player_target) {
-    if (game_over()) {
+    if (game_over() || !evolution_options().empty()) {
         return;
     }
     const Agent* controlled = leader();
@@ -330,23 +334,26 @@ void Simulation::step(std::optional<Vec2> player_target) {
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
+        const auto& effects = effects_for(current);
+        const float speed_limit = parameters.max_speed * effects.speed;
         Steering steering{{}, Behavior::wander};
         if (current.id != leader_id_) {
-            steering = autonomous_steering(world_, current, *controlled, neighbors_);
+            steering = autonomous_steering(world_, current, *controlled, colony_effects_, neighbors_);
         } else if (player_target) {
-            steering.acceleration = player_steering(current, *player_target);
+            steering.acceleration = player_steering(current, *player_target, speed_limit);
         }
         Agent next = current;
         next.behavior = steering.behavior;
-        const Vec2 acceleration = limited(steering.acceleration, parameters.max_acceleration);
-        next.velocity = limited(current.velocity + acceleration * dt, parameters.max_speed);
+        const Vec2 acceleration = limited(steering.acceleration, parameters.max_acceleration * effects.acceleration);
+        next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
         constrain_axis(next.position.y, next.velocity.y, world_.size.y);
         if (length_squared(next.velocity) >= 1.0) {
             next.facing = normalized(next.velocity);
         }
-        const float energy_rate = parameters.metabolism_per_second + depth_stress(current.species, world_.depth_at(next.position));
+        const float energy_rate = parameters.metabolism_per_second * effects.metabolism
+            + depth_stress(current.species, world_.depth_at(next.position)) * effects.depth_stress;
         next.energy = std::max(0.0F, current.energy - energy_rate * dt);
         if (next.birth_cooldown > 0) {
             --next.birth_cooldown;

@@ -38,6 +38,14 @@ const Agent& controlled(const Simulation& simulation) {
     return *simulation.leader();
 }
 
+void choose_survival_upgrades(Simulation& simulation) {
+    while (!simulation.evolution_options().empty()) {
+        const auto choices = simulation.evolution_options();
+        const Upgrade choice = choices.front() == Upgrade::mobility ? Upgrade::metabolism : Upgrade::depth_adaptation;
+        require(simulation.choose_upgrade(choice), "A scripted choice must be offered");
+    }
+}
+
 void simulation_tick() {
     Simulation simulation;
     for (std::uint64_t expected_tick = 1; expected_tick <= 120; ++expected_tick) {
@@ -79,6 +87,9 @@ void seeded_world() {
     Simulation reversed(std::move(reversed_world), 42);
     for (int step = 0; step < 300; ++step) {
         const Vec2 aim{static_cast<float>((step * 53) % 2400), static_cast<float>((step * 37) % 1500)};
+        choose_survival_upgrades(first);
+        choose_survival_upgrades(replay);
+        choose_survival_upgrades(reversed);
         first.step(aim);
         replay.step(aim);
         reversed.step(aim);
@@ -335,6 +346,7 @@ void long_running_world() {
     const std::size_t food_count = simulation.world().food.size();
     bool fed = false;
     for (std::size_t step = 0; step < 3600; ++step) {
+        choose_survival_upgrades(simulation);
         simulation.step(course[(step / 300) % course.size()]);
         const World& world = simulation.world();
         require(world.agents.size() <= Simulation::world_limit && simulation.population() <= Simulation::player_limit
@@ -352,7 +364,7 @@ void long_running_world() {
             require(agent.position.x >= 0.0F && agent.position.x <= world.size.x
                         && agent.position.y >= 0.0F && agent.position.y <= world.size.y,
                     "All agents must stay inside the world");
-            require(std::sqrt(length_squared(agent.velocity)) <= parameters.max_speed + 0.001
+            require(std::sqrt(length_squared(agent.velocity)) <= parameters.max_speed * simulation.effects_for(agent).speed + 0.001
                         && near(length_squared(agent.facing), 1.0),
                     "Speed and facing must remain valid");
             require(std::isfinite(agent.energy) && agent.energy > 0.0F && agent.energy <= Simulation::max_energy,
@@ -525,6 +537,63 @@ void predation_contention() {
             "The apex predator can consume a hunter");
 }
 
+void shared_evolution() {
+    Agent fragile = fixture_agent(1, Species::reef_swimmer, {200.0F, 180.0F});
+    fragile.energy = 0.05F;
+    const Agent collector = fixture_agent(2, Species::reef_swimmer, {340.0F, 180.0F});
+    Simulation colony(World{{1200.0F, 1000.0F}, {fragile, collector},
+                            std::vector<Food>(8, Food{collector.position})});
+    colony.set_reproduction_enabled(false);
+    colony.step();
+    require(colony.evolution_points() == 8 && colony.evolution_options().size() == 3,
+            "A follower's feeding must award shared points once");
+    const World paused_state = colony.world();
+    colony.step(Vec2{550.0F, 180.0F});
+    require(colony.tick() == 1 && colony.world() == paused_state, "Evolution must freeze the simulation");
+    require(!colony.choose_upgrade(Upgrade::defense), "An unavailable upgrade must be rejected");
+    require(colony.evolution_options().front() == Upgrade::mobility
+                && colony.choose_upgrade(Upgrade::metabolism) && colony.evolution_points() == 4,
+            "The first deterministic offer must charge exactly four points");
+    require(colony.evolution_options().front() == Upgrade::reproduction
+                && colony.choose_upgrade(Upgrade::depth_adaptation) && colony.evolution_options().empty(),
+            "The second offer must have three different choices");
+    colony.step();
+    require(controlled(colony).id == 2 && near(colony.effects_for(controlled(colony)).metabolism, 0.72),
+            "Upgrades must survive leader succession");
+    colony.set_reproduction_enabled(true);
+    colony.step();
+    require(colony.population() == 2, "The evolved parent must be able to reproduce");
+    const auto newborn = colony.world().agents.back();
+    colony.step();
+    require(near(newborn.energy - colony.world().agents.back().energy, 2.4 * 0.72 / 60.0),
+            "A newborn must actually consume energy at the upgraded rate");
+
+    const Agent deep = fixture_agent(1, Species::reef_swimmer, {500.0F, 850.0F});
+    const World deep_world{{3000.0F, 1000.0F}, {deep}, std::vector<Food>(8, Food{deep.position})};
+    Simulation mobile(deep_world);
+    mobile.set_reproduction_enabled(false);
+    mobile.step();
+    require(mobile.choose_upgrade(Upgrade::mobility) && mobile.choose_upgrade(Upgrade::reproduction),
+            "Mobility and fertility must be selectable on another run");
+    mobile.step(Vec2{980.0F, 850.0F});
+    require(controlled(mobile).velocity.x > 520.0F / 60.0F, "Mobility must raise actual acceleration");
+    mobile.set_reproduction_enabled(true);
+    const float before = controlled(mobile).energy;
+    mobile.step();
+    require(mobile.population() == 2 && near(before - controlled(mobile).energy,
+                30.0 + (2.4 + depth_stress(Species::reef_swimmer, 0.85F)) / 60.0),
+            "Fertility must debit the upgraded energy cost");
+
+    Simulation adapted(deep_world);
+    adapted.set_reproduction_enabled(false);
+    adapted.step();
+    choose_survival_upgrades(adapted);
+    adapted.step();
+    require(near(100.0F - controlled(adapted).energy,
+                (2.4 * 0.72 + depth_stress(Species::reef_swimmer, 0.85F) * 0.45) / 60.0),
+            "Depth adaptation must change the actual deep-water energy loss");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -550,6 +619,7 @@ constexpr TestCase cases[]{
     {"ocean_zones", ocean_zones},
     {"hunting_and_fleeing", hunting_and_fleeing},
     {"predation_contention", predation_contention},
+    {"shared_evolution", shared_evolution},
 };
 
 }  // namespace

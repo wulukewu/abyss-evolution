@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <random>
+#include <span>
 #include <vector>
 
 namespace abyss {
@@ -20,6 +21,25 @@ inline constexpr ColonyId apex_colony = 4;
 
 enum class Species { reef_swimmer, schooling_fish, hunter, apex_predator };
 enum class Behavior { wander, forage, hunt, flee, follow, regroup };
+enum class Upgrade { mobility, metabolism, perception, reproduction, defense, depth_adaptation };
+
+struct UpgradeInfo {
+    const char* name;
+    const char* description;
+};
+
+struct EvolutionEffects {
+    float speed = 1.0F;
+    float acceleration = 1.0F;
+    float metabolism = 1.0F;
+    float perception = 1.0F;
+    float defense = 1.0F;
+    float depth_stress = 1.0F;
+    float birth_threshold = 86.0F;
+    float birth_cost = 36.0F;
+};
+
+[[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
 
 struct SpeciesParameters {
     float max_speed;
@@ -83,6 +103,7 @@ public:
     static constexpr float max_energy = 100.0F;
     static constexpr std::size_t player_limit = 12;
     static constexpr std::size_t world_limit = 100;
+    static constexpr std::uint64_t evolution_cost = 4;
 
     explicit Simulation(std::uint32_t seed = default_seed);
     explicit Simulation(World world, std::uint32_t seed = default_seed);
@@ -95,6 +116,10 @@ public:
     [[nodiscard]] bool game_over() const noexcept { return leader_id_ == 0; }
     [[nodiscard]] bool reproduction_enabled() const noexcept { return reproduce_; }
     void set_reproduction_enabled(bool enabled) noexcept { reproduce_ = enabled; }
+    [[nodiscard]] std::uint64_t evolution_points() const noexcept { return evolution_points_; }
+    [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
+    [[nodiscard]] bool choose_upgrade(Upgrade upgrade) noexcept;
+    [[nodiscard]] const EvolutionEffects& effects_for(const Agent& agent) const noexcept;
 
 private:
     struct FoodAward {
@@ -122,6 +147,9 @@ private:
     AgentId leader_id_ = 0;
     std::uint64_t next_id_ = 1;
     bool reproduce_ = true;
+    EvolutionEffects colony_effects_;
+    std::uint64_t evolution_points_ = 0;
+    std::size_t evolution_tier_ = 0;
     std::uint64_t tick_ = 0;
 };
 
