@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 2 — 可玩原型（Playable Prototype），待人工審查與 macOS 試玩。** 玩家可用滑鼠游動、攝食與成長，周圍有自主群游的魚。見 [Linux 遊戲截圖](docs/evidence/phase-2-after.png)與[驗證紀錄](docs/ROADMAP.md#phase-2-驗證紀錄)。
+**目前進度：Phase 2 — 可玩原型（Playable Prototype）已驗收（PASS_WITH_LIMITS），下一階段為 Phase 3。** 玩家可用滑鼠游動、攝食與成長，周圍有自主群游的魚。見 [Linux 遊戲截圖](docs/evidence/phase-2-after.png)與[驗證紀錄](docs/ROADMAP.md#phase-2-驗證紀錄)。
 
 ## 怎麼玩
 
@@ -33,11 +33,9 @@ ctest --preset headless-release --output-on-failure
 
 ## Apple Silicon macOS：原生建置與試玩
 
-在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install` 並完成安裝。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。在乾淨的專案工作目錄內，切到驗收分支；若要重現某次驗收，把 `FETCH_HEAD` 換成該次 PR 的完整 SHA：
+在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install` 並完成安裝。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。在乾淨的專案工作目錄內，先同步 `main` 或切到待驗收 PR 的確切 commit，再執行：
 
 ```sh
-git fetch origin feature/phase-2-playable-prototype
-git switch --detach FETCH_HEAD
 git rev-parse HEAD
 sw_vers
 uname -m
