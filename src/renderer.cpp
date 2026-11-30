@@ -61,9 +61,8 @@ void draw_world_edge(const World& world, Rectangle view) {
     DrawRectangleLinesEx({0.0F, 0.0F, world.size.x, world.size.y}, 4.0F, Color{68, 119, 132, 255});
 }
 
-void draw_fish(const Agent& agent, std::uint64_t tick) {
-    const bool player = agent.species == Species::player;
-    const Color body = player ? player_color : schooling_color;
+void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
+    const Color body = agent.colony == player_colony ? player_color : schooling_color;
     const Vec2 side{-agent.facing.y, agent.facing.x};
     const auto point = [&](float forward, float across) {
         return draw_position(agent.position + (agent.facing * forward + side * across) * agent.body_size);
@@ -72,7 +71,7 @@ void draw_fish(const Agent& agent, std::uint64_t tick) {
     const double amplitude = std::min(0.24, 0.03 + swim_speed * 0.0015);
     const auto tail_swing = static_cast<float>(std::sin(tick * 0.23 + agent.id * 0.67) * amplitude);
 
-    if (player) {
+    if (controlled) {
         const float radius = agent.body_size * 1.50F;
         DrawRing(draw_position(agent.position), radius - 1.5F, radius, 0.0F, 360.0F, 32, Fade(body, 0.36F));
     }
@@ -112,7 +111,7 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
 
 }  // namespace
 
-void draw_frame(const World& world, const Agent& player, std::uint64_t tick, Camera2D camera) {
+void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Camera2D camera) {
     const Rectangle view = camera_view(camera);
     BeginDrawing();
     draw_water(world, view);
@@ -128,14 +127,20 @@ void draw_frame(const World& world, const Agent& player, std::uint64_t tick, Cam
         }
     }
     for (const Agent& agent : world.agents) {
-        if (agent.id != player.id && CheckCollisionCircleRec(draw_position(agent.position),
-                                                              2.0F * agent.body_size, view)) {
-            draw_fish(agent, tick);
+        if (&agent != leader && CheckCollisionCircleRec(draw_position(agent.position),
+                                                       2.0F * agent.body_size, view)) {
+            draw_fish(agent, tick, false);
         }
     }
-    draw_fish(player, tick);
+    if (leader) {
+        draw_fish(*leader, tick, true);
+    }
     EndMode2D();
-    draw_hud(player, world.agents.size());
+    if (leader) {
+        draw_hud(*leader, world.agents.size());
+    } else {
+        DrawText("GAME OVER - Colony extinct", 235, 280, 30, text);
+    }
     EndDrawing();
 }
 

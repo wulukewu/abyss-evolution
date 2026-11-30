@@ -12,13 +12,16 @@
 namespace abyss {
 namespace {
 
-constexpr SpeciesParameters player_parameters{
+constexpr SpeciesParameters reef_swimmer_parameters{
     .max_speed = 230.0F,
     .max_acceleration = 520.0F,
     .initial_energy = 62.0F,
     .initial_size = 14.0F,
     .max_body_size = 30.0F,
     .metabolism_per_second = 2.4F,
+    .cruise_speed = 125.0F,
+    .perception_radius = 145.0F,
+    .separation_radius = 37.0F,
 };
 constexpr SpeciesParameters schooling_fish_parameters{
     .max_speed = 155.0F,
@@ -32,9 +35,11 @@ constexpr SpeciesParameters schooling_fish_parameters{
     .separation_radius = 34.0F,
 };
 
-Agent make_agent(AgentId id, Species species, Vec2 position, Vec2 velocity) {
+Agent make_agent(AgentId id, Species species, ColonyId colony, Vec2 position, Vec2 velocity) {
     const auto& parameters = species_parameters(species);
-    return {id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+    Agent agent{id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+    agent.colony = colony;
+    return agent;
 }
 
 Vec2 random_food_position(Vec2 world_size, std::mt19937& random) {
@@ -51,14 +56,14 @@ World seeded_world(std::uint32_t seed) {
         {1130.0F, 625.0F}, {670.0F, 910.0F}, {1650.0F, 1040.0F}, {1700.0F, 350.0F},
     }};
     world.agents.reserve(1 + school_centers.size() * 10);
-    world.agents.push_back(make_agent(1, Species::player, {960.0F, 675.0F}, {}));
+    world.agents.push_back(make_agent(1, Species::reef_swimmer, player_colony, {960.0F, 675.0F}, {}));
     AgentId id = 2;
     for (Vec2 center : school_centers) {
         const float heading = angle(random);
         const Vec2 velocity{90.0F * std::cos(heading), 90.0F * std::sin(heading)};
         for (int fish = 0; fish < 10; ++fish) {
             const Vec2 jitter{offset(random), offset(random)};
-            world.agents.push_back(make_agent(id++, Species::schooling_fish, center + jitter, velocity));
+            world.agents.push_back(make_agent(id++, Species::schooling_fish, schooling_colony, center + jitter, velocity));
         }
     }
     world.food = {
@@ -128,7 +133,7 @@ Vec2 school_steering(const World& world, const Agent& agent, const SpeciesParame
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
-    return species == Species::player ? player_parameters : schooling_fish_parameters;
+    return species == Species::reef_swimmer ? reef_swimmer_parameters : schooling_fish_parameters;
 }
 
 Simulation::Simulation(std::uint32_t seed) : Simulation(seeded_world(seed), seed) {}
@@ -140,7 +145,9 @@ Simulation::Simulation(World world, std::uint32_t seed)
     }
 
     std::ranges::sort(world_.agents, {}, &Agent::id);
-    std::size_t player_count = 0;
+    if (world_.agents.size() > world_limit || population() > player_limit) {
+        throw std::invalid_argument("Initial population exceeds the population limits");
+    }
     AgentId previous_id = 0;
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         Agent& agent = world_.agents[index];
@@ -148,11 +155,11 @@ Simulation::Simulation(World world, std::uint32_t seed)
             throw std::invalid_argument("Agent IDs must be positive and unique");
         }
         previous_id = agent.id;
-        if (agent.species != Species::player && agent.species != Species::schooling_fish) {
+        if (agent.species != Species::reef_swimmer && agent.species != Species::schooling_fish) {
             throw std::invalid_argument("Unknown agent species");
         }
         const auto& parameters = species_parameters(agent.species);
-        if (!inside_world(agent.position, world_.size) || !is_finite(agent.velocity) ||
+        if (agent.colony == 0 || !inside_world(agent.position, world_.size) || !is_finite(agent.velocity) ||
             !std::isfinite(agent.energy) || agent.energy < 0.0F || agent.energy > max_energy ||
             !std::isfinite(agent.body_size) || agent.body_size <= 0.0F ||
             agent.body_size > parameters.max_body_size) {
@@ -161,26 +168,25 @@ Simulation::Simulation(World world, std::uint32_t seed)
 
         agent.velocity = limited(agent.velocity, parameters.max_speed);
         agent.facing = length_squared(agent.velocity) > 0.0 ? normalized(agent.velocity) : Vec2{1.0F, 0.0F};
-        if (agent.species == Species::player) {
-            player_index_ = index;
-            ++player_count;
-        }
     }
-    if (player_count != 1) {
-        throw std::invalid_argument("World must contain exactly one player");
+    update_leader();
+    if (game_over()) {
+        throw std::invalid_argument("Initial world must contain a player colony");
     }
+    next_id_ = static_cast<std::uint64_t>(previous_id) + 1;
     for (const Food& food : world_.food) {
         if (!inside_world(food.position, world_.size) || food.cooldown_ticks > Food::respawn_ticks) {
             throw std::invalid_argument("Food position or cooldown is invalid");
         }
     }
-    next_agents_.resize(world_.agents.size());
-    neighbors_.reserve(world_.agents.size());
-    food_awards_.resize(world_.agents.size());
+    world_.agents.reserve(world_limit);
+    next_agents_.reserve(world_limit);
+    neighbors_.reserve(world_limit);
+    food_awards_.reserve(world_limit);
 }
 
 void Simulation::update_food() {
-    std::ranges::fill(food_awards_, 0);
+    food_awards_.assign(next_agents_.size(), 0);
     for (Food& food : world_.food) {
         if (!food.active()) {
             if (--food.cooldown_ticks == 0) {
@@ -196,7 +202,7 @@ void Simulation::update_food() {
             const Agent& agent = next_agents_[index];
             const double distance = length_squared(agent.position - food.position);
             const double reach = agent.body_size + Food::radius;
-            if (distance <= reach * reach && distance < best_distance) {
+            if (agent.energy > 0.0F && distance <= reach * reach && distance < best_distance) {
                 winner = index;
                 best_distance = distance;
             }
@@ -218,14 +224,52 @@ void Simulation::update_food() {
     }
 }
 
+void Simulation::update_population() {
+    std::erase_if(next_agents_, [](const Agent& agent) { return agent.energy <= 0.0F; });
+    auto players = static_cast<std::size_t>(std::ranges::count(next_agents_, player_colony, &Agent::colony));
+
+    const std::size_t parent_count = next_agents_.size();
+    for (std::size_t index = 0; index < parent_count && next_agents_.size() < world_limit; ++index) {
+        Agent& parent = next_agents_[index];
+        const bool is_player = parent.colony == player_colony;
+        const auto& parameters = species_parameters(parent.species);
+        if (parent.birth_cooldown != 0 || parent.energy < 86.0F ||
+            parent.body_size < parameters.initial_size + 2.0F ||
+            (is_player && (!reproduce_ || players >= player_limit)) ||
+            next_id_ > std::numeric_limits<AgentId>::max()) {
+            continue;
+        }
+
+        Vec2 position = parent.position + Vec2{-parent.facing.y, parent.facing.x} * (parent.body_size + 8.0F);
+        position.x = std::clamp(position.x, 0.0F, world_.size.x);
+        position.y = std::clamp(position.y, 0.0F, world_.size.y);
+        Agent child = make_agent(static_cast<AgentId>(next_id_++), parent.species, parent.colony,
+                                 position, parent.velocity);
+        child.facing = parent.facing;
+        child.energy = 32.0F;
+        child.birth_cooldown = parent.birth_cooldown = 300;
+        parent.energy -= 36.0F;
+        players += is_player;
+        next_agents_.push_back(child);
+    }
+}
+
 void Simulation::step(std::optional<Vec2> player_target) {
+    if (game_over()) {
+        return;
+    }
+    const Agent* controlled = leader();
+    next_agents_.resize(world_.agents.size());
     constexpr float dt = static_cast<float>(step_seconds);
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
         Vec2 steering{};
-        if (current.species == Species::schooling_fish) {
+        if (current.id != leader_id_) {
             steering = school_steering(world_, current, parameters, neighbors_);
+            if (current.colony == player_colony) {
+                steering = steering + limited(controlled->position - current.position, 220.0F) * 2.5F;
+            }
         } else if (player_target) {
             steering = player_steering(current, *player_target);
         }
@@ -239,11 +283,16 @@ void Simulation::step(std::optional<Vec2> player_target) {
             next.facing = normalized(next.velocity);
         }
         next.energy = std::max(0.0F, current.energy - parameters.metabolism_per_second * dt);
+        if (next.birth_cooldown > 0) {
+            --next.birth_cooldown;
+        }
         next_agents_[index] = next;
     }
 
     update_food();
+    update_population();
     world_.agents.swap(next_agents_);
+    update_leader();
     ++tick_;
 }
 
@@ -255,8 +304,20 @@ const World& Simulation::world() const noexcept {
     return world_;
 }
 
-const Agent& Simulation::player() const noexcept {
-    return world_.agents[player_index_];
+const Agent* Simulation::leader() const noexcept {
+    const auto match = std::ranges::lower_bound(world_.agents, leader_id_, {}, &Agent::id);
+    return match != world_.agents.end() && match->id == leader_id_ ? &*match : nullptr;
+}
+
+std::size_t Simulation::population() const noexcept {
+    return static_cast<std::size_t>(std::ranges::count(world_.agents, player_colony, &Agent::colony));
+}
+
+void Simulation::update_leader() noexcept {
+    if (leader() == nullptr) {
+        const auto next = std::ranges::find(world_.agents, player_colony, &Agent::colony);
+        leader_id_ = next == world_.agents.end() ? 0 : next->id;
+    }
 }
 
 }  // namespace abyss

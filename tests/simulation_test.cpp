@@ -28,7 +28,14 @@ bool near(double left, double right, double tolerance = 0.001) {
 
 Agent fixture_agent(AgentId id, Species species, Vec2 position, Vec2 velocity = {}) {
     const auto& parameters = species_parameters(species);
-    return {id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+    Agent agent{id, species, position, velocity, parameters.initial_energy, parameters.initial_size};
+    agent.colony = species == Species::reef_swimmer ? player_colony : schooling_colony;
+    return agent;
+}
+
+const Agent& controlled(const Simulation& simulation) {
+    require(simulation.leader(), "A live leader is required by this fixture");
+    return *simulation.leader();
 }
 
 void simulation_tick() {
@@ -40,10 +47,10 @@ void simulation_tick() {
     require(Simulation{}.tick() == 0, "A fresh simulation must start at tick zero");
 
     Simulation moving(World{{200.0F, 200.0F}, {
-        fixture_agent(1, Species::player, {50.0F, 50.0F}, {60.0F, 0.0F}),
+        fixture_agent(1, Species::reef_swimmer, {50.0F, 50.0F}, {60.0F, 0.0F}),
     }});
     moving.step();
-    require(near(moving.player().position.x, 51.0), "Velocity must be integrated at 1/60 s");
+    require(near(controlled(moving).position.x, 51.0), "Velocity must be integrated at 1/60 s");
 }
 
 void vector_math() {
@@ -87,13 +94,13 @@ void seeded_world() {
 }
 
 void world_bounds() {
-    const Agent player = fixture_agent(1, Species::player, {20.0F, 5.0F}, {120.0F, 60.0F});
+    const Agent player = fixture_agent(1, Species::reef_swimmer, {20.0F, 5.0F}, {120.0F, 60.0F});
     const Agent fish = fixture_agent(2, Species::schooling_fish, {0.0F, 19.5F}, {-60.0F, 100.0F});
     Simulation simulation(World{{20.0F, 20.0F}, {player, fish}});
     simulation.step();
 
-    require(simulation.player().position == Vec2{20.0F, 6.0F}, "Player must slide along the right wall");
-    require(simulation.player().velocity == Vec2{0.0F, 60.0F}, "Wall must cancel outward velocity only");
+    require(controlled(simulation).position == Vec2{20.0F, 6.0F}, "Player must slide along the right wall");
+    require(controlled(simulation).velocity == Vec2{0.0F, 60.0F}, "Wall must cancel outward velocity only");
     require(simulation.world().agents[1].position == Vec2{0.0F, 20.0F}, "NPC must stay inside a corner");
     require(simulation.world().agents[1].velocity == Vec2{}, "Both outward components must be cleared");
 
@@ -107,40 +114,40 @@ void world_bounds() {
 
 void player_movement() {
     Simulation simulation(World{{10000.0F, 10000.0F}, {
-        fixture_agent(1, Species::player, {5000.0F, 5000.0F}),
+        fixture_agent(1, Species::reef_swimmer, {5000.0F, 5000.0F}),
     }});
-    const auto& parameters = species_parameters(Species::player);
+    const auto& parameters = species_parameters(Species::reef_swimmer);
     const Vec2 right{9000.0F, 5000.0F};
     const Vec2 left{1000.0F, 5000.0F};
-    simulation.step(simulation.player().position + Vec2{1.0F, -1.0F});
-    require(simulation.player().velocity == Vec2{}, "A pointer near the player must not cause jitter");
+    simulation.step(controlled(simulation).position + Vec2{1.0F, -1.0F});
+    require(controlled(simulation).velocity == Vec2{}, "A pointer near the player must not cause jitter");
 
     for (int step = 0; step < 180; ++step) {
-        const Vec2 previous_velocity = simulation.player().velocity;
+        const Vec2 previous_velocity = controlled(simulation).velocity;
         simulation.step(right);
-        const Vec2 velocity = simulation.player().velocity;
+        const Vec2 velocity = controlled(simulation).velocity;
         require(std::sqrt(length_squared(velocity - previous_velocity)) <=
                     parameters.max_acceleration * Simulation::step_seconds + 0.001,
                 "Player acceleration must stay within its limit");
         require(std::sqrt(length_squared(velocity)) <= parameters.max_speed + 0.001,
                 "Player speed must stay within its limit");
     }
-    require(simulation.player().position.x > 5400.0F, "Player must move toward the pointer");
-    require(near(simulation.player().velocity.x, parameters.max_speed), "Player should approach cruise speed");
+    require(controlled(simulation).position.x > 5400.0F, "Player must move toward the pointer");
+    require(near(controlled(simulation).velocity.x, parameters.max_speed), "Player should approach cruise speed");
 
     simulation.step(left);
-    require(simulation.player().velocity.x > 0.0F, "Opposite input must not reverse velocity instantly");
+    require(controlled(simulation).velocity.x > 0.0F, "Opposite input must not reverse velocity instantly");
     for (int step = 0; step < 120; ++step) {
         simulation.step(left);
     }
-    require(simulation.player().velocity.x < 0.0F && simulation.player().facing.x < 0.0F,
+    require(controlled(simulation).velocity.x < 0.0F && controlled(simulation).facing.x < 0.0F,
             "Sustained opposite input must turn the player");
     for (int step = 0; step < 180; ++step) {
-        simulation.step(simulation.player().position);
+        simulation.step(controlled(simulation).position);
     }
-    require(length_squared(simulation.player().velocity) < 0.001, "Aiming at the center must brake smoothly");
+    require(length_squared(controlled(simulation).velocity) < 0.001, "Aiming at the center must brake smoothly");
     simulation.step(Vec2{std::numeric_limits<float>::infinity(), 0.0F});
-    require(is_finite(simulation.player().position), "Nonfinite input must not poison player state");
+    require(is_finite(controlled(simulation).position), "Nonfinite input must not poison player state");
 }
 
 void brute_force_neighbors() {
@@ -148,7 +155,7 @@ void brute_force_neighbors() {
         fixture_agent(1, Species::schooling_fish, {0.0F, 0.0F}),
         fixture_agent(2, Species::schooling_fish, {18.0F, 24.0F}),
         fixture_agent(3, Species::schooling_fish, {18.0F, 24.01F}),
-        fixture_agent(4, Species::player, {0.0F, 0.0F}),
+        fixture_agent(4, Species::reef_swimmer, {0.0F, 0.0F}),
         fixture_agent(5, Species::schooling_fish, {0.0F, 0.0F}),
     };
     std::vector<std::size_t> neighbors;
@@ -204,7 +211,7 @@ void boids_cohesion() {
 void schooling_tick() {
     const float largest = std::numeric_limits<float>::max();
     Simulation simulation(World{{1000.0F, 1000.0F}, {
-        fixture_agent(1, Species::player, {50.0F, 50.0F}),
+        fixture_agent(1, Species::reef_swimmer, {50.0F, 50.0F}),
         fixture_agent(2, Species::schooling_fish, {300.0F, 300.0F}, {largest, 0.0F}),
         fixture_agent(3, Species::schooling_fish, {360.0F, 300.0F}, {-largest, 0.0F}),
         fixture_agent(4, Species::schooling_fish, {800.0F, 500.0F}),
@@ -227,7 +234,7 @@ void schooling_tick() {
             "Strong steering must be capped by the NPC acceleration limit");
 
     Simulation head_on_wall(World{{1000.0F, 1000.0F}, {
-        fixture_agent(1, Species::player, {50.0F, 50.0F}),
+        fixture_agent(1, Species::reef_swimmer, {50.0F, 50.0F}),
         fixture_agent(2, Species::schooling_fish, {970.0F, 500.0F}, {95.0F, 0.0F}),
     }});
     for (int step = 0; step < 180; ++step) {
@@ -239,39 +246,41 @@ void schooling_tick() {
 }
 
 void feeding_growth() {
-    const Agent player = fixture_agent(1, Species::player, {100.0F, 100.0F});
+    const Agent player = fixture_agent(1, Species::reef_swimmer, {100.0F, 100.0F});
     Simulation simulation(World{{300.0F, 300.0F}, {player}, {
         {{118.0F, 100.0F}}, {{119.0F, 100.0F}},
     }});
-    const auto& parameters = species_parameters(Species::player);
+    const auto& parameters = species_parameters(Species::reef_swimmer);
     simulation.step();
-    require(simulation.player().food_eaten == 1, "Food at the reach boundary must be eaten");
-    require(near(simulation.player().energy,
+    require(controlled(simulation).food_eaten == 1, "Food at the reach boundary must be eaten");
+    require(near(controlled(simulation).energy,
                  player.energy - parameters.metabolism_per_second * Simulation::step_seconds + Food::energy_gain),
             "Feeding must add exactly one reward after metabolism");
-    require(near(simulation.player().body_size, player.body_size + Food::growth_gain),
+    require(near(controlled(simulation).body_size, player.body_size + Food::growth_gain),
             "Feeding must increase body size");
     require(!simulation.world().food[0].active() && simulation.world().food[1].active(),
             "Growth must not extend reach until the next tick");
     simulation.step();
-    require(simulation.player().food_eaten == 2, "Newly reachable food must be eligible in the next tick");
+    require(controlled(simulation).food_eaten == 2, "Newly reachable food must be eligible in the next tick");
 
     World buffet{{300.0F, 300.0F}, {player}, std::vector<Food>(30, Food{player.position})};
     Simulation full(std::move(buffet));
+    full.set_reproduction_enabled(false);
     full.step();
-    require(full.player().energy == Simulation::max_energy && full.player().body_size == parameters.max_body_size,
+    require(controlled(full).energy == Simulation::max_energy && controlled(full).body_size == parameters.max_body_size,
             "Energy and size must respect their caps");
-    require(full.player().food_eaten == 30, "Two distinct foods must not share a consumption claim");
+    require(controlled(full).food_eaten == 30, "Two distinct foods must not share a consumption claim");
 
     Agent empty_player = player;
     empty_player.energy = 0.0F;
     Simulation empty(World{{300.0F, 300.0F}, {empty_player}});
     empty.step();
-    require(empty.player().energy == 0.0F, "Metabolism must not underflow energy");
+    require(empty.game_over() && empty.leader() == nullptr && empty.world().agents.empty(),
+            "A starved last member must be removed rather than underflow energy");
 }
 
 void feeding_contention() {
-    const Agent player = fixture_agent(1, Species::player, {50.0F, 50.0F});
+    const Agent player = fixture_agent(1, Species::reef_swimmer, {50.0F, 50.0F});
     const Agent left = fixture_agent(8, Species::schooling_fish, {290.0F, 300.0F}, {40.0F, 0.0F});
     const Agent right = fixture_agent(3, Species::schooling_fish, {310.0F, 300.0F}, {-40.0F, 0.0F});
     Simulation tied(World{{600.0F, 600.0F}, {left, player, right}, {{{300.0F, 300.0F}}}});
@@ -286,16 +295,16 @@ void feeding_contention() {
     require(tied.world().agents[1].food_eaten == 1 && tied.world().agents[2].food_eaten == 0,
             "An inactive food slot must not award a second bite");
 
-    const Agent nearer_player = fixture_agent(1, Species::player, {300.0F, 300.0F});
+    const Agent nearer_player = fixture_agent(1, Species::reef_swimmer, {300.0F, 300.0F});
     const Agent nearer_fish = fixture_agent(2, Species::schooling_fish, {305.0F, 300.0F});
     Simulation nearest(World{{600.0F, 600.0F}, {nearer_player, nearer_fish}, {{{307.0F, 300.0F}}}});
     nearest.step();
-    require(nearest.player().food_eaten == 0 && nearest.world().agents[1].food_eaten == 1,
+    require(controlled(nearest).food_eaten == 0 && nearest.world().agents[1].food_eaten == 1,
             "A nearer agent must beat a lower ID when distances differ");
 }
 
 void food_regeneration() {
-    const Agent player = fixture_agent(1, Species::player, {250.0F, 250.0F});
+    const Agent player = fixture_agent(1, Species::reef_swimmer, {250.0F, 250.0F});
     const World world{{500.0F, 500.0F}, {player}, {{player.position}}};
     Simulation simulation(world, 212);
     Simulation replay(world, 212);
@@ -311,7 +320,7 @@ void food_regeneration() {
     replay.step();
     require(simulation.world().food.size() == 1 && simulation.world().food[0].active(),
             "Food must regenerate without increasing the number of slots");
-    require(simulation.player().food_eaten == 1, "Regeneration must not feed an agent in the same tick");
+    require(controlled(simulation).food_eaten == 1, "Regeneration must not feed an agent in the same tick");
     require(simulation.world().food[0].position != player.position && simulation.world() == replay.world(),
             "Regenerated food positions must be seeded and reproducible");
 }
@@ -322,13 +331,16 @@ void long_running_world() {
         {1500.0F, 675.0F}, {2350.0F, 80.0F}, {2400.0F, 1500.0F},
         {-100.0F, 1500.0F}, {0.0F, -100.0F}, {950.0F, 675.0F},
     }};
-    const std::size_t agent_count = simulation.world().agents.size();
     const std::size_t food_count = simulation.world().food.size();
+    bool fed = false;
     for (std::size_t step = 0; step < 3600; ++step) {
         simulation.step(course[(step / 300) % course.size()]);
         const World& world = simulation.world();
-        require(world.agents.size() == agent_count && world.food.size() == food_count,
-                "Populations and food slots must stay constant in Phase 2");
+        require(world.agents.size() <= Simulation::world_limit && simulation.population() <= Simulation::player_limit
+                    && world.food.size() == food_count, "Population and food slots must stay bounded");
+        if (const auto* leader = simulation.leader()) {
+            fed = fed || leader->food_eaten != 0;
+        }
         AgentId previous_id = 0;
         for (const Agent& agent : world.agents) {
             const auto& parameters = species_parameters(agent.species);
@@ -342,7 +354,7 @@ void long_running_world() {
             require(std::sqrt(length_squared(agent.velocity)) <= parameters.max_speed + 0.001
                         && near(length_squared(agent.facing), 1.0),
                     "Speed and facing must remain valid");
-            require(std::isfinite(agent.energy) && agent.energy >= 0.0F && agent.energy <= Simulation::max_energy,
+            require(std::isfinite(agent.energy) && agent.energy > 0.0F && agent.energy <= Simulation::max_energy,
                     "Energy must stay finite and within bounds");
             require(std::isfinite(agent.body_size) && agent.body_size >= parameters.initial_size
                         && agent.body_size <= parameters.max_body_size,
@@ -355,7 +367,61 @@ void long_running_world() {
             require(food.cooldown_ticks <= Food::respawn_ticks, "Food cooldown must remain bounded");
         }
     }
-    require(simulation.player().food_eaten > 0, "The scripted swim must exercise the feeding loop");
+    require(fed, "The scripted swim must exercise the feeding loop");
+}
+
+void colony_lifecycle() {
+    Agent parent = fixture_agent(2, Species::reef_swimmer, {300.0F, 300.0F});
+    parent.energy = 98.0F;
+    parent.body_size = 18.0F;
+    Agent wild = parent;
+    wild.id = 1;
+    wild.colony = 80;
+    wild.position = {600.0F, 300.0F};
+    Agent doomed = fixture_agent(3, Species::schooling_fish, {400.0F, 100.0F});
+    doomed.energy = 0.0F;
+    Simulation simulation(World{{900.0F, 900.0F}, {parent, wild, doomed}});
+    require(controlled(simulation).id == 2 && simulation.population() == 1,
+            "Identical species do not imply the same colony or leader");
+    simulation.set_reproduction_enabled(false);
+    simulation.step();
+    require(simulation.population() == 1 && simulation.world().agents.back().id == 4
+                && simulation.world().agents.back().colony == wild.colony,
+            "Only player breeding pauses; a dead ID is not reused");
+    const float before_birth = controlled(simulation).energy;
+    simulation.set_reproduction_enabled(true);
+    simulation.step();
+    require(simulation.population() == 2 && simulation.world().agents.back().id == 5
+                && simulation.world().agents.back().colony == player_colony,
+            "Resuming must enable birth in the parent's colony");
+    require(near(before_birth - controlled(simulation).energy, 36.04)
+                && simulation.world().agents.back().energy == 32.0F, "Birth must debit its parent's energy");
+
+    World capped{{900.0F, 900.0F}, {}};
+    for (AgentId id = 1; id <= Simulation::player_limit; ++id) {
+        parent.id = id;
+        capped.agents.push_back(parent);
+    }
+    Simulation full(std::move(capped));
+    full.step();
+    require(full.population() == Simulation::player_limit && controlled(full).energy > 90.0F,
+            "A blocked birth must not deduct energy");
+}
+
+void leader_succession() {
+    Agent first = fixture_agent(4, Species::reef_swimmer, {200.0F, 200.0F});
+    first.energy = 0.0F;
+    Agent survivor = first;
+    survivor.id = 7;
+    survivor.energy = 0.06F;
+    Simulation simulation(World{{900.0F, 900.0F}, {survivor, first}});
+    simulation.step();
+    require(!simulation.game_over() && controlled(simulation).id == 7 && simulation.population() == 1,
+            "Only the surviving member should assume control");
+    simulation.step();
+    require(simulation.game_over() && simulation.leader() == nullptr, "Only total extinction ends the run");
+    simulation.step();
+    require(simulation.tick() == 2 && simulation.world().agents.empty(), "Extinction must remain terminal");
 }
 
 struct TestCase {
@@ -378,6 +444,8 @@ constexpr TestCase cases[]{
     {"feeding_contention", feeding_contention},
     {"food_regeneration", food_regeneration},
     {"long_running_world", long_running_world},
+    {"colony_lifecycle", colony_lifecycle},
+    {"leader_succession", leader_succession},
 };
 
 }  // namespace
