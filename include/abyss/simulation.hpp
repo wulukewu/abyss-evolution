@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abyss/ocean.hpp"
 #include "abyss/vec2.hpp"
 
 #include <cstddef>
@@ -27,9 +28,13 @@ struct SpeciesParameters {
     float cruise_speed = 0.0F;
     float perception_radius = 0.0F;
     float separation_radius = 0.0F;
+    float preferred_depth = 0.0F;
+    float depth_tolerance = 1.0F;
+    float depth_resistance = 1.0F;
 };
 
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
+[[nodiscard]] float depth_stress(Species species, float depth_fraction) noexcept;
 
 struct Agent {
     AgentId id;
@@ -47,7 +52,6 @@ struct Agent {
 
 struct Food {
     static constexpr float radius = 4.0F;
-    static constexpr float energy_gain = 18.0F;
     static constexpr float growth_gain = 1.6F;
     static constexpr std::uint32_t respawn_ticks = 240;
 
@@ -62,6 +66,7 @@ struct World {
     Vec2 size;
     std::vector<Agent> agents;
     std::vector<Food> food{};
+    [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
 };
 
@@ -86,6 +91,11 @@ public:
     void set_reproduction_enabled(bool enabled) noexcept { reproduce_ = enabled; }
 
 private:
+    struct FoodAward {
+        std::size_t bites = 0;
+        float energy = 0.0F;
+    };
+
     void update_food();
     void update_population();
     void update_leader() noexcept;
@@ -93,7 +103,7 @@ private:
     World world_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
-    std::vector<std::size_t> food_awards_;
+    std::vector<FoodAward> food_awards_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
     std::uint64_t next_id_ = 1;

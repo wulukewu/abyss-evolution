@@ -8,7 +8,8 @@ namespace abyss {
 namespace {
 
 constexpr Color shallow_water{22, 75, 87, 255};
-constexpr Color deep_water{5, 19, 34, 255};
+constexpr Color twilight_water{15, 42, 68, 255};
+constexpr Color deep_water{9, 11, 31, 255};
 constexpr Color water_mark{125, 183, 192, 48};
 constexpr Color panel{5, 20, 32, 232};
 constexpr Color text{219, 241, 236, 255};
@@ -29,9 +30,11 @@ Rectangle camera_view(Camera2D camera) {
 void draw_water(const World& world, Rectangle view) {
     const float top_depth = std::clamp(view.y / world.size.y, 0.0F, 1.0F);
     const float bottom_depth = std::clamp((view.y + view.height) / world.size.y, 0.0F, 1.0F);
-    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(),
-                           ColorLerp(shallow_water, deep_water, top_depth),
-                           ColorLerp(shallow_water, deep_water, bottom_depth));
+    const auto water_color = [](float depth) {
+        return depth < 0.5F ? ColorLerp(shallow_water, twilight_water, depth * 2.0F)
+                            : ColorLerp(twilight_water, deep_water, (depth - 0.5F) * 2.0F);
+    };
+    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), water_color(top_depth), water_color(bottom_depth));
 }
 
 void draw_water_marks(Rectangle view) {
@@ -111,7 +114,8 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
 
 }  // namespace
 
-void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Camera2D camera) {
+void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Camera2D camera,
+                std::optional<Zone> notice) {
     const Rectangle view = camera_view(camera);
     BeginDrawing();
     draw_water(world, view);
@@ -122,8 +126,11 @@ void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Cam
     for (const Food& food : world.food) {
         const Vector2 center = draw_position(food.position);
         if (food.active() && CheckCollisionCircleRec(center, Food::radius + 3.0F, view)) {
-            DrawCircleV(center, Food::radius + 3.0F, Fade(food_color, 0.16F));
-            DrawCircleV(center, Food::radius, food_color);
+            const Zone zone = zone_at(world.depth_at(food.position));
+            const Color color = zone == Zone::midnight ? Color{250, 164, 215, 255}
+                              : zone == Zone::twilight ? Color{255, 178, 130, 255} : food_color;
+            DrawCircleV(center, Food::radius + 3.0F, Fade(color, 0.16F));
+            DrawCircleV(center, Food::radius, color);
         }
     }
     for (const Agent& agent : world.agents) {
@@ -138,8 +145,17 @@ void draw_frame(const World& world, const Agent* leader, std::uint64_t tick, Cam
     EndMode2D();
     if (leader) {
         draw_hud(*leader, world.agents.size());
+        const float depth = world.depth_at(leader->position);
+        DrawText(TextFormat("%s  /  %.0f%% depth", zone_parameters(zone_at(depth)).name, depth * 100.0F),
+                 32, 146, 16, text);
     } else {
         DrawText("GAME OVER - Colony extinct", 235, 280, 30, text);
+    }
+    if (notice && leader) {
+        const auto& zone = zone_parameters(*notice);
+        DrawRectangle(216, 195, 528, 66, panel);
+        DrawText(zone.name, 232, 206, 22, text);
+        DrawText(zone.description, 232, 235, 16, caption);
     }
     EndDrawing();
 }

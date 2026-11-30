@@ -22,6 +22,8 @@ constexpr SpeciesParameters reef_swimmer_parameters{
     .cruise_speed = 125.0F,
     .perception_radius = 145.0F,
     .separation_radius = 37.0F,
+    .preferred_depth = 0.24F,
+    .depth_tolerance = 0.27F,
 };
 constexpr SpeciesParameters schooling_fish_parameters{
     .max_speed = 155.0F,
@@ -33,6 +35,8 @@ constexpr SpeciesParameters schooling_fish_parameters{
     .cruise_speed = 95.0F,
     .perception_radius = 135.0F,
     .separation_radius = 34.0F,
+    .preferred_depth = 0.33F,
+    .depth_tolerance = 0.24F,
 };
 
 Agent make_agent(AgentId id, Species species, ColonyId colony, Vec2 position, Vec2 velocity) {
@@ -42,21 +46,23 @@ Agent make_agent(AgentId id, Species species, ColonyId colony, Vec2 position, Ve
     return agent;
 }
 
-Vec2 random_food_position(Vec2 world_size, std::mt19937& random) {
+Vec2 random_food_position(Vec2 world_size, Zone zone, std::mt19937& random) {
     std::uniform_real_distribution<float> fraction(0.03F, 0.97F);
-    return {world_size.x * fraction(random), world_size.y * fraction(random)};
+    const auto& band = zone_parameters(zone);
+    return {world_size.x * fraction(random),
+            world_size.y * std::lerp(band.top, band.bottom, fraction(random))};
 }
 
 World seeded_world(std::uint32_t seed) {
-    World world{{2400.0F, 1500.0F}, {}};
+    World world{{2400.0F, 1800.0F}, {}};
     std::mt19937 random(seed);
     std::uniform_real_distribution<float> offset(-44.0F, 44.0F);
     std::uniform_real_distribution<float> angle(0.0F, 6.283185F);
     constexpr std::array<Vec2, 4> school_centers{{
-        {1130.0F, 625.0F}, {670.0F, 910.0F}, {1650.0F, 1040.0F}, {1700.0F, 350.0F},
+        {1130.0F, 300.0F}, {670.0F, 590.0F}, {1650.0F, 950.0F}, {1700.0F, 230.0F},
     }};
     world.agents.reserve(1 + school_centers.size() * 10);
-    world.agents.push_back(make_agent(1, Species::reef_swimmer, player_colony, {960.0F, 675.0F}, {}));
+    world.agents.push_back(make_agent(1, Species::reef_swimmer, player_colony, {960.0F, 350.0F}, {}));
     AgentId id = 2;
     for (Vec2 center : school_centers) {
         const float heading = angle(random);
@@ -67,16 +73,18 @@ World seeded_world(std::uint32_t seed) {
         }
     }
     world.food = {
-        {{1008.0F, 675.0F}}, {{1070.0F, 675.0F}}, {{1140.0F, 694.0F}},
-        {{907.0F, 710.0F}}, {{962.0F, 617.0F}}, {{890.0F, 631.0F}},
+        {{1008.0F, 350.0F}}, {{1070.0F, 350.0F}}, {{1130.0F, 350.0F}}, {{1190.0F, 350.0F}},
+        {{1250.0F, 350.0F}}, {{1310.0F, 350.0F}}, {{907.0F, 385.0F}}, {{962.0F, 292.0F}},
     };
-    constexpr std::size_t food_slots = 160;
-    world.food.reserve(food_slots);
-    while (world.food.size() < food_slots) {
-        const Vec2 position = random_food_position(world.size, random);
-        // 保留出生點附近的初始操作空間，避免開始前就被動攝食。
-        if (length_squared(position - world.agents.front().position) > 32.0 * 32.0) {
-            world.food.push_back({position});
+    constexpr std::array bands{Zone::sunlight, Zone::twilight, Zone::midnight};
+    constexpr std::array<std::size_t, 3> totals{115, 190, 235};
+    world.food.reserve(totals.back());
+    for (std::size_t band = 0; band < bands.size(); ++band) {
+        while (world.food.size() < totals[band]) {
+            const Vec2 position = random_food_position(world.size, bands[band], random);
+            if (length_squared(position - world.agents.front().position) > 32.0 * 32.0) {
+                world.food.push_back({position});
+            }
         }
     }
     return world;
@@ -125,15 +133,26 @@ Vec2 school_steering(const World& world, const Agent& agent, const SpeciesParame
     if (along_wall.x * agent.facing.x + along_wall.y * agent.facing.y < 0.0F) {
         along_wall = along_wall * -1.0F;
     }
+    const float depth_offset = parameters.preferred_depth - world.depth_at(agent.position);
+    const float depth_excess = std::max(0.0F, std::abs(depth_offset) - parameters.depth_tolerance);
+    const Vec2 preference{0.0F, agent.colony == player_colony ? 0.0F : std::copysign(depth_excess * 500.0F, depth_offset)};
 
     return cruise + forces.separation * 230.0F + forces.alignment * 1.25F
-        + limited(forces.cohesion, 90.0F) * 1.30F + (walls + along_wall * 0.65F) * 250.0F;
+        + limited(forces.cohesion, 90.0F) * 1.30F + (walls + along_wall * 0.65F) * 250.0F + preference;
 }
 
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
     return species == Species::reef_swimmer ? reef_swimmer_parameters : schooling_fish_parameters;
+}
+
+float depth_stress(Species species, float depth_fraction) noexcept {
+    const auto& parameters = species_parameters(species);
+    const float pressure = std::max(0.0F, depth_fraction - zone_parameters(Zone::twilight).top) * 4.0F;
+    const float outside_tolerance =
+        std::max(0.0F, std::abs(depth_fraction - parameters.preferred_depth) - parameters.depth_tolerance);
+    return (pressure + outside_tolerance * 5.0F) * parameters.depth_resistance;
 }
 
 Simulation::Simulation(std::uint32_t seed) : Simulation(seeded_world(seed), seed) {}
@@ -186,11 +205,12 @@ Simulation::Simulation(World world, std::uint32_t seed)
 }
 
 void Simulation::update_food() {
-    food_awards_.assign(next_agents_.size(), 0);
+    food_awards_.assign(next_agents_.size(), {});
     for (Food& food : world_.food) {
+        const Zone zone = zone_at(world_.depth_at(food.position));
         if (!food.active()) {
             if (--food.cooldown_ticks == 0) {
-                food.position = random_food_position(world_.size, respawn_random_);
+                food.position = random_food_position(world_.size, zone, respawn_random_);
             }
             continue;
         }
@@ -208,7 +228,8 @@ void Simulation::update_food() {
             }
         }
         if (winner != next_agents_.size()) {
-            ++food_awards_[winner];
+            ++food_awards_[winner].bites;
+            food_awards_[winner].energy += zone_parameters(zone).food_energy;
             food.cooldown_ticks = Food::respawn_ticks;
         }
     }
@@ -216,11 +237,12 @@ void Simulation::update_food() {
     // 先裁決所有食物再成長，這一刻的成長不會擴大同一刻的攝食範圍。
     for (std::size_t index = 0; index < next_agents_.size(); ++index) {
         Agent& agent = next_agents_[index];
-        const auto reward = static_cast<float>(food_awards_[index]);
-        agent.energy = std::min(max_energy, agent.energy + reward * Food::energy_gain);
+        const FoodAward award = food_awards_[index];
+        const auto reward = static_cast<float>(award.bites);
+        agent.energy = std::min(max_energy, agent.energy + award.energy);
         agent.body_size = std::min(species_parameters(agent.species).max_body_size,
                                    agent.body_size + reward * Food::growth_gain);
-        agent.food_eaten += food_awards_[index];
+        agent.food_eaten += award.bites;
     }
 }
 
@@ -282,7 +304,8 @@ void Simulation::step(std::optional<Vec2> player_target) {
         if (length_squared(next.velocity) >= 1.0) {
             next.facing = normalized(next.velocity);
         }
-        next.energy = std::max(0.0F, current.energy - parameters.metabolism_per_second * dt);
+        const float energy_rate = parameters.metabolism_per_second + depth_stress(current.species, world_.depth_at(next.position));
+        next.energy = std::max(0.0F, current.energy - energy_rate * dt);
         if (next.birth_cooldown > 0) {
             --next.birth_cooldown;
         }

@@ -254,7 +254,8 @@ void feeding_growth() {
     simulation.step();
     require(controlled(simulation).food_eaten == 1, "Food at the reach boundary must be eaten");
     require(near(controlled(simulation).energy,
-                 player.energy - parameters.metabolism_per_second * Simulation::step_seconds + Food::energy_gain),
+                 player.energy - parameters.metabolism_per_second * Simulation::step_seconds
+                     + zone_parameters(Zone::sunlight).food_energy),
             "Feeding must add exactly one reward after metabolism");
     require(near(controlled(simulation).body_size, player.body_size + Food::growth_gain),
             "Feeding must increase body size");
@@ -289,7 +290,7 @@ void feeding_contention() {
     require(near(agents[1].position.x + agents[2].position.x, 600.0), "Contest fixture must be symmetric");
     require(agents[1].id == 3 && agents[1].food_eaten == 1 && agents[2].food_eaten == 0,
             "A tie must reward only the lowest ID, regardless of fixture order");
-    require(near(agents[1].energy - agents[2].energy, Food::energy_gain),
+    require(near(agents[1].energy - agents[2].energy, zone_parameters(Zone::twilight).food_energy),
             "The losing agent must receive no energy");
     tied.step();
     require(tied.world().agents[1].food_eaten == 1 && tied.world().agents[2].food_eaten == 0,
@@ -328,7 +329,7 @@ void food_regeneration() {
 void long_running_world() {
     Simulation simulation;
     constexpr std::array<Vec2, 6> course{{
-        {1500.0F, 675.0F}, {2350.0F, 80.0F}, {2400.0F, 1500.0F},
+        {1500.0F, 350.0F}, {2350.0F, 80.0F}, {2400.0F, 1500.0F},
         {-100.0F, 1500.0F}, {0.0F, -100.0F}, {950.0F, 675.0F},
     }};
     const std::size_t food_count = simulation.world().food.size();
@@ -424,6 +425,42 @@ void leader_succession() {
     require(simulation.tick() == 2 && simulation.world().agents.empty(), "Extinction must remain terminal");
 }
 
+void ocean_zones() {
+    const float twilight = zone_parameters(Zone::twilight).top;
+    const float midnight = zone_parameters(Zone::midnight).top;
+    require(zone_at(std::nextafter(twilight, 0.0F)) == Zone::sunlight && zone_at(twilight) == Zone::twilight
+                && zone_at(std::nextafter(midnight, 0.0F)) == Zone::twilight && zone_at(midnight) == Zone::midnight,
+            "Zone boundaries must have one unambiguous owner");
+    require(depth_stress(Species::reef_swimmer, 0.2F) < depth_stress(Species::reef_swimmer, 0.6F)
+                && depth_stress(Species::reef_swimmer, 0.6F) < depth_stress(Species::reef_swimmer, 0.9F),
+            "Deeper water must cost the starter species more energy");
+    Agent shallow = fixture_agent(1, Species::reef_swimmer, {500.0F, 200.0F});
+    Agent deep = shallow;
+    deep.position.y = 900.0F;
+    Simulation sun(World{{1000.0F, 1000.0F}, {shallow}, {{shallow.position}}});
+    Simulation abyss(World{{1000.0F, 1000.0F}, {deep}, {{deep.position}}});
+    sun.step();
+    abyss.step();
+    require(controlled(abyss).energy > controlled(sun).energy + 10.0F, "Deeper food must award more energy");
+    abyss.step();
+    sun.step();
+    require(controlled(abyss).energy < 100.0F && controlled(sun).energy < 80.0F, "Depth and metabolism are applied");
+
+    Simulation crossing(World{{1000.0F, 1000.0F}, {shallow}});
+    for (int tick = 0; tick < 230; ++tick) {
+        crossing.step(Vec2{500.0F, 990.0F});
+    }
+    require(zone_at(crossing.world().depth_at(controlled(crossing).position)) == Zone::midnight,
+            "A starter must be able to cross both boundaries with no upgrades");
+
+    std::array<int, 3> slots{};
+    const Simulation seeded;
+    for (const auto& food : seeded.world().food) {
+        ++slots[static_cast<std::size_t>(zone_at(seeded.world().depth_at(food.position)))];
+    }
+    require(slots[0] > slots[1] && slots[1] > slots[2], "Food should become rarer with depth");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -446,6 +483,7 @@ constexpr TestCase cases[]{
     {"long_running_world", long_running_world},
     {"colony_lifecycle", colony_lifecycle},
     {"leader_succession", leader_succession},
+    {"ocean_zones", ocean_zones},
 };
 
 }  // namespace
