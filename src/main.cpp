@@ -2,6 +2,7 @@
 #include "renderer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 
@@ -58,6 +59,9 @@ int main() {
     double accumulator = 0.0;
     constexpr int max_steps_per_frame = 8;
     constexpr double step_seconds = abyss::Simulation::step_seconds;
+    std::array<bool, 3> introduced{};
+    std::optional<abyss::Zone> notice;
+    std::uint64_t notice_until = 0;
 
     SetTargetFPS(60);
     while (!WindowShouldClose()) {
@@ -78,8 +82,16 @@ int main() {
         }
         if (const auto* leader = simulation.leader()) {
             follow_player(camera, simulation.world(), *leader, elapsed);
+            const auto zone = abyss::zone_at(simulation.world().depth_at(leader->position));
+            const auto index = static_cast<std::size_t>(zone);
+            if (!introduced[index]) {
+                introduced[index] = true;
+                notice = zone;
+                notice_until = simulation.tick() + 160;
+            }
         }
 
-        abyss::draw_frame(simulation.world(), simulation.leader(), simulation.tick(), camera);
+        abyss::draw_frame(simulation.world(), simulation.leader(), simulation.tick(), camera,
+                          simulation.tick() < notice_until ? notice : std::nullopt);
     }
 }
