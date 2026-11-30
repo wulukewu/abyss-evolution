@@ -27,4 +27,4 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 
 - `src/boids.cpp` 依 Reynolds 1987 的分離、對齊、凝聚概念設計，未引用外部 Boids 原始碼。鄰居搜尋、步進、邊界、攝食裁決及測試均為本專案內實作。
 - 持續使用 Phase 1 固定的 raylib 5.5。魚形、魚尾、水域微粒及 HUD 皆由程式繪製，文字沿用 raylib 內建字型；未新增執行期依賴、圖片、音效或字型素材。`docs/evidence/` 的圖是本專案在 Linux 執行時截取的畫面。
-- OpenCode 中的 AI 助手協助實作原型、測試及文件，並驗證 Ubuntu 無圖形建置與 Linux 圖形啟動。專題作者的 Phase 2 程式碼審查與 macOS 手動試玩尚待完成。
+- OpenCode 中的 AI 助手協助實作原型、測試及文件，並驗證 Ubuntu 無圖形建置與 Linux 圖形啟動。ChatGPT 協助審查 Phase 2 原始碼及測試；專題作者於 2026-11-30 回報 Mac 試玩無重大問題，接受先推進核心玩法，細節後續調整。未提供逐項 Mac 測試紀錄。
