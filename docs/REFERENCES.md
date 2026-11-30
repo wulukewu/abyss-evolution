@@ -2,9 +2,23 @@
 
 Submitted proposal references:
 1. C. W. Reynolds, “Flocks, herds, and schools: A distributed behavioral model,” SIGGRAPH 1987, pp. 25–34, https://doi.org/10.1145/37401.37406.
-2. raylib, https://github.com/raysan5/raylib — graphics/window/input/audio only; version and license to be recorded when integrated.
+2. raylib, https://github.com/raysan5/raylib — graphics/window/input/audio only.
 3. R. Nystrom, Spatial Partition, Game Programming Patterns (2014), https://gameprogrammingpatterns.com/spatial-partition.html.
 
 Record every added library, borrowed source, font, image, sound and license here; include exact version/source and role. Keep external library functionality separate from student-authored contributions (simulation, behavior, ecological/game mechanics, spatial search, parallel scheduling/event resolution and benchmark design). Course announcement L9 p.12 and L10 p.5 requires citations; external libraries do not count as contribution. Document AI assistance and actual student validation in the final report; do not infer permission for the final project from midterm rules. Verify instructor policy if uncertain.
 
-No third-party source code is included in this bootstrap. No license for the project's original source has been selected; keep repo private until owner chooses distribution terms.
+## Phase 1 外部依賴與授權
+
+| 依賴 | 用途與授權 |
+|---|---|
+| [raylib 5.5](https://github.com/raysan5/raylib/releases/tag/5.5) | 視窗、輸入、繪圖及內建字型；[zlib/libpng](https://github.com/raysan5/raylib/blob/c1ab645ca298a2801097931d1079b10ff7eb9df8/LICENSE)。CMake 固定提交 `c1ab645ca298a2801097931d1079b10ff7eb9df8`，並驗證來源壓縮檔 SHA-256。 |
+| raylib 內附元件 | 隨相同提交取得，例如 [GLFW 3.4](https://github.com/raysan5/raylib/blob/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external/glfw/LICENSE.md)（zlib/libpng）及 OpenGL 載入器。各元件授權以[固定版本的原始碼標頭及授權檔](https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8/src/external)為準；另見[上游依賴清單](https://github.com/raysan5/raylib/wiki/raylib-dependencies)。 |
+| 平台圖形元件 | Ubuntu 使用 X.Org（主要為 MIT/X11 授權；完整條款見各套件的 `/usr/share/doc/<package>/copyright`）及 [Mesa/OpenGL](https://docs.mesa3d.org/license.html)；macOS 使用 Apple 隨 SDK／系統提供的框架（依 Apple 的 SDK／系統條款）。 |
+| [CMake／CTest](https://github.com/Kitware/CMake/blob/master/Copyright.txt)、[Ninja](https://github.com/ninja-build/ninja/blob/master/COPYING) | 建置與測試工具，分別為 BSD-3-Clause、Apache-2.0；不隨遊戲執行檔發行。 |
+| [actions/checkout v6.0.3](https://github.com/actions/checkout/tree/df4cb1c069e1874edd31b4311f1884172cec0e10) | CI 檢出原始碼；[MIT](https://github.com/actions/checkout/blob/df4cb1c069e1874edd31b4311f1884172cec0e10/LICENSE)。 |
+
+本階段未加入外部圖片、音效或字型檔，也未將 raylib 原始碼提交到本儲存庫。專案自有程式碼尚未選定授權。
+
+## Phase 1 AI 協助
+
+OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文件，並執行 Linux 驗證。課程規範確認、程式碼審查及原生 macOS 視窗驗收由專題作者執行，狀態待確認。
