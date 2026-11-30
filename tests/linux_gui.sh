@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Run inside a private Xvfb display; captures are actual frames from the game.
+set -euo pipefail
+
+game=$1
+output=$2
+mode=$3
+mkdir -p "$output"
+trace="$output/$mode.log"
+args=(--trace)
+case "$mode" in
+    midnight|extinction) args+=("--demo=$mode") ;;
+    combat|orders) args+=(--demo=combat) ;;
+    normal) ;;
+    *) exit 2 ;;
+esac
+
+xdotool mousemove 600 400
+"$game" "${args[@]}" > "$trace" 2>&1 &
+app_pid=$!
+trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+window=$(timeout 5 xdotool search --sync --onlyvisible --name '^Abyss: Evolution$')
+xdotool windowfocus --sync "$window"
+move() { xdotool mousemove --window "$window" "$1" "$2"; }
+capture() { xwd -silent -id "$window" -out "$output/$1.xwd"; }
+click() {
+    move "$1" "$2"
+    xdotool mousedown 1
+    sleep 0.075
+    xdotool mouseup 1
+    sleep 0.055
+}
+key() {
+    xdotool keydown "$1"
+    sleep 0.075
+    xdotool keyup "$1"
+}
+expect() { grep -E "$1" "$trace" >/dev/null; }
+await() {
+    for ((retry = 0; retry < 100; ++retry)); do
+        if expect "$1"; then return; fi
+        sleep 0.05
+    done
+    echo "Missing trace event: $1" >&2
+    return 1
+}
+prey_position() {
+    local sample tick hp
+    sample=$(grep '^prey ' "$trace" | tail -1)
+    read -r _ tick prey_x prey_y hp <<< "$sample"
+}
+frozen() {
+    local count
+    count=$(grep -c '^state ' "$trace" || true)
+    sleep 0.45
+    [[ $(grep -c '^state ' "$trace" || true) == "$count" ]]
+}
+
+move 480 300
+case "$mode" in
+    normal)
+        await '^state '
+        capture normal-start
+        click 76 237
+        expect '^ui 1 .*target=0 breeding=0'
+        click 76 237
+        expect '^ui 1 .*target=0 breeding=1'
+        move 620 289
+        key space
+        await '^boost '
+        await '^state .*fed=[1-9]'
+        capture normal-feeding
+        click 205 237
+        expect '^ui 2 '
+        frozen
+        capture paused
+        click 291 348
+        expect '^ui 3 '
+        [[ $(sed -nE 's/^ui [23] tick=([0-9]+) .*/\1/p' "$trace" | sort -u | wc -l) == 1 ]]
+        click 205 237
+        click 481 346
+        expect '^ui 4 '
+        capture restart-confirm
+        click 504 346
+        expect '^ui 6 '
+        click 481 346
+        click 315 346
+        expect '^ui 5 tick=0 target=0 breeding=1 points=0'
+        capture normal-restarted
+        click 205 237
+        click 620 346
+        expect '^ui 7 '
+        ;;
+    midnight)
+        await '^successor .*leader=2'
+        await '^menu 2 tick=1 survival=1'
+        frozen
+        capture evolution-one
+        click 440 328
+        expect '^ui 9 tick=1 '
+        frozen
+        capture evolution-two
+        click 425 400
+        expect '^ui 10 tick=1 '
+        move 480 300
+        xdotool mousedown 3
+        timeout 24 bash -c 'until grep -Eq "^state .*survival=720" "$1"; do sleep 0.2; done' _ "$trace"
+        capture midnight-victory
+        xdotool mouseup 3
+        move 615 300
+        sleep 0.65
+        capture midnight-exploring
+        key q
+        ;;
+    extinction)
+        sleep 0.45
+        capture game-over
+        click 315 346
+        expect '^ui 5 tick=0 target=0 breeding=1 points=0'
+        capture extinction-restarted
+        key q
+        ;;
+    combat|orders)
+        await '^prey (2[0-9]|[3-9][0-9]) '
+        prey_position
+        click "$prey_x" "$prey_y"
+        await '^order attack target=90 .*zoom=0\.'
+        if [[ "$mode" == orders ]]; then
+            # Interacting with the HUD must not replace or clear the hunt.
+            click 76 237
+            expect '^ui 1 .*target=90 breeding=1'
+            move 600 300
+            xdotool mousedown 3
+            await '^order withdraw '
+            await '^state .*target=0 intent=2'
+            capture regroup
+            xdotool mouseup 3
+            await '^state .*target=0 intent=0'
+            prey_position
+            click "$prey_x" "$prey_y"
+            [[ $(grep -c '^order attack ' "$trace") == 2 ]]
+            click 610 175
+            expect '^order clear '
+            prey_position
+            click "$prey_x" "$prey_y"
+            [[ $(grep -c '^order attack ' "$trace") == 3 ]]
+            xdotool windowfocus --sync "$(xwininfo -root | awk '/Window id:/ {print $4}')"
+            await '^focus lost .*target=0'
+            frozen
+            capture focus-paused
+            xdotool windowfocus --sync "$window"
+            click 291 348
+            expect '^ui 3 .*target=0'
+            click 205 237
+            click 622 345
+        else
+            key f
+            capture combat-target
+            for ((step = 0; step < 90; ++step)); do
+                if expect '^meal .*source=90 '; then break; fi
+                prey_position
+                move "$prey_x" "$prey_y"
+                if ! expect '^bite .*attacker=[1-5] victim=90 '; then
+                    sleep 0.06
+                    continue
+                fi
+                if [[ ! -f "$output/combat-bites.xwd" ]]; then capture combat-bites; fi
+                sleep 0.06
+            done
+            await '^meal .*source=90 '
+            [[ $(sed -nE 's/^bite .*attacker=([1-5]) victim=90 .*/\1/p' "$trace" | sort -u | wc -l) -ge 2 ]]
+            [[ $(sed -nE 's/^meal .*eater=([1-5]) source=90 .*/\1/p' "$trace" | sort -u | wc -l) -ge 2 ]] ||
+                timeout 5 bash -c 'until [[ $(sed -nE "s/^meal .*eater=([1-5]) source=90 .*/\1/p" "$1" | sort -u | wc -l) -ge 2 ]]; do sleep 0.1; done' _ "$trace"
+            sleep 0.04
+            capture combat-feeding
+            key q
+        fi
+        ;;
+esac
+wait "$app_pid"
+trap - EXIT
+expect 'Window closed successfully'
+if [[ "$mode" != normal ]] && grep -q '^boost ' "$trace"; then
+    echo "Unexpected boost without a Space key press" >&2
+    exit 1
+fi
+printf '%s: PASS\n' "$mode"

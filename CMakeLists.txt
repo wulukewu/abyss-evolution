@@ -14,6 +14,8 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(abyss_tests tests/simulation_test.cpp)
     target_link_libraries(abyss_tests PRIVATE abyss_core)
+    add_executable(abyss_playthrough tests/playthrough.cpp)
+    target_link_libraries(abyss_playthrough PRIVATE abyss_core)
     foreach(test_case IN ITEMS simulation_tick vector_math seeded_world world_bounds player_movement
                                brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick
                                feeding_growth feeding_contention food_regeneration long_running_world
@@ -22,6 +24,8 @@ if(BUILD_TESTING)
                                shared_resources forage_reservations)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
     endforeach()
+    add_test(NAME normal_playthrough COMMAND abyss_playthrough)
+    add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73 1550)
 endif()
 
 if(ABYSS_BUILD_GAME)

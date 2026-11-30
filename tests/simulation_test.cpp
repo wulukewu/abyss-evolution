@@ -648,6 +648,16 @@ void cooperative_combat() {
     commands.step(leader.position);
     require(commands.colony_intent() == ColonyIntent::forage, "Releasing regroup must not restore an old target");
 
+    Agent starving_leader = leader;
+    starving_leader.energy = 0.01F;
+    const Agent successor = group_world.agents[2];
+    Simulation succession(World{{1000, 820}, {prey, successor, starving_leader}});
+    require(succession.order_attack(prey.id), "Pending order must target the original prey");
+    succession.step();
+    require(succession.leader() && succession.leader()->id == successor.id && !succession.find_agent(leader.id) &&
+                succession.attack_target() == prey.id && succession.find_agent(prey.id),
+            "Leader succession and array compaction must not retarget a pending hunt");
+
     group_world.agents[2].health = 2.0F;
     group_world.agents[2].position.y -= 48.0F;
     Simulation injured(group_world);
@@ -799,8 +809,46 @@ void shared_evolution() {
     choose_survival_upgrades(adapted);
     adapted.step();
     require(near(100.0F - controlled(adapted).energy,
-                (2.4 * 0.72 + depth_stress(Species::reef_swimmer, 0.85F) * 0.45) / 60.0),
-            "Depth adaptation must change the actual deep-water energy loss");
+                 (2.4 * 0.72 + depth_stress(Species::reef_swimmer, 0.85F) * 0.45) / 60.0),
+             "Depth adaptation must change the actual deep-water energy loss");
+
+    const Agent scout = fixture_agent(2, Species::reef_swimmer, {430, 180});
+    const Agent guide = fixture_agent(1, Species::reef_swimmer, {550, 180});
+    World scouting{{1300, 1000}, {guide, scout}, std::vector<Food>(8, Food{guide.position})};
+    scouting.food.push_back({{690, 180}});
+    Simulation ordinary(scouting);
+    Simulation perceptive(scouting);
+    for (Simulation* run : {&ordinary, &perceptive}) {
+        run->set_reproduction_enabled(false);
+        run->step();
+    }
+    require(ordinary.choose_upgrade(Upgrade::metabolism) && ordinary.choose_upgrade(Upgrade::depth_adaptation) &&
+                perceptive.choose_upgrade(Upgrade::perception) && perceptive.choose_upgrade(Upgrade::depth_adaptation),
+            "Perception must be available in the first tier");
+    ordinary.step(guide.position);
+    perceptive.step(guide.position);
+    require(!ordinary.find_agent(2)->food_target && perceptive.find_agent(2)->food_target == FoodTarget{8, 1},
+            "Perception must let a follower pursue food beyond the base sensing distance");
+
+    Agent hunter = fixture_agent(4, Species::hunter, {635, 180});
+    hunter.colony = hunter_colony;
+    hunter.facing = {-1, 0};
+    const World threatened{{1300, 1000}, {guide, hunter}, std::vector<Food>(8, Food{guide.position})};
+    const auto damage_taken = [&](Upgrade upgrade) {
+        Simulation run(threatened);
+        run.set_reproduction_enabled(false);
+        run.step();
+        require(run.choose_upgrade(Upgrade::metabolism) && run.choose_upgrade(upgrade), "Defense must be selectable");
+        for (int tick = 0; tick < 90; ++tick) {
+            run.step(hunter.position);
+            for (const auto& bite : run.last_bites()) {
+                if (bite.victim == guide.id) return bite.damage;
+            }
+        }
+        throw std::runtime_error("Defense fixture requires a real bite");
+    };
+    require(near(damage_taken(Upgrade::defense), damage_taken(Upgrade::depth_adaptation) * 0.75),
+            "Defense must reduce actual bite damage by 25 percent");
 }
 
 void colony_controls() {

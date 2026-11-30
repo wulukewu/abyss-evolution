@@ -293,8 +293,9 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     if (state.message) {
         const int width = MeasureText(state.message, 17) + 30;
         const int x = (GetScreenWidth() - width) / 2;
-        DrawRectangle(x, 404, width, 30, panel);
-        DrawText(state.message, x + 15, 411, 17, player_color);
+        const int y = state.menu == Menu::evolution ? 486 : 404;
+        DrawRectangle(x, y, width, 30, panel);
+        DrawText(state.message, x + 15, y + 7, 17, player_color);
     }
     EndDrawing();
 }
