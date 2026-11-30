@@ -461,6 +461,70 @@ void ocean_zones() {
     require(slots[0] > slots[1] && slots[1] > slots[2], "Food should become rarer with depth");
 }
 
+void hunting_and_fleeing() {
+    const Agent player = fixture_agent(1, Species::reef_swimmer, {50.0F, 80.0F});
+    const Agent prey = fixture_agent(2, Species::schooling_fish, {400.0F, 500.0F});
+    Agent hunter = fixture_agent(3, Species::hunter, {500.0F, 500.0F});
+    hunter.colony = hunter_colony;
+    Simulation simulation(World{{1200.0F, 1000.0F}, {player, prey, hunter}, {{{450.0F, 500.0F}}}});
+    simulation.step();
+    const auto& agents = simulation.world().agents;
+    require(agents[1].behavior == Behavior::flee && agents[1].velocity.x < 0.0F,
+            "A nearby predator must override a tempting food source");
+    require(agents[2].behavior == Behavior::hunt && agents[2].velocity.x < 0.0F,
+            "A hungry hunter must pursue edible prey");
+    require(depth_stress(Species::apex_predator, 0.90F) < depth_stress(Species::hunter, 0.90F),
+            "The apex predator must have lower deep-water costs");
+
+    Simulation repopulation(World{{2000.0F, 1600.0F}, {player}, {}, true}, 73);
+    for (int tick = 0; tick < 479; ++tick) {
+        repopulation.step();
+    }
+    require(repopulation.world().agents.size() == 1, "Scheduled replenishment must wait");
+    repopulation.step();
+    require(repopulation.world().agents.size() >= 3 && repopulation.population() == 1,
+            "The spawn schedule should add wild species only");
+    for (const Agent& agent : repopulation.world().agents) {
+        if (agent.colony != player_colony) {
+            require(zone_at(repopulation.world().depth_at(agent.position))
+                        == zone_at(species_parameters(agent.species).preferred_depth),
+                    "Replenished animals start in their preferred zone");
+        }
+    }
+}
+
+void predation_contention() {
+    Agent prey = fixture_agent(1, Species::reef_swimmer, {300.0F, 300.0F});
+    Agent successor = fixture_agent(2, Species::reef_swimmer, {750.0F, 100.0F});
+    Agent hunter_a = fixture_agent(4, Species::hunter, {278.0F, 300.0F});
+    Agent hunter_b = fixture_agent(5, Species::hunter, {322.0F, 300.0F});
+    hunter_a.colony = hunter_b.colony = hunter_colony;
+    Simulation simulation(World{{900.0F, 900.0F}, {hunter_b, prey, hunter_a, successor},
+                               {{{300.0F, 317.0F}}}});
+    simulation.step();
+    const auto& agents = simulation.world().agents;
+    require(agents.size() == 3 && controlled(simulation).id == 2,
+            "A killed leader must disappear and cause succession");
+    require(agents[1].id == 4 && agents[1].bite_cooldown > 0 && agents[1].energy == 100.0F
+                && agents[2].bite_cooldown == 0 && agents[2].energy < 68.0F,
+            "Only one hunter may win an exact tie and earn the reward");
+    require(simulation.world().food[0].active(), "A dead victim must not eat an otherwise reachable food");
+
+    prey.body_size = 26.0F;
+    Simulation too_large(World{{900.0F, 900.0F}, {prey, hunter_a}});
+    too_large.step();
+    require(!too_large.game_over() && too_large.world().agents.size() == 2,
+            "Hunters cannot kill a fish that fails the size ratio");
+
+    Agent apex = fixture_agent(6, Species::apex_predator, {278.0F, 300.0F});
+    apex.colony = apex_colony;
+    Simulation food_chain(World{{900.0F, 900.0F}, {hunter_a, apex, successor}});
+    food_chain.step();
+    require(food_chain.world().agents.size() == 2 && food_chain.world().agents.back().id == 6
+                && food_chain.world().agents.back().bite_cooldown > 0,
+            "The apex predator can consume a hunter");
+}
+
 struct TestCase {
     std::string_view name;
     void (*run)();
@@ -484,6 +548,8 @@ constexpr TestCase cases[]{
     {"colony_lifecycle", colony_lifecycle},
     {"leader_succession", leader_succession},
     {"ocean_zones", ocean_zones},
+    {"hunting_and_fleeing", hunting_and_fleeing},
+    {"predation_contention", predation_contention},
 };
 
 }  // namespace

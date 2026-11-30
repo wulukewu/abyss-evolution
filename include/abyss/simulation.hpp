@@ -15,8 +15,11 @@ using AgentId = std::uint32_t;
 using ColonyId = std::uint32_t;
 inline constexpr ColonyId player_colony = 1;
 inline constexpr ColonyId schooling_colony = 2;
+inline constexpr ColonyId hunter_colony = 3;
+inline constexpr ColonyId apex_colony = 4;
 
-enum class Species { reef_swimmer, schooling_fish };
+enum class Species { reef_swimmer, schooling_fish, hunter, apex_predator };
+enum class Behavior { wander, forage, hunt, flee, follow, regroup };
 
 struct SpeciesParameters {
     float max_speed;
@@ -47,6 +50,8 @@ struct Agent {
     std::uint64_t food_eaten = 0;
     ColonyId colony = schooling_colony;
     std::uint32_t birth_cooldown = 0;
+    std::uint32_t bite_cooldown = 0;
+    Behavior behavior = Behavior::wander;
     bool operator==(const Agent&) const = default;
 };
 
@@ -66,6 +71,7 @@ struct World {
     Vec2 size;
     std::vector<Agent> agents;
     std::vector<Food> food{};
+    bool replenish_npcs = false;
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
 };
@@ -95,15 +101,23 @@ private:
         std::size_t bites = 0;
         float energy = 0.0F;
     };
+    struct PredationClaim {
+        std::size_t predator;
+        std::size_t prey;
+        double distance_squared;
+    };
 
+    void resolve_predation();
     void update_food();
     void update_population();
+    void replenish_population();
     void update_leader() noexcept;
 
     World world_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
     std::vector<FoodAward> food_awards_;
+    std::vector<PredationClaim> predation_claims_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
     std::uint64_t next_id_ = 1;
