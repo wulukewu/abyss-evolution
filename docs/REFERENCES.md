@@ -21,4 +21,4 @@ Record every added library, borrowed source, font, image, sound and license here
 
 ## Phase 1 AI 協助
 
-OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文件，並執行 Linux 驗證。課程規範確認、程式碼審查及原生 macOS 視窗驗收由專題作者執行，狀態待確認。
+OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文件，並執行 Linux 驗證。作者於 2026-11-30 提供原生 macOS 建置、CTest 及視窗正常退出紀錄並同意進入 Phase 2；ChatGPT 協助審查 PR #1 及整理驗收文件。課程 AI 使用規範仍應依教師公告確認。
