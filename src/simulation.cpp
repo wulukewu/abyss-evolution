@@ -139,6 +139,19 @@ void constrain_axis(float& position, float& velocity, float maximum) noexcept {
     }
 }
 
+Vec2 rotate_toward(Vec2 facing, Vec2 target) noexcept {
+    const Vec2 direction = normalized(target);
+    if (direction == Vec2{}) {
+        return facing;
+    }
+    const float cross = facing.x * direction.y - facing.y * direction.x;
+    const float dot = facing.x * direction.x + facing.y * direction.y;
+    const float angle = std::clamp(std::atan2(cross, dot), -0.19F, 0.19F);
+    const float sine = std::sin(angle);
+    const float cosine = std::cos(angle);
+    return normalized({facing.x * cosine - facing.y * sine, facing.x * sine + facing.y * cosine});
+}
+
 }  // namespace
 
 const SpeciesParameters& species_parameters(Species species) noexcept {
@@ -354,6 +367,11 @@ void Simulation::step(const PlayerInput& input) {
     const Agent* controlled = leader();
     next_agents_.resize(world_.agents.size());
     regroup_ = input.regroup;
+    const Agent* ordered = find_agent(attack_target_);
+    if (regroup_ || !ordered || length_squared(ordered->position - controlled->position) > 720.0 * 720.0) {
+        clear_attack();
+        ordered = nullptr;
+    }
     constexpr float boost_cost = 7.0F;
     if (boost_cooldown_ > 0) {
         --boost_cooldown_;
@@ -372,7 +390,7 @@ void Simulation::step(const PlayerInput& input) {
         const float speed_limit = parameters.max_speed * effects.speed * (boost ? 1.58F : 1.0F);
         Steering steering{{}, Behavior::wander};
         if (current.id != leader_id_) {
-            steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, neighbors_);
+            steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered, neighbors_);
         } else if (boost && (!input.target || !is_finite(*input.target) ||
                              length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
             steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
@@ -381,14 +399,17 @@ void Simulation::step(const PlayerInput& input) {
         }
         Agent next = current;
         next.behavior = steering.behavior;
-        next.bite_target = steering.bite_target;
+        next.bite_target = current.id == leader_id_ && ordered ? ordered->id : steering.bite_target;
+        next.retreat_ticks = steering.retreat_ticks;
         const float acceleration_limit = parameters.max_acceleration * effects.acceleration * (boost ? 1.9F : 1.0F);
         const Vec2 acceleration = limited(steering.acceleration, acceleration_limit);
         next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
         constrain_axis(next.position.y, next.velocity.y, world_.size.y);
-        if (length_squared(next.velocity) >= 1.0) {
+        if (steering.look != Vec2{}) {
+            next.facing = rotate_toward(current.facing, steering.look);
+        } else if (length_squared(next.velocity) >= 1.0) {
             next.facing = normalized(next.velocity);
         }
         const float energy_rate = parameters.metabolism_per_second * effects.metabolism
@@ -421,6 +442,9 @@ void Simulation::step(const PlayerInput& input) {
     world_.agents.swap(next_agents_);
     const AgentId previous_leader = leader_id_;
     update_leader();
+    if (game_over() || find_agent(attack_target_) == nullptr) {
+        clear_attack();
+    }
     if (previous_leader != leader_id_) {
         boost_ticks_ = 0;
     } else if (boost_ticks_ > 0) {
@@ -439,8 +463,31 @@ const World& Simulation::world() const noexcept {
 }
 
 const Agent* Simulation::leader() const noexcept {
-    const auto match = std::ranges::lower_bound(world_.agents, leader_id_, {}, &Agent::id);
-    return match != world_.agents.end() && match->id == leader_id_ ? &*match : nullptr;
+    return find_agent(leader_id_);
+}
+
+const Agent* Simulation::find_agent(AgentId id) const noexcept {
+    if (id == 0) {
+        return nullptr;
+    }
+    const auto match = std::ranges::lower_bound(world_.agents, id, {}, &Agent::id);
+    return match != world_.agents.end() && match->id == id ? &*match : nullptr;
+}
+
+ColonyIntent Simulation::colony_intent() const noexcept {
+    return regroup_ ? ColonyIntent::regroup : attack_target_ != 0 ? ColonyIntent::attack : ColonyIntent::forage;
+}
+
+bool Simulation::order_attack(AgentId id) noexcept {
+    const Agent* controlled = leader();
+    const Agent* victim = find_agent(id);
+    if (!controlled || !victim || !evolution_options().empty() || !can_bite(*controlled, *victim) ||
+        length_squared(victim->position - controlled->position) > 720.0 * 720.0) {
+        return false;
+    }
+    attack_target_ = id;
+    regroup_ = false;
+    return true;
 }
 
 std::size_t Simulation::population() const noexcept {

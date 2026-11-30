@@ -22,6 +22,7 @@ inline constexpr ColonyId apex_colony = 4;
 
 enum class Species { reef_swimmer, schooling_fish, hunter, apex_predator };
 enum class Behavior { wander, forage, hunt, flee, follow, regroup };
+enum class ColonyIntent { forage, attack, regroup };
 enum class Upgrade { mobility, metabolism, perception, reproduction, defense, depth_adaptation };
 
 struct UpgradeInfo {
@@ -78,6 +79,7 @@ struct Agent {
     std::uint32_t hurt_ticks = 0;
     std::uint32_t bite_ticks = 0;
     AgentId bite_target = 0;
+    std::uint32_t retreat_ticks = 0;
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
     [[nodiscard]] bool alive() const noexcept { return energy > 0.0F && health > 0.0F; }
     bool operator==(const Agent&) const = default;
@@ -160,6 +162,7 @@ public:
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
     [[nodiscard]] const Agent* leader() const noexcept;
+    [[nodiscard]] const Agent* find_agent(AgentId id) const noexcept;
     [[nodiscard]] std::size_t population() const noexcept;
     [[nodiscard]] bool game_over() const noexcept { return leader_id_ == 0; }
     [[nodiscard]] bool reproduction_enabled() const noexcept { return reproduce_; }
@@ -172,6 +175,10 @@ public:
     [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
+    [[nodiscard]] AgentId attack_target() const noexcept { return attack_target_; }
+    [[nodiscard]] ColonyIntent colony_intent() const noexcept;
+    [[nodiscard]] bool order_attack(AgentId target) noexcept;
+    void clear_attack() noexcept { attack_target_ = 0; }
 
 private:
     struct FoodAward {
@@ -194,6 +201,7 @@ private:
     std::vector<float> damage_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
+    AgentId attack_target_ = 0;
     std::uint64_t next_id_ = 1;
     bool reproduce_ = true;
     bool regroup_ = false;
