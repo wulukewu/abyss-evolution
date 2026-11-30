@@ -1,6 +1,14 @@
 # Design specification
 
-Derived from the submitted proposal and approved discussion recorded in ai-memory. All features below are planned, not implemented. Numeric thresholds, exact world dimensions, balance and detailed APIs are provisional.
+Derived from the submitted proposal and approved discussion recorded in ai-memory. The game-wide sections describe the target design; the Phase 2 section records what the current prototype implements. Numeric values remain provisional.
+
+## Phase 2 原型設計
+
+- **活動範圍：** `2400 × 1500` 世界單位，一隻玩家魚、四群各十隻的同種 NPC、160 個食物槽。以 960×600 視窗起步，玩家開局可看見魚群與食物，且仍有數個視窗寬度可探索。個體位置是中心點，碰到邊界時只消去向外的法向速度，保留沿牆速度；繪圖相機可露出牆外留白，讓邊界旁的魚不被視窗裁切。
+- **操作：** 滑鼠死區 7、減速區到 85 世界單位；轉向先調整目標速度，再限制每刻的加速度與速度。玩家上限 230 單位／秒、520 單位／秒²；靠近食物可減速以提高操作精度。相機平滑跟隨且維持固定縮放，Esc 退出。
+- **群游：** 只查同種 NPC，感知半徑含邊界為 135；34 以內另外計算短距離分離。分離隨距離縮小而加強，對齊追向平均速度，凝聚追向平均鄰居中心。合成後加入巡航與近牆轉向，再限加速度 310、速度 155。沒有鄰居仍能巡航；完全重疊依 ID 給相反分離方向。
+- **攝食：** 魚與食物中心距離不超過 `body_size + 4` 即可競爭。用移動後、成長前的狀態裁決；最近的魚勝出，精確同距取最低 ID。每份食物給 18 能量與 1.6 體型，4 秒後在種子決定的新位置重生。每秒自然消耗玩家 2.4、NPC 1.2 能量；能量限於 0–100，玩家體型 14 起步、上限 30，NPC 10 起步、上限 17。數值用來讓第一口攝食的效果明顯，尚未平衡。
+- **呈現與界線：** 深藍至青綠是連續繪圖漸層；身體輪廓、魚尾擺動、琥珀色食物及 HUD 都由基元繪製。可玩循環為移動、攝食及成長；能量耗盡不停止移動。繁殖、掠食、深度生態、演化及結局留待後續階段。
 
 ## Gameplay
 
