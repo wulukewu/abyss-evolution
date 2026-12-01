@@ -17,8 +17,10 @@ struct ViewState {
     bool developer_info = false;
     std::optional<double> last_tick_ms;
     std::optional<Vec2> destination;
+    Vector2 mouse{};
 };
 
-void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state);
+void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,
+                RenderTexture2D canvas, Rectangle viewport);
 
 }  // namespace abyss
