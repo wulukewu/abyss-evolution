@@ -95,17 +95,36 @@ void seeded_world() {
         first.step(input);
         replay.step(input);
         reversed.step(input);
+        require(first.world() == replay.world() && first.progress() == replay.progress() &&
+                    first.evolution_points() == replay.evolution_points(),
+                "The same build, seed and inputs must reproduce committed state every tick");
     }
-    require(first.world() == replay.world(), "A fixed number of ticks must replay identically");
     require(first.world() == reversed.world(), "Initial storage order must not change agent state");
-    require(first.tick() == 300 && first.progress() == replay.progress() && first.progress() == reversed.progress()
-                && first.evolution_points() == replay.evolution_points(),
-            "Replay must also preserve progress and shared rewards");
+    require(first.tick() == 300 && first.progress() == reversed.progress() &&
+                first.evolution_points() == reversed.evolution_points(),
+            "Storage order must not change progress or shared rewards");
 
     AgentId previous_id = 0;
     for (const Agent& agent : first.world().agents) {
         require(agent.id > previous_id, "Agents must keep unique ordered IDs");
         previous_id = agent.id;
+    }
+}
+
+void seeded_sampling() {
+    // Check generation and respawn through Simulation, using X only to avoid pinning trigonometry or depth interpolation.
+    Simulation normal;
+    require(normal.world().food.size() > 11 && normal.world().food[11].position.x == 0x1.72ec2ap+9F,
+            "Seeded food generation must use the baseline rounding for slot 11");
+
+    Simulation respawn(World{{2400, 1800}, {controlled(normal)},
+                             {{{400, 400}, 1}, {{400, 900}, 1}, {{400, 1500}, 1}}});
+    respawn.step();
+    constexpr std::array expected_x{0x1.06fc56p+11F, 0x1.739aaap+10F, 0x1.ef3456p+10F};
+    for (std::size_t slot = 0; slot < expected_x.size(); ++slot) {
+        const Food& food = respawn.world().food[slot];
+        require(food.active() && food.generation == 2 && food.position.x == expected_x[slot],
+                "Respawn must advance the seeded stream in slot order with baseline rounding");
     }
 }
 
@@ -754,6 +773,27 @@ void forage_reservations() {
     reselect.step(PlayerInput{leader.position, false, true});
     require(!reselect.find_agent(2)->food_target && !reselect.find_agent(3)->food_target,
             "Regroup must clear foraging reservations");
+
+    Agent earlier = scout;
+    Agent later = second;
+    earlier.position = later.position = {500, 300};
+    const Food west_tie{{430, 300}};
+    const Food east_tie{{570, 300}};
+    later.food_target = FoodTarget{0, 1};
+    Simulation ordered(World{{900, 900}, {later, earlier, leader}, {west_tie, east_tie}});
+    ordered.step();
+    require(ordered.find_agent(2)->food_target == FoodTarget{1, 1} &&
+                ordered.find_agent(3)->food_target == FoodTarget{0, 1},
+            "Earlier IDs must see later IDs' old reservations; later IDs must see earlier IDs' new reservations");
+
+    Agent manual = leader;
+    manual.food_target = FoodTarget{0, 1};
+    later.food_target = FoodTarget{0, 2};  // The slot is active but has a different generation.
+    Simulation released(World{{900, 900}, {later, manual, earlier}, {west_tie, east_tie}});
+    released.step();
+    require(!released.leader()->food_target && released.find_agent(2)->food_target == FoodTarget{0, 1} &&
+                released.find_agent(3)->food_target == FoodTarget{1, 1},
+            "A manual leader must release its old reservation and stale generations must not affect the ordered score");
 }
 
 void shared_evolution() {
@@ -955,6 +995,7 @@ constexpr TestCase cases[]{
     {"simulation_tick", simulation_tick},
     {"vector_math", vector_math},
     {"seeded_world", seeded_world},
+    {"seeded_sampling", seeded_sampling},
     {"world_bounds", world_bounds},
     {"player_movement", player_movement},
     {"brute_force_neighbors", brute_force_neighbors},
