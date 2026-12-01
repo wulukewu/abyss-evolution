@@ -72,10 +72,21 @@ case "$mode" in
         expect '^ui 1 .*target=0 breeding=0'
         click 76 237
         expect '^ui 1 .*target=0 breeding=1'
-        move 620 300
+        await '^plankton '
+        aim_at_plankton() {
+            local x y
+            read -r _ x y <<< "$(grep '^plankton ' "$trace" | tail -1)"
+            move "$x" "$y"
+        }
+        aim_at_plankton
         key space
         await '^boost '
-        await '^state .*fed=[1-9]'
+        for ((step = 0; step < 90; ++step)); do
+            if expect '^state .*fed=[1-9]'; then break; fi
+            aim_at_plankton
+            sleep 0.06
+        done
+        expect '^state .*fed=[1-9]'
         capture normal-feeding
         click 205 237
         expect '^ui 2 '

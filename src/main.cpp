@@ -398,6 +398,14 @@ int main(int argc, char** argv) try {
                           << static_cast<int>(point.y) << ' ' << known_prey->health << '\n';
             }
             if (const Agent* leader = simulation.leader()) {
+                if (demo == Demo::none && leader->food_eaten == 0) {
+                    const auto& food = simulation.world().food;
+                    const auto first = std::ranges::find_if(food, &Food::active);
+                    if (first != food.end()) {
+                        const auto point = GetWorldToScreen2D({first->position.x, first->position.y}, camera);
+                        std::cout << "plankton " << static_cast<int>(point.x) << ' ' << static_cast<int>(point.y) << '\n';
+                    }
+                }
                 std::cout << "state tick=" << last_trace << " colony=" << simulation.population()
                           << " fed=" << leader->food_eaten << " target=" << simulation.attack_target()
                           << " intent=" << static_cast<int>(simulation.colony_intent())

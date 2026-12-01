@@ -47,7 +47,7 @@ for mode in normal midnight extinction combat orders; do
 done
 ```
 
-用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、活動中每四刻的狀態，以及實際咬擊與屍體攝食；事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
+用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、活動中每四刻的狀態，以及實際咬擊與屍體攝食；正式開局的首次攝食測試會依紀錄中的浮游食物畫面座標移動滑鼠，避免固定座標受相機位置影響。事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
 
 ## Linux 無圖形消毒器（Sanitizers）
 
