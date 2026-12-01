@@ -68,8 +68,8 @@ ctest --preset headless-release --output-on-failure
 
 1. 正常開局沿右側金點攝食，確認體型、EP 與族群增加。點 **Breeding**、用 **Space** 加速，左鍵點水面不得加速。演化選單出現時先等數秒確認魚群與能量停住，再點一張卡片，確認只選到一次。
 2. 領頭正在游動時，把游標從水域移到左上操作面板：領頭應減速，不會轉向追游標。點 **Pause／Resume**，確認魚群、能量與深海計時均停住；在暫停選單點 **Restart**，先點 **Cancel**，再確認重開回到單魚與零 EP。帶著族群穿越暮光、午夜兩個邊界，觀察逃生、右鍵集結與放開後的覓食。
-3. `combat`：左鍵點洋紅色大魚，保持手動導引領頭，觀察多隻魚相繼咬中、目標 HP 下降及橘色屍體出現。先試右鍵撤退及左鍵清除，再選取一次完成狩獵；切換到另一個視窗應暫停，回來繼續不得恢復舊指令。
-4. `midnight`：原領頭死亡後，三隻存活魚接手。依序點 **Metabolism**、**Depth adaptation**，讓游標留在領頭附近並按住右鍵約 12 秒；確認達成後仍可游動。`extinction`：點 **Restart** 從 Game Over 回到單魚、零 EP。三個場景都標示 `DEMO SCENARIO`；額外核對 **Q** 與視窗關閉各以 `0` 結束。
+3. `combat`：左鍵點紫色大魚，保持手動導引領頭，觀察多隻魚相繼咬中、目標 HP 下降及橘色屍體出現。先試右鍵撤退及左鍵清除，再選取一次完成狩獵；切換到另一個視窗應暫停，回來繼續不得恢復舊指令。
+4. `midnight`：原領頭死亡後，三隻存活魚接手。依序點 **Metabolism**、**Depth adaptation**，讓游標留在領頭附近並按住右鍵約 12 秒；確認達成後仍可游動。`extinction`：點 **Restart** 從 Game Over 回到單魚、零 EP。三個場景都標示 `DEMO`；額外核對 **Q** 與視窗關閉各以 `0` 結束。
 
 ```sh
 ./build/macos-phase5/abyss --backend=brute --demo=midnight --dev-info

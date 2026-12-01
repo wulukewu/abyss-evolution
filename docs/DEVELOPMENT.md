@@ -40,12 +40,14 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 ```sh
 out=$(mktemp -d)
-for mode in normal midnight extinction combat orders; do
+for mode in normal grow explore resize midnight extinction combat orders quick; do
   xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
     bash tests/linux_gui.sh "$PWD/build/desktop-debug/abyss" "$out" "$mode" ||
     { rc=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$rc" >&2; exit "$rc"; }
 done
 ```
+
+`grow` 從正式世界出生、繁殖及點第一張演化卡，並核對同刻至少兩個不同的有效食物保留；`explore` 在正式世界實際連續穿越三帶。`resize` 測 740×540 視窗、留黑區及縮放後點擊。可追加 `--backend=brute --seed=73` 執行另一正式種子，或 `--backend=parallel --workers=4` 走同一桌面入口。正式通關回歸仍各用兩個既有種子跑全部三後端。
 
 用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、活動中每四刻的狀態，以及實際咬擊與屍體攝食；正式開局的首次攝食測試會依紀錄中的浮游食物畫面座標移動滑鼠，避免固定座標受相機位置影響。事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
 

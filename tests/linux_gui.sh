@@ -13,6 +13,7 @@ case "$mode" in
     midnight|extinction) args+=("--demo=$mode") ;;
     combat|orders) args+=(--demo=combat) ;;
     normal|grow|explore|resize) ;;
+    quick) args+=(--quick-start) ;;
     *) exit 2 ;;
 esac
 
@@ -85,7 +86,7 @@ if [[ $mode == normal || $mode == grow || $mode == explore || $mode == resize ]]
     if [[ $mode == resize ]]; then
         xdotool mousemove --window "$window" 240 12 click 1
         sleep 0.12
-        ! expect '^ui 11 '
+        if expect '^ui 11 '; then exit 1; fi
     fi
     click 214 371
     await '^ui 11 tick=0 target=0 '
@@ -147,9 +148,20 @@ case "$mode" in
         done
         expect '^state .*colony=[2-9].*fed=[1-9]'
         await '^menu 2 '
+        sleep 0.12 # The trace is written before the corresponding frame is presented.
         capture normal-evolution
         click 440 328
         expect '^ui 9 '
+        for ((step = 0; step < 240; ++step)); do
+            if expect '^state .*food_orders=([2-9]|1[0-2])\b'; then break; fi
+            if [[ $(grep '^menu ' "$trace" | tail -1) == "menu 2 "* ]]; then
+                click 425 400
+            else
+                aim_at_plankton
+                sleep 0.06
+            fi
+        done
+        expect '^state .*food_orders=([2-9]|1[0-2])\b'
         capture normal-colony
         key q
         ;;
@@ -158,8 +170,21 @@ case "$mode" in
         move 480 541
         await '^state .*zone=1'
         capture twilight
-        await '^state .*zone=2'
+        for ((step = 0; step < 180; ++step)); do
+            if expect '^state .*zone=2'; then break; fi
+            if [[ $(grep '^menu ' "$trace" | tail -1) == "menu 2 "* ]]; then
+                if expect '^ui 9 '; then click 425 400; else click 440 328; fi
+                move 480 541
+            fi
+            sleep 0.06
+        done
+        expect '^state .*zone=2'
         capture normal-midnight
+        key q
+        ;;
+    quick)
+        await '^state '
+        if expect '^menu 5 '; then exit 1; fi
         key q
         ;;
     resize)
@@ -237,6 +262,8 @@ case "$mode" in
             click 205 237
             click 622 345
         else
+            sleep 0.10
+            capture combat-hunt
             key f
             capture combat-target
             for ((step = 0; step < 90; ++step)); do
