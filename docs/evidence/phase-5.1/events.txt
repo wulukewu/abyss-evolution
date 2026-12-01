@@ -1,0 +1,115 @@
+Phase 5.1：Linux x86_64、Ubuntu 24.04／GCC 13.3；實際 Xvfb 桌面與 CTest 記錄摘錄。
+每段是獨立試跑。prey 欄位：tick、畫布 x/y、HP、追擊對象、嘴圈是否接觸。
+remains 欄位：tick、畫布 x/y、剩餘能量。bite_status：0 無目標，2 接近，4 冷卻，5 缺能。
+
+正式開局：浮游攝食
+plankton_eat tick=63 eater=1 portions=1 energy=18
+
+school：無指令與無追擊，能量不足，飢餓死亡（本段全程沒有 bite 事件）
+prey 4 505 300 36.15 pursuing=0 mouth_overlap=1
+state tick=4 colony=1 fed=0 target=0 intent=0 survival=0 leader=1 hp=53 zone=0 food_orders=0 bite_status=0 picking=0 energy=10.34
+order attack target=90 tick=193 zoom=1
+state tick=195 colony=1 fed=0 target=90 intent=1 survival=0 leader=1 hp=53 zone=0 food_orders=0 bite_status=5 picking=0 energy=2.70001
+death tick=263 agent=1 colony=1 cause=starvation
+
+school-bite：下令後命中；冷卻時嘴圈仍接觸、沒有重複咬擊
+order attack target=90 tick=7 zoom=1
+bite tick=8 attacker=1 victim=90 damage=20.7
+prey 8 507 300 15.45 pursuing=0 mouth_overlap=1
+state tick=8 colony=1 fed=0 target=90 intent=1 survival=0 leader=1 hp=53 zone=0 food_orders=0 bite_status=4 picking=0 energy=7.18
+hitboxes=1
+hitboxes=0
+
+danger：野生獵魚主動追擊領頭、受傷死亡、同伴接管
+prey 4 389 299 85 pursuing=1 mouth_overlap=0
+bite tick=50 attacker=90 victim=1 damage=33.1
+death tick=50 agent=1 colony=1 cause=injuries
+successor tick=50 leader=2
+
+combat：同隊合作、隊友受傷、死亡之後才可競爭有限屍體
+order attack target=90 tick=23 zoom=0.914566
+state tick=24 colony=5 fed=0 target=90 intent=1 survival=0 leader=1 hp=55 zone=0 food_orders=0 bite_status=2 picking=0 energy=87.04
+bite tick=67 attacker=5 victim=90 damage=21.75
+bite tick=70 attacker=3 victim=90 damage=21.75
+bite tick=70 attacker=90 victim=5 damage=48.6
+bite tick=75 attacker=4 victim=90 damage=21.75
+bite tick=79 attacker=1 victim=90 damage=21.75
+bite tick=86 attacker=2 victim=90 damage=21.75
+bite tick=101 attacker=3 victim=90 damage=21.75
+bite tick=110 attacker=1 victim=90 damage=21.75
+death tick=110 agent=90 colony=4 cause=injuries
+meal tick=111 eater=2 source=90 energy=14
+remains 111 463 344 94
+meal tick=120 eater=1 source=90 energy=14
+meal tick=128 eater=4 source=90 energy=14
+meal tick=138 eater=2 source=90 energy=6.56337
+remains 140 465 318 59.4366
+
+orders：右鍵撤銷，放開不復原舊目標，失焦清除
+order attack target=90 tick=24 zoom=0.913287
+order hold-regroup tick=42
+order withdraw tick=42
+state tick=47 colony=5 fed=0 target=0 intent=2 survival=0 leader=1 hp=55 zone=0 food_orders=0 bite_status=0 picking=0 energy=86.12
+focus lost tick=82 target=0
+
+commands：740×540 視窗中選擇 Attack、持續集結、按住右鍵優先，放開回到 Forage
+ui 14 tick=24 target=0 breeding=0 points=0
+ui 15 tick=44 target=0 breeding=0 points=0
+order hold-regroup tick=52
+ui 13 tick=57 target=0 breeding=0 points=0
+state tick=69 colony=5 fed=0 target=0 intent=0 survival=0 leader=1 hp=55 zone=0 food_orders=0 bite_status=0 picking=0 energy=85.2399
+Xvfb -dpi 192 commands：
+commands: PASS
+
+fullscreen：進入、切回、再次進入；用放大後的座標開始、暫停及繼續
+ui 12 tick=0 target=0 breeding=1 points=0
+ui 12 tick=0 target=0 breeding=1 points=0
+ui 12 tick=0 target=0 breeding=1 points=0
+ui 11 tick=0 target=0 breeding=1 points=0
+ui 2 tick=16 target=0 breeding=0 points=0
+ui 3 tick=16 target=0 breeding=0 points=0
+
+extinction：飢餓原因與回到正式世界的重開操作
+death tick=1 agent=1 colony=1 cause=starvation
+ui 5 tick=0 target=0 breeding=1 points=0
+
+Linux Xvfb：14 個預設模式、Brute（seed 73）、Parallel（4 workers）、X11 192 DPI 共 17 組
+normal: PASS
+grow: PASS
+explore: PASS
+resize: PASS
+fullscreen: PASS
+midnight: PASS
+extinction: PASS
+combat: PASS
+school: PASS
+school-bite: PASS
+danger: PASS
+orders: PASS
+commands: PASS
+quick: PASS
+normal: PASS
+normal: PASS
+commands: PASS
+
+CTest 收據：
+debug: 100% tests passed, 0 tests failed out of 37
+release: 100% tests passed, 0 tests failed out of 37
+desktop: 100% tests passed, 0 tests failed out of 37
+asan: 100% tests passed, 0 tests failed out of 37
+tsan: 100% tests passed, 0 tests failed out of 3
+
+Release 正式路線（CTest 逐項輸出；以 Brute 並行對照 Grid／Parallel 每一刻）：
+29: Test command: /work/release/abyss_playthrough
+29: upgrades=2 longest_midnight_streak=720/720 victory_tick=2794 continued_ticks=120
+30: Test command: /work/release/abyss_playthrough "73" "1550"
+30: upgrades=2 longest_midnight_streak=720/720 victory_tick=2310 continued_ticks=120
+31: Test command: /work/release/abyss_playthrough "20261130" "2100" "grid"
+31: upgrades=2 longest_midnight_streak=720/720 victory_tick=2794 continued_ticks=120
+32: Test command: /work/release/abyss_playthrough "73" "1550" "grid"
+32: upgrades=2 longest_midnight_streak=720/720 victory_tick=2310 continued_ticks=120
+33: Test command: /work/release/abyss_playthrough "20261130" "2100" "parallel"
+33: upgrades=2 longest_midnight_streak=720/720 victory_tick=2794 continued_ticks=120
+34: Test command: /work/release/abyss_playthrough "73" "1550" "parallel"
+34: upgrades=2 longest_midnight_streak=720/720 victory_tick=2310 continued_ticks=120
+100% tests passed, 0 tests failed out of 6

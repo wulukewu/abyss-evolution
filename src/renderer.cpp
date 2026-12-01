@@ -296,21 +296,22 @@ const char* scavenge_hint(ScavengeStatus status) {
 }
 
 Rectangle draw_context(Vector2 anchor, const char* title, const char* detail, Color emphasis,
-                       Rectangle avoid = {}) {
+                       const std::array<Rectangle, 3>& occupied) {
     const int width = std::max(MeasureText(title, 15), MeasureText(detail, 14)) + 18;
     const int x = std::clamp(static_cast<int>(anchor.x) - width / 2, 8, canvas_width - width - 8);
     constexpr int max_y = canvas_height - 94;
-    int y = std::clamp(static_cast<int>(anchor.y), 8, max_y);
-    Rectangle bounds{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), 40};
-    if (CheckCollisionRecs(bounds, avoid)) {
-        const int below = static_cast<int>(avoid.y + avoid.height) + 4;
-        y = below <= max_y ? below : static_cast<int>(avoid.y) - 44;
-        bounds.y = static_cast<float>(y);
+    for (const int offset : {0, 44, -44, 88, -88, 132, -132}) {
+        const int y = std::clamp(static_cast<int>(anchor.y) + offset, 8, max_y);
+        const Rectangle bounds{static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), 40};
+        if (std::ranges::any_of(occupied, [&](Rectangle other) { return CheckCollisionRecs(bounds, other); })) {
+            continue;
+        }
+        DrawRectangleRec(bounds, panel);
+        DrawText(title, x + 9, y + 5, 15, emphasis);
+        DrawText(detail, x + 9, y + 22, 14, text);
+        return bounds;
     }
-    DrawRectangleRec(bounds, panel);
-    DrawText(title, x + 9, y + 5, 15, emphasis);
-    DrawText(detail, x + 9, y + 22, 14, text);
-    return bounds;
+    return {};
 }
 
 void draw_feedback(const ViewState& state, std::uint64_t tick, Camera2D camera,
@@ -548,6 +549,12 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     draw_buttons(layout(state.menu, simulation, state.picking_prey, state.regroup), state.mouse);
     std::array<Rectangle, 3> context{};
+    if (state.message) {
+        const int width = MeasureText(state.message, 17) + 30;
+        const int y = state.menu == Menu::evolution ? 486 : 404;
+        context[2] = {static_cast<float>((canvas_width - width) / 2), static_cast<float>(y),
+                      static_cast<float>(width), 30};
+    }
     if (state.menu == Menu::playing && leader) {
         const auto* target = simulation.find_agent(simulation.attack_target());
         if (target) {
@@ -557,7 +564,7 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
                 const BiteStatus status = simulation.hunt_status();
                 context[0] = draw_context({at.x, at.y + target->body_size * camera.zoom + 14},
                     TextFormat("%s  /  %.0f HP", species_name(target->species), target->health),
-                    bite_hint(status), status == BiteStatus::ready ? player_color : food_color);
+                    bite_hint(status), status == BiteStatus::ready ? player_color : food_color, context);
             } else {
                 DrawText("Hunting offscreen", 167, 160, 13, food_color);
             }
@@ -571,26 +578,23 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
                 TextFormat("%s  /  %s", species_name(hovered->species), relation),
                 can_hunt ? "Click to hunt" : hovered->colony == player_colony ? "Forages and fights with your colony"
                         : state.regroup ? "Leave regroup to hunt" : "Out of command range",
-                danger ? danger_color : caption, context[0]);
+                danger ? danger_color : caption, context);
         } else if (state.hovered_carcass) {
             const auto remains = std::ranges::find(world.carcasses, state.hovered_carcass, &Carcass::source);
             if (remains != world.carcasses.end()) {
                 context[1] = draw_context({state.mouse.x, state.mouse.y + 15},
                     TextFormat("Remains  /  %.1f energy left", remains->energy),
-                    scavenge_hint(scavenge_status(*leader, *remains)), food_color, context[0]);
+                    scavenge_hint(scavenge_status(*leader, *remains)), food_color, context);
             }
         } else if (state.hovered_plankton) {
             context[1] = draw_context({state.mouse.x, state.mouse.y + 15},
-                "Plankton", "Swim through it to eat and grow", food_color, context[0]);
+                "Plankton", "Swim through it to eat and grow", food_color, context);
         }
     }
     if (state.message) {
-        const int width = MeasureText(state.message, 17) + 30;
-        const int x = (canvas_width - width) / 2;
-        const int y = state.menu == Menu::evolution ? 486 : 404;
-        context[2] = {static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), 30};
         DrawRectangleRec(context[2], panel);
-        DrawText(state.message, x + 15, y + 7, 17, player_color);
+        DrawText(state.message, static_cast<int>(context[2].x) + 15,
+                 static_cast<int>(context[2].y) + 7, 17, player_color);
     }
     if (state.developer_info && state.menu != Menu::title) {
         const auto& config = simulation.execution();

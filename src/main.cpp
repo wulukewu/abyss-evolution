@@ -272,7 +272,7 @@ int main(int argc, char** argv) try {
     std::optional<Vec2> destination;
     bool cruising = false;
     bool boost_requested = false;
-    bool paused = false;
+    bool paused = demo == Demo::school;
     bool confirm_restart = false;
     bool hitboxes = false;
     std::optional<double> last_tick_ms;
