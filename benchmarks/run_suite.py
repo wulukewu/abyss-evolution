@@ -17,6 +17,7 @@ SEED = 42
 def workloads():
     yield "normal", 0, 128, 30, 180
     for count in (25, 50, 100):
+        yield "normal", count, 128, 30, 180
         for distribution in ("uniform", "clustered", "dense", "carcasses"):
             yield distribution, count, 128, 0 if distribution == "carcasses" else 20, 90
     for count in (500, 1000, 2000, 5000):
@@ -40,7 +41,7 @@ def report(rows, path):
         grouped.setdefault(key, {}).setdefault(engine, []).append(row)
 
     with path.open("w", newline="") as stream:
-        table = csv.writer(stream)
+        table = csv.writer(stream, lineterminator="\n")
         table.writerow(("distribution", "requested_agents", "cell_size", "backend", "workers",
                         "trials", "mean_ns_median", "mean_ns_min", "mean_ns_max", "p95_ns_median",
                         "ticks_per_second_from_median", "speedup_vs_brute", "speedup_vs_grid", "efficiency"))
@@ -103,6 +104,11 @@ def main():
     binary = args.binary.resolve()
     metadata = {"platform": f"{platform.system()} {platform.release()} {platform.machine()}",
                 "logical_cpus": os.cpu_count(), "load_start": os.getloadavg()}
+    if hasattr(os, "sched_getaffinity"):
+        metadata["allowed_cpus"] = sorted(os.sched_getaffinity(0))
+    proc_stat = Path("/proc/stat")
+    if proc_stat.exists():
+        metadata["cpu_ticks_start"] = proc_stat.read_text().splitlines()[0].split()[1:]
     rows = []
     with (args.output / "trials.csv").open("w", newline="") as stream:
         writer = None
@@ -124,13 +130,15 @@ def main():
                         raise RuntimeError(f"Unequal final states in {cmd}: {digest} != {row['digest']}")
                     digest = row["digest"]
                     if writer is None:
-                        writer = csv.DictWriter(stream, row.keys())
+                        writer = csv.DictWriter(stream, row.keys(), lineterminator="\n")
                         writer.writeheader()
                     row["trial"] = str(trial if trial != 6 else 1)
                     writer.writerow(row)
                     stream.flush()
                     rows.append(row)
     metadata["load_end"] = os.getloadavg()
+    if proc_stat.exists():
+        metadata["cpu_ticks_end"] = proc_stat.read_text().splitlines()[0].split()[1:]
     (args.output / "environment.json").write_text(json.dumps(metadata, indent=2) + "\n")
     chart(report(rows, args.output / "summary.csv"), args.output / "speedup.svg")
 

@@ -9,6 +9,7 @@
 #include <numeric>
 #include <random>
 #include <stdexcept>
+#include <string>
 
 namespace {
 using namespace abyss;
@@ -25,7 +26,35 @@ T number(std::string_view text, T low, T high) {
     return value;
 }
 
+World normal_fixture(unsigned count, std::uint32_t seed) {
+    World world = Simulation(seed).world();
+    if (count < world.agents.size()) {
+        // Thin each school proportionally; retain the leader and both predator species.
+        const auto schools = static_cast<std::size_t>(
+            std::ranges::count(world.agents, Species::schooling_fish, &Agent::species));
+        const auto keep = count - (world.agents.size() - schools);
+        std::size_t school = 0;
+        std::erase_if(world.agents, [&](const Agent& agent) {
+            if (agent.species != Species::schooling_fish) return false;
+            const auto i = school++;
+            return (i * keep / schools) == (school * keep / schools);
+        });
+    } else {
+        const auto original = world.agents.size();
+        while (world.agents.size() < count) {
+            const auto i = world.agents.size() - original;
+            Agent copy = world.agents[1 + i % (original - 1)];
+            copy.id = world.agents.back().id + 1;
+            const auto offset = static_cast<float>(i / (original - 1) + 1);
+            copy.position.x = std::min(world.size.x, copy.position.x + 10.0F * offset);
+            world.agents.push_back(copy);
+        }
+    }
+    return world;
+}
+
 World fixture(std::string_view distribution, unsigned count, std::uint32_t seed) {
+    if (distribution == "normal") return normal_fixture(count, seed);
     World world{{2400, 1800}, {}};
     std::mt19937 random(seed);
     const auto sample = [&] { return static_cast<float>(random() >> 8) * 0x1p-24F; };
@@ -101,8 +130,9 @@ int main(int argc, char** argv) try {
     const auto trials = number<unsigned>(argv[8], 1, 1000);
     const auto seed = number<std::uint32_t>(argv[9], 0, UINT32_MAX);
     const bool profile = argc == 11 && std::string_view(argv[10]) == "profile";
-    if ((argc == 11 && !profile) || ((count == 0) != (distribution == "normal"))) {
-        throw std::invalid_argument("Only normal uses AGENTS=0; optional mode must be profile");
+    if ((argc == 11 && !profile) || (distribution == "normal" ? count != 0 && count != 25 && count != 50 && count != 100
+                                                             : count == 0)) {
+        throw std::invalid_argument("normal requires AGENTS=0, 25, 50 or 100; other distributions require AGENTS>0");
     }
     const Execution execution{*found, cell, workers,
                               std::max<std::size_t>(count, Simulation::world_limit)};
@@ -145,7 +175,12 @@ int main(int argc, char** argv) try {
                 scavenges += simulation.last_scavenges().size();
                 if (profile) accumulate(total, detail);
             }
-            if (simulation.tick() != i + 1) throw std::runtime_error("Run stalled or colony went extinct");
+            if (simulation.tick() != i + 1) {
+                throw std::runtime_error("Simulation stalled at tick " + std::to_string(i));
+            }
+            if (simulation.game_over()) {
+                throw std::runtime_error("Colony went extinct at tick " + std::to_string(simulation.tick()));
+            }
         }
         std::ranges::sort(elapsed);
         const double mean = std::accumulate(elapsed.begin(), elapsed.end(), 0.0) / ticks;

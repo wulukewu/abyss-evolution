@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 870 603" role="img">
+<title>Median speedup relative to sequential brute force</title>
+<rect width="870" height="603" fill="#fbfcfc"/>
+<g font-family="sans-serif" fill="#172d3b">
+<text x="26" y="34" font-size="22" font-weight="bold">Tick speedup relative to V0</text>
+<text x="26" y="56" font-size="13">Median of five independent Release trials; larger is faster.</text>
+<rect x="30" y="72" width="11" height="11" fill="#187c8b"/>
+<text x="46" y="82" font-size="12">V1 Grid</text>
+<rect x="187" y="72" width="11" height="11" fill="#c86632"/>
+<text x="203" y="82" font-size="12">V2 · 1 worker</text>
+<rect x="344" y="72" width="11" height="11" fill="#9b5dc1"/>
+<text x="360" y="82" font-size="12">V2 · 2</text>
+<rect x="501" y="72" width="11" height="11" fill="#31805b"/>
+<text x="517" y="82" font-size="12">V2 · 4</text>
+<rect x="658" y="72" width="11" height="11" fill="#3b61cb"/>
+<text x="674" y="82" font-size="12">V2 · 8</text>
+<text x="25" y="129" font-size="13">Normal</text>
+<rect x="160" y="107" width="59.08" height="9" fill="#187c8b"/>
+<text x="225.08" y="115" font-size="10">2.26×</text>
+<rect x="160" y="119" width="30.99" height="9" fill="#c86632"/>
+<text x="196.99" y="127" font-size="10">1.18×</text>
+<rect x="160" y="131" width="27.48" height="9" fill="#9b5dc1"/>
+<text x="193.48" y="139" font-size="10">1.05×</text>
+<rect x="160" y="143" width="35.15" height="9" fill="#31805b"/>
+<text x="201.15" y="151" font-size="10">1.34×</text>
+<rect x="160" y="155" width="23.94" height="9" fill="#3b61cb"/>
+<text x="189.94" y="163" font-size="10">0.91×</text>
+<text x="25" y="208" font-size="13">Uniform 100</text>
+<rect x="160" y="186" width="84.50" height="9" fill="#187c8b"/>
+<text x="250.50" y="194" font-size="10">3.23×</text>
+<rect x="160" y="198" width="49.18" height="9" fill="#c86632"/>
+<text x="215.18" y="206" font-size="10">1.88×</text>
+<rect x="160" y="210" width="57.71" height="9" fill="#9b5dc1"/>
+<text x="223.71" y="218" font-size="10">2.20×</text>
+<rect x="160" y="222" width="55.95" height="9" fill="#31805b"/>
+<text x="221.95" y="230" font-size="10">2.14×</text>
+<rect x="160" y="234" width="53.92" height="9" fill="#3b61cb"/>
+<text x="219.92" y="242" font-size="10">2.06×</text>
+<text x="25" y="287" font-size="13">Clustered 100</text>
+<rect x="160" y="265" width="35.63" height="9" fill="#187c8b"/>
+<text x="201.63" y="273" font-size="10">1.36×</text>
+<rect x="160" y="277" width="24.65" height="9" fill="#c86632"/>
+<text x="190.65" y="285" font-size="10">0.94×</text>
+<rect x="160" y="289" width="32.46" height="9" fill="#9b5dc1"/>
+<text x="198.46" y="297" font-size="10">1.24×</text>
+<rect x="160" y="301" width="34.25" height="9" fill="#31805b"/>
+<text x="200.25" y="309" font-size="10">1.31×</text>
+<rect x="160" y="313" width="37.38" height="9" fill="#3b61cb"/>
+<text x="203.38" y="321" font-size="10">1.43×</text>
+<text x="25" y="366" font-size="13">Dense 100</text>
+<rect x="160" y="344" width="20.90" height="9" fill="#187c8b"/>
+<text x="186.90" y="352" font-size="10">0.80×</text>
+<rect x="160" y="356" width="17.39" height="9" fill="#c86632"/>
+<text x="183.39" y="364" font-size="10">0.66×</text>
+<rect x="160" y="368" width="27.04" height="9" fill="#9b5dc1"/>
+<text x="193.04" y="376" font-size="10">1.03×</text>
+<rect x="160" y="380" width="30.01" height="9" fill="#31805b"/>
+<text x="196.01" y="388" font-size="10">1.15×</text>
+<rect x="160" y="392" width="26.52" height="9" fill="#3b61cb"/>
+<text x="192.52" y="400" font-size="10">1.01×</text>
+<text x="25" y="445" font-size="13">Carcasses 100</text>
+<rect x="160" y="423" width="34.59" height="9" fill="#187c8b"/>
+<text x="200.59" y="431" font-size="10">1.32×</text>
+<rect x="160" y="435" width="29.61" height="9" fill="#c86632"/>
+<text x="195.61" y="443" font-size="10">1.13×</text>
+<rect x="160" y="447" width="42.30" height="9" fill="#9b5dc1"/>
+<text x="208.30" y="455" font-size="10">1.61×</text>
+<rect x="160" y="459" width="56.99" height="9" fill="#31805b"/>
+<text x="222.99" y="467" font-size="10">2.18×</text>
+<rect x="160" y="471" width="50.82" height="9" fill="#3b61cb"/>
+<text x="216.82" y="479" font-size="10">1.94×</text>
+<text x="25" y="524" font-size="13">Uniform 5000</text>
+<rect x="160" y="502" width="145.31" height="9" fill="#187c8b"/>
+<text x="311.31" y="510" font-size="10">5.55×</text>
+<rect x="160" y="514" width="140.09" height="9" fill="#c86632"/>
+<text x="306.09" y="522" font-size="10">5.35×</text>
+<rect x="160" y="526" width="274.26" height="9" fill="#9b5dc1"/>
+<text x="440.26" y="534" font-size="10">10.47×</text>
+<rect x="160" y="538" width="502.04" height="9" fill="#31805b"/>
+<text x="668.04" y="546" font-size="10">19.16×</text>
+<rect x="160" y="550" width="560.00" height="9" fill="#3b61cb"/>
+<text x="726.00" y="558" font-size="10">21.38×</text>
+<line x1="186.20" x2="186.20" y1="99" y2="566" stroke="#172d3b" stroke-dasharray="3 4"/>
+</g></svg>
