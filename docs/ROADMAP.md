@@ -9,7 +9,7 @@ Phases 0–2 are accepted. The owner played the Phase 3.1 revision and deferred 
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked; owner reports successful native run) |
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | Gameplay direction accepted with reservations; technical baseline preflight pending |
 | 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | Owner playtest acceptable, polish deferred; original Mac build had two playthrough failures |
-| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | PASS_WITH_LIMITS — Linux and emulated ARM64 verified; native Mac retest pending |
+| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | PASS_WITH_LIMITS — Linux, emulated ARM64 and native macOS CI passed; owner Mac retest pending |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
 | 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
@@ -116,6 +116,7 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 ### Phase 4A 驗證結果
 
 - `bb72a47` 確認融合乘加（FMA）可重現兩條原版滅絕；統一捨入政策後，Linux Debug、Release、ASan／UBSan、Desktop Debug 和模擬 ARM64／Clang／libc++ Release 各 **29/29**。兩條原路線仍須完整通關。
+- Phase 4A 的 [hosted CI](https://github.com/wulukewu/abyss-evolution/actions/runs/46558876524) 已實際執行：Ubuntu **29/29**，原生 macOS 15.8.2 arm64／AppleClang 17 **29/29**，兩條通關測試皆過；作者自己的 Mac 重測待確認。
 - [對照實驗、命令與限制](PHASE_4A.md) · [循序基準與軟保留設計](DESIGN.md#phase-4a循序參考與平行化順序約束) · [Mac 重測](../README.md#apple-silicon-macos原生建置與試玩)。
 
 ## Course demo requirements (L10 p.6)

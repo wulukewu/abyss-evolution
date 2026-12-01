@@ -41,7 +41,8 @@ done
 | Ubuntu 22.04.5 x86_64 VM，GCC 11.4.0／CMake 3.22.6／Ninja 1.13.0 | Headless Debug、Release、ASan／UBSan（含 leak detection）各 **29/29** |
 | Ubuntu 24.04.5 x86_64 容器，GCC 13.3.0／CMake 3.28.3／Ninja 1.11.1 | Desktop Debug 編譯、CTest **29/29** |
 | Ubuntu 24.04.5 AArch64 目標，Clang 18.1.3／libc++ 18，QEMU 8.2 在 x86_64 執行 | Release，`cmake` 交叉建置後 CTest **29/29**；兩條原路線分別在第 2,485／2,283 刻勝利，皆再存活 120 刻 |
-| Apple Silicon 原生、GitHub hosted CI | 新版 Mac 重測 **PENDING**；[PR Checks](https://github.com/wulukewu/abyss-evolution/pull/3/checks) 單獨記錄 |
+| GitHub hosted CI，提交 `51451a0` | [同次工作流程](https://github.com/wulukewu/abyss-evolution/actions/runs/46558876524) Ubuntu 24.04／GCC 13.3 Headless Debug **29/29**；原生 macOS 15.8.2 arm64／AppleClang 17.0.0 Desktop Debug **29/29**，兩條原通關路線均實際通過，執行檔為 Mach-O arm64。CI 沒有啟動遊戲視窗。 |
+| 作者 Apple Silicon 本機 | 新版在作者機器上的 CTest **PENDING**。 |
 
 Linux 指令：對 `headless-debug` 與 `headless-release` 分別執行 `cmake --preset <preset>`、`cmake --build --preset <preset> --parallel 4`、`ctest --preset <preset> --output-on-failure`。消毒器見 [DEVELOPMENT](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)。容器桌面版沿用 `desktop-debug` 的快取，執行 `cmake --build "$desktop_build" --parallel 4` 與 `ctest --test-dir "$desktop_build" --output-on-failure`。
 
@@ -57,7 +58,7 @@ cmake --build build/arm64-preflight --parallel 4
 ctest --test-dir build/arm64-preflight --no-tests=error --output-on-failure
 ```
 
-這些是功能驗證，不能以模擬器時間推論效能或宣稱已跑過新版 macOS。
+模擬器結果用於隔離變因與功能驗證；原生 macOS 結果以獨立 hosted CI 工作為準。兩者均未用於效能比較。
 
 同一 Linux Release 執行檔以 `cmp` 確認預設路線兩次輸出相同。用 `abyss_playthrough <seed> <corridor-x>` 另重跑原有探索點：`42/1680` 第 2,135 刻勝利；`20261130/1900`、`20261130/600` 分別在第 4,370／8,515 刻滅絕，最長合格深海連續時間分別為 428／604 刻（門檻 720）。探索結果和正式回歸分開報告。
 
