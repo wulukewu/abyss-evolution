@@ -90,7 +90,7 @@ bool run(std::uint32_t seed, float corridor, Execution execution) {
     std::set<AgentId> cohort_biters;
     std::set<AgentId> cohort_eaters;
     std::cout << "seed=" << seed << " corridor=" << corridor
-              << " strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive\n";
+              << " strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches\n";
     constexpr std::uint64_t limit = 9600;
     while (sim.tick() < limit && sim.leader()) {
         while (!sim.evolution_options().empty()) {
@@ -167,16 +167,23 @@ bool run(std::uint32_t seed, float corridor, Execution execution) {
             regroup = true;
             break;
         }
-        case Stage::midnight:
-            if (const auto* food = nearest_food(world, position, Zone::midnight, 215.0F);
-                food && leader.energy < 85.0F) {
-                aim = food->position;
+        case Stage::midnight: {
+            const bool nearby_hungry = std::ranges::any_of(world.agents, [&](const Agent& member) {
+                return member.colony == player_colony && member.id != leader.id && member.energy < 48.0F &&
+                    length_squared(member.position - position) < 155.0 * 155.0;
+            });
+            if (const auto* food = nearest_food(world, position, Zone::midnight, 275.0F);
+                food && (leader.energy < 85.0F || nearby_hungry)) {
+                // Approach rather than eat the next patch if the leader is already full.
+                aim = leader.energy < 80.0F ? food->position
+                    : food->position + normalized(position - food->position) * 45.0F;
             } else {
                 const auto angle = static_cast<float>(sim.tick()) * 0.004F;
                 aim = {corridor + 170.0F * std::sin(angle), world.size.y * 0.79F + 68.0F * std::cos(angle)};
             }
             aim = position + limited(aim - position, 54.0F);
             break;
+        }
         }
         if (stage != Stage::hunt) {
             const Vec2 escape = avoid_predators(world, leader, aim);

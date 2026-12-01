@@ -914,6 +914,19 @@ void colony_controls() {
     require(threatened.world().agents[1].behavior == Behavior::flee && threatened.world().agents[1].velocity.x < 0.0F,
             "Escaping a threat must take priority over regroup");
 
+    Agent moving_leader = leader;
+    Agent trailing = follower;
+    moving_leader.velocity = trailing.velocity = {230.0F, 0.0F};
+    trailing.position.x = 250.0F;
+    Simulation catching_up(World{{2400, 1000}, {moving_leader, trailing}});
+    for (int tick = 0; tick < 60; ++tick) {
+        catching_up.step(PlayerInput{Vec2{1800.0F, 250.0F}, false, true});
+    }
+    const Agent& caught_up = catching_up.world().agents[1];
+    require(controlled(catching_up).position.x - caught_up.position.x < 270.0F &&
+            caught_up.velocity.x <= 230.0F * 1.22F && caught_up.energy < controlled(catching_up).energy,
+            "A regrouping laggard must close the gap at a bounded speed and pay for the effort");
+
     const Vec2 target{1200.0F, 250.0F};
     Simulation burst(World{{1400.0F, 1000.0F}, {leader}});
     Simulation normal(World{{1400.0F, 1000.0F}, {leader}});

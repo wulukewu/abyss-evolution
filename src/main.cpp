@@ -308,11 +308,14 @@ int main(int argc, char** argv) try {
         };
         if (menu == Menu::playing && action == UiAction::none && focused) {
             const bool has_mouse = mouse_in_world();
-            const bool regroup = has_mouse && !wait_for_right_release && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+            const bool regroup = (has_mouse || simulation.regrouping()) &&
+                                 !wait_for_right_release && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
             if (regroup && simulation.attack_target()) {
                 simulation.clear_attack();
                 tell("Hunt withdrawn");
                 if (trace) std::cout << "order withdraw tick=" << simulation.tick() << '\n';
+            } else if (regroup && !simulation.regrouping()) {
+                tell("Regroup: your colony is returning");
             } else if (clicked && has_mouse && !regroup) {
                 const AgentId id = pick_fish(simulation.world(), mouse, camera);
                 if (id == 0) {
