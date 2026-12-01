@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 4A — 最佳化前基準檢查（Baseline Preflight）。** GitHub 的原生 macOS arm64 測試已通過，待作者本機確認。Phase 3.1 玩法已試玩；剩餘手感與平衡留到 Phase 5。見 [基準驗證](docs/PHASE_4A.md) 與 [Linux 遊戲截圖](docs/ROADMAP.md#phase-31-驗證紀錄)。
+**目前進度：Phase 3／3.1 與 Phase 4A 已驗收（PASS_WITH_LIMITS），下一階段 Phase 4 — Simulation Optimization。** 原生 macOS arm64 hosted CI 已通過；作者同意延後個人 Mac 重測。Phase 3.1 已試玩，剩餘手感與平衡留到 Phase 5。見 [基準驗證](docs/PHASE_4A.md) 與 [Linux 遊戲截圖](docs/ROADMAP.md#phase-31-驗證紀錄)。
 
 ## 怎麼玩
 
