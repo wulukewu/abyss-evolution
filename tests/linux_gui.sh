@@ -11,7 +11,7 @@ trace="$output/$mode.log"
 args=(--trace)
 case "$mode" in
     midnight|extinction) args+=("--demo=$mode") ;;
-    combat|orders) args+=(--demo=combat) ;;
+    combat|orders|commands) args+=(--demo=combat) ;;
     normal|grow|explore|resize) ;;
     quick) args+=(--quick-start) ;;
     *) exit 2 ;;
@@ -74,7 +74,7 @@ aim_at_plankton() {
     move "$x" "$y"
 }
 
-if [[ $mode == resize ]]; then
+if [[ $mode == resize || $mode == commands ]]; then
     width=740 height=540
     xdotool windowsize --sync "$window" "$width" "$height"
 fi
@@ -226,6 +226,29 @@ case "$mode" in
         click 315 346
         expect '^ui 5 tick=0 target=0 breeding=1 points=0'
         capture extinction-restarted
+        key q
+        ;;
+    commands)
+        await '^prey '
+        click 145 201
+        await '^state .*target=0 intent=0 .*picking=1'
+        capture picking
+        prey_position
+        click "$prey_x" "$prey_y"
+        await '^order attack target=90 '
+        await '^state .*target=90 intent=1 .*picking=0'
+        click 229 201
+        await '^state .*target=0 intent=2'
+        move 615 304
+        xdotool mousedown 3
+        click 60 201
+        # Forage clears the latched command, not a still-held right gesture.
+        expect '^ui 13 .*target=0'
+        [[ $(grep '^state ' "$trace" | tail -1) == *"target=0 intent=2 "* ]]
+        xdotool mouseup 3
+        await '^state .*target=0 intent=0 .*picking=0'
+        [[ $(grep -c '^order attack ' "$trace") == 1 ]]
+        capture commands-released
         key q
         ;;
     combat|orders)

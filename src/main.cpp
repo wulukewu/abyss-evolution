@@ -246,7 +246,9 @@ int main(int argc, char** argv) try {
     bool hitboxes = false;
     std::optional<double> last_tick_ms;
     bool previously_focused = false;
-    bool wait_for_right_release = false;
+    bool mouse_regroup = false;
+    bool regroup_latched = false;
+    bool picking_prey = false;
     std::string message;
     double message_until = 0.0;
     std::uint64_t last_trace = 0;
@@ -270,6 +272,8 @@ int main(int argc, char** argv) try {
             paused = true;
             confirm_restart = false;
             simulation.clear_player_commands();
+            picking_prey = false;
+            regroup_latched = false;
             boost_requested = false;
             accumulator = 0.0;
             tell("Focus lost: paused and hunt cleared");
@@ -288,20 +292,27 @@ int main(int argc, char** argv) try {
             cruising = false;
         }
         const Menu menu = current_menu();
-        if (menu != Menu::playing || !focused) {
-            wait_for_right_release = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
-        } else if (!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
-            wait_for_right_release = false;
-        }
-        const UiLayout buttons = layout(menu, simulation);
+        const UiLayout buttons = layout(menu, simulation, picking_prey, regroup_latched || mouse_regroup);
         const Button* hovered_button = buttons.hovered(mouse);
+        const auto mouse_in_world = [&] {
+            return focused && IsCursorOnScreen() && CheckCollisionPointRec(raw_mouse, viewport) &&
+                !over_hud(mouse, developer_info) && !hovered_button &&
+                !(simulation.tick() < notice_until && CheckCollisionPointRec(mouse, zone_notice_bounds));
+        };
+        if (menu != Menu::playing || !focused || !IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            mouse_regroup = false;
+        } else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && mouse_in_world()) {
+            mouse_regroup = true;
+            picking_prey = false;
+        }
         const bool clicked = focused && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
         if (trace && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             std::cout << "click x=" << static_cast<int>(mouse.x) << " y=" << static_cast<int>(mouse.y)
                       << " focused=" << focused << " menu=" << static_cast<int>(menu) << '\n';
         }
-        const UiAction action = clicked && hovered_button ? hovered_button->action
+        UiAction action = clicked && hovered_button ? hovered_button->action
             : focused ? keyboard_action(menu) : UiAction::none;
+        if (picking_prey && action == UiAction::pause && !clicked) action = UiAction::forage;
         if (focused && IsKeyPressed(KEY_F)) {
             hitboxes = !hitboxes;
         }
@@ -311,6 +322,22 @@ int main(int argc, char** argv) try {
             if (trace) std::cout << "developer_info=" << developer_info << '\n';
         }
         switch (action) {
+        case UiAction::forage:
+            regroup_latched = picking_prey = false;
+            simulation.clear_attack();
+            break;
+        case UiAction::attack:
+            if (!mouse_regroup) {
+                regroup_latched = false;
+                picking_prey = true;
+                simulation.clear_attack();
+            }
+            break;
+        case UiAction::regroup:
+            regroup_latched = !regroup_latched;
+            picking_prey = false;
+            simulation.clear_attack();
+            break;
         case UiAction::start:
             at_title = false;
             break;
@@ -321,13 +348,17 @@ int main(int argc, char** argv) try {
             simulation.set_reproduction_enabled(!simulation.reproduction_enabled());
             tell(simulation.reproduction_enabled() ? "Breeding enabled" : "Breeding paused");
             break;
-        case UiAction::pause: paused = true; break;
+        case UiAction::pause:
+            picking_prey = false;
+            paused = true;
+            break;
         case UiAction::resume: paused = false; break;
         case UiAction::restart: confirm_restart = true; break;
         case UiAction::cancel: confirm_restart = false; break;
         case UiAction::confirm:
             demo = Demo::none;
             simulation = start_run(demo, execution, run_seed);
+            picking_prey = regroup_latched = mouse_regroup = false;
             last_tick_ms.reset();
             trace_run();
             camera = initial_camera(simulation);
@@ -365,15 +396,9 @@ int main(int argc, char** argv) try {
         const double elapsed = std::isfinite(frame_seconds)
             ? std::clamp(frame_seconds, 0.0, max_steps_per_frame * step_seconds)
             : 0.0;
-        const auto mouse_in_world = [&] {
-            return focused && IsCursorOnScreen() && CheckCollisionPointRec(raw_mouse, viewport) &&
-                !over_hud(mouse, simulation.attack_target() != 0, developer_info) &&
-                !(simulation.tick() < notice_until && CheckCollisionPointRec(mouse, zone_notice_bounds));
-        };
         if (menu == Menu::playing && action == UiAction::none && focused) {
             const bool has_mouse = mouse_in_world();
-            const bool regroup = (has_mouse || simulation.regrouping()) &&
-                                 !wait_for_right_release && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+            const bool regroup = regroup_latched || mouse_regroup;
             if (regroup && simulation.attack_target()) {
                 simulation.clear_attack();
                 tell("Hunt withdrawn");
@@ -382,15 +407,15 @@ int main(int argc, char** argv) try {
                 tell("Regroup: your colony is returning");
             } else if (clicked && has_mouse && !regroup) {
                 const AgentId id = pick_fish(simulation.world(), mouse, camera);
-                if (id == 0) {
+                if (id == 0 && !picking_prey) {
                     if (simulation.attack_target()) tell("Hunt cleared");
                     simulation.clear_attack();
                     if (trace) std::cout << "order clear tick=" << simulation.tick() << '\n';
                 } else if (simulation.order_attack(id)) {
-                    tell("Hunt ordered: steer your leader mouth-first");
+                    picking_prey = false;
                     if (trace) std::cout << "order attack target=" << id << " tick=" << simulation.tick()
                                          << " zoom=" << camera.zoom << '\n';
-                } else {
+                } else if (id != 0) {
                     const Agent* fish = simulation.find_agent(id);
                     tell(fish && fish->colony == player_colony ? "That fish is in your colony" : "Target out of command range");
                 }
@@ -428,9 +453,11 @@ int main(int argc, char** argv) try {
                 }
                 if (previous_target != 0 && simulation.attack_target() == 0) {
                     const auto& carcasses = simulation.world().carcasses;
-                    tell(std::ranges::find(carcasses, previous_target, &Carcass::source) != carcasses.end()
-                         ? "Prey down: swim to the carcass to feed"
-                         : "Hunt ended: target lost");
+                    const auto dead = std::ranges::find(simulation.last_deaths(), previous_target, &DeathEvent::agent);
+                    const bool has_carcass = std::ranges::find(carcasses, previous_target, &Carcass::source) != carcasses.end();
+                    tell(has_carcass ? "Prey down. Swim into the remains to share."
+                         : dead != simulation.last_deaths().end() ? "Prey died. No edible remains."
+                         : "Hunt ended: target out of range.");
                 }
                 if (trace) {
                     if (!was_boosting && simulation.boosting()) {
@@ -512,7 +539,7 @@ int main(int argc, char** argv) try {
                         if (!food.active() || squared >= distance) continue;
                         const auto point = GetWorldToScreen2D({food.position.x, food.position.y}, camera);
                         if (CheckCollisionPointRec(point, {0, 0, canvas_width, canvas_height}) &&
-                            !over_hud(point, simulation.attack_target() != 0, developer_info) &&
+                            !over_hud(point, developer_info) && !buttons.hovered(point) &&
                             !(simulation.tick() < notice_until && CheckCollisionPointRec(point, zone_notice_bounds))) {
                             distance = squared;
                             nearest = point;
@@ -528,18 +555,27 @@ int main(int argc, char** argv) try {
                           << " survival=" << simulation.progress().midnight_ticks
                           << " leader=" << leader->id << " hp=" << leader->health
                           << " zone=" << static_cast<int>(zone_at(simulation.world().depth_at(leader->position)))
-                          << " food_orders=" << distinct_orders << '\n';
+                          << " food_orders=" << distinct_orders
+                          << " bite_status=" << static_cast<int>(simulation.hunt_status())
+                          << " picking=" << picking_prey << '\n';
             }
         }
-        const AgentId hover = visible_menu == Menu::playing && mouse_in_world()
-            ? pick_fish(simulation.world(), mouse, camera) : 0;
+        const bool show_hover = visible_menu == Menu::playing && mouse_in_world();
+        const AgentId hover = show_hover ? pick_fish(simulation.world(), mouse, camera) : 0;
         const Agent* fish = simulation.find_agent(hover);
-        const bool hand = layout(visible_menu, simulation).hovered(mouse) ||
-            (fish && simulation.leader() && can_bite(*simulation.leader(), *fish));
-        SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+        const auto point = GetScreenToWorld2D(mouse, camera);
+        const Vec2 cursor{point.x, point.y};
+        const AgentId remains = show_hover && !fish ? pick_carcass(simulation.world(), cursor) : 0;
+        const bool plankton = show_hover && !fish && !remains && over_plankton(simulation.world(), cursor);
+        const bool regroup = mouse_regroup || regroup_latched;
+        const bool hand = layout(visible_menu, simulation, picking_prey, regroup).hovered(mouse) ||
+            (!regroup && simulation.can_order_attack(hover));
+        SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : picking_prey && show_hover
+            ? MOUSE_CURSOR_CROSSHAIR : MOUSE_CURSOR_DEFAULT);
         draw_frame(simulation, camera, {visible_menu, simulation.tick() < notice_until ? notice : std::nullopt,
             hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes,
-            developer_info, last_tick_ms, cruising ? std::nullopt : destination, mouse}, canvas.target,
+            developer_info, last_tick_ms, cruising ? std::nullopt : destination, mouse,
+            picking_prey, regroup, remains, plankton}, canvas.target,
             viewport_for_window());
     }
 } catch (const std::exception& error) {

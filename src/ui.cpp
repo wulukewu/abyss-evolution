@@ -13,7 +13,7 @@ const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
     return nullptr;
 }
 
-UiLayout layout(Menu menu, const Simulation& simulation) {
+UiLayout layout(Menu menu, const Simulation& simulation, bool picking_prey, bool regroup) {
     UiLayout result;
     if (menu == Menu::title) {
         result.buttons[result.count++] = {{104, 351, 272, 45}, UiAction::start, "Start game"};
@@ -26,6 +26,11 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
         result.buttons[result.count++] = {{24, 223, 134, 30}, UiAction::breed,
             simulation.reproduction_enabled() ? "Breeding: on" : "Breeding: off"};
         result.buttons[result.count++] = {{167, 223, 108, 30}, UiAction::pause, "Pause"};
+        result.buttons[result.count++] = {{24, 188, 76, 27}, UiAction::forage, "Forage", "",
+            !regroup && !picking_prey && simulation.attack_target() == 0};
+        result.buttons[result.count++] = {{107, 188, 76, 27}, UiAction::attack, "Attack", "",
+            !regroup && (picking_prey || simulation.attack_target() != 0)};
+        result.buttons[result.count++] = {{190, 188, 85, 27}, UiAction::regroup, "Regroup", "", regroup};
         return result;
     }
     if (menu == Menu::evolution) {
@@ -53,13 +58,34 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     return result;
 }
 
-bool over_hud(Vector2 mouse, bool has_target, bool developer_info) noexcept {
-    return CheckCollisionPointRec(mouse, {20, 19, 291, 238}) ||
-           CheckCollisionPointRec(mouse, {660, 72, 276, 162}) ||
-           (has_target && CheckCollisionPointRec(mouse, {660, 241, 276, 54})) ||
-           (developer_info && CheckCollisionPointRec(mouse, {660, 22, 276, 44})) ||
+bool over_hud(Vector2 mouse, bool developer_info) noexcept {
+    return CheckCollisionPointRec(mouse, leader_panel) ||
+           CheckCollisionPointRec(mouse, objective_panel) ||
+           (developer_info && CheckCollisionPointRec(mouse, developer_panel)) ||
            CheckCollisionPointRec(mouse, {24, canvas_height - 48.0F,
                                            static_cast<float>(MeasureText(controls_text, 16) + 28), 29});
+}
+
+AgentId pick_carcass(const World& world, Vec2 cursor) noexcept {
+    AgentId picked = 0;
+    double best = std::numeric_limits<double>::infinity();
+    for (const auto& carcass : world.carcasses) {
+        const double distance = length_squared(carcass.position - cursor);
+        if (distance <= static_cast<double>(carcass.radius) * carcass.radius && distance < best) {
+            picked = carcass.source;
+            best = distance;
+        }
+    }
+    return picked;
+}
+
+bool over_plankton(const World& world, Vec2 cursor) noexcept {
+    for (const auto& food : world.food) {
+        if (food.active() && length_squared(food.position - cursor) <= Food::radius * Food::radius) {
+            return true;
+        }
+    }
+    return false;
 }
 
 AgentId pick_fish(const World& world, Vector2 mouse, Camera2D camera) noexcept {
@@ -91,7 +117,8 @@ void draw_buttons(const UiLayout& layout, Vector2 mouse) {
         DrawRectangleRec(button.bounds, primary ? (highlighted ? Color{187, 250, 218, 255} : Color{151, 230, 203, 255})
             : down ? Color{25, 88, 85, 255}
             : highlighted ? Color{27, 66, 78, 255} : Color{15, 43, 58, 255});
-        DrawRectangleLinesEx(button.bounds, 1, highlighted ? Color{164, 247, 213, 255} : Color{62, 103, 116, 255});
+        DrawRectangleLinesEx(button.bounds, button.active ? 2 : 1,
+                             highlighted || button.active ? Color{164, 247, 213, 255} : Color{62, 103, 116, 255});
         const int x = static_cast<int>(button.bounds.x);
         const int y = static_cast<int>(button.bounds.y);
         if (button.detail[0] != '\0') {

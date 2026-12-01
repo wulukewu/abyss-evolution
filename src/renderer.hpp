@@ -18,6 +18,10 @@ struct ViewState {
     std::optional<double> last_tick_ms;
     std::optional<Vec2> destination;
     Vector2 mouse{};
+    bool picking_prey = false;
+    bool regroup = false;
+    AgentId hovered_carcass = 0;
+    bool hovered_plankton = false;
 };
 
 void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,
