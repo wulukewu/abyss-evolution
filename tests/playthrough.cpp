@@ -1,10 +1,10 @@
 #include "abyss/simulation.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <iostream>
-#include <array>
 #include <set>
 #include <string_view>
 
@@ -64,6 +64,7 @@ Vec2 avoid_predators(const World& world, const Agent& leader, Vec2 target) {
 bool run(std::uint32_t seed, float corridor) {
     Simulation sim(seed);
     if (sim.population() != 1 || !sim.leader()) {
+        std::cerr << "Normal start must have one live leader\n";
         return false;
     }
     Stage stage = Stage::nursery;
@@ -71,6 +72,7 @@ bool run(std::uint32_t seed, float corridor) {
     AgentId prey_id = 0;
     std::uint64_t phase_start = 0;
     std::uint64_t victory = 0;
+    std::uint32_t longest_midnight_streak = 0;
     std::size_t peak_population = 1;
     std::size_t previous_population = 1;
     unsigned evasions = 0;
@@ -83,7 +85,10 @@ bool run(std::uint32_t seed, float corridor) {
     while (sim.tick() < limit && sim.leader()) {
         while (!sim.evolution_options().empty()) {
             const Upgrade choice = upgrades == 0 ? Upgrade::metabolism : Upgrade::depth_adaptation;
-            if (!sim.choose_upgrade(choice)) return false;
+            if (!sim.choose_upgrade(choice)) {
+                std::cerr << "Scripted evolution was unavailable at tick " << sim.tick() << '\n';
+                return false;
+            }
             ++upgrades;
             std::cout << "tick=" << sim.tick() << " evolution=" << upgrade_info(choice).name << '\n';
         }
@@ -169,8 +174,12 @@ bool run(std::uint32_t seed, float corridor) {
         }
         const auto before = sim.tick();
         sim.step(PlayerInput{aim, false, regroup});
-        if (sim.tick() != before + 1) return false;
+        if (sim.tick() != before + 1) {
+            std::cerr << "Simulation did not advance at tick " << before << '\n';
+            return false;
+        }
         peak_population = std::max(peak_population, sim.population());
+        longest_midnight_streak = std::max(longest_midnight_streak, sim.progress().midnight_ticks);
         if (sim.population() != previous_population) {
             previous_population = sim.population();
             std::cout << "tick=" << sim.tick() << " population=" << previous_population << '\n';
@@ -197,13 +206,19 @@ bool run(std::uint32_t seed, float corridor) {
         }
         if (victory != 0 && sim.tick() >= victory + 120) break;
     }
-    const bool passed = victory != 0 && sim.tick() >= victory + 120 && peak_population >= 5 && upgrades == 2 &&
+    const bool passed = victory != 0 && !sim.game_over() && sim.tick() >= victory + 120 &&
+        peak_population >= 5 && upgrades == 2 &&
         sim.progress().reached(Milestone::first_birth) && sim.progress().reached(Milestone::twilight) &&
         !cohort_biters.empty() && cohort_eaters.size() >= 2;
+    const auto continued_ticks = victory ? sim.tick() - victory : 0;
+    const char* outcome = sim.game_over() ? "extinction" : victory ? "victory" : "timeout";
     std::cout << "final_tick=" << sim.tick() << " peak_population=" << peak_population
               << " biters=" << cohort_biters.size() << " eaters=" << cohort_eaters.size()
-              << " evasion_ticks=" << evasions << " result=" << (victory ? "victory" : sim.game_over() ? "extinction" : "timeout")
+              << " evasion_ticks=" << evasions << " result=" << outcome
               << " regression=" << (passed ? "pass" : "fail") << '\n';
+    std::cout << "upgrades=" << upgrades << " longest_midnight_streak=" << longest_midnight_streak
+              << '/' << Simulation::survival_ticks << " victory_tick=" << victory
+              << " continued_ticks=" << continued_ticks << '\n';
     return passed;
 }
 
