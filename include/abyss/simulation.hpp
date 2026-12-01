@@ -8,12 +8,15 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <random>
 #include <span>
 #include <vector>
 
 namespace abyss {
+
+class ThreadPool;
 
 using AgentId = std::uint32_t;
 using ColonyId = std::uint32_t;
@@ -194,6 +197,11 @@ public:
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
+    ~Simulation();
+    Simulation(Simulation&&) noexcept;
+    Simulation& operator=(Simulation&&) noexcept;
+    Simulation(const Simulation&) = delete;
+    Simulation& operator=(const Simulation&) = delete;
 
     void step(std::optional<Vec2> player_target = std::nullopt);
     void step(const PlayerInput& input, TickProfile* profile = nullptr);
@@ -229,6 +237,11 @@ public:
     }
 
 private:
+    struct WorkerScratch {
+        std::vector<std::size_t> neighbors;
+        std::vector<std::size_t> candidates;
+        TickProfile profile;
+    };
     struct FoodAward {
         std::size_t bites = 0;
         float energy = 0.0F;
@@ -248,6 +261,9 @@ private:
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
     std::vector<std::size_t> candidates_;
+    std::vector<std::size_t> wild_indices_;
+    std::vector<WorkerScratch> worker_scratch_;
+    std::unique_ptr<ThreadPool> pool_;
     SpatialGrid agents_grid_;
     SpatialGrid food_grid_;
     SpatialGrid carcass_grid_;
