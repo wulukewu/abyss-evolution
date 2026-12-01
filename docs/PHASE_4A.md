@@ -42,7 +42,7 @@ done
 | Ubuntu 24.04.5 x86_64 容器，GCC 13.3.0／CMake 3.28.3／Ninja 1.11.1 | Desktop Debug 編譯、CTest **29/29** |
 | Ubuntu 24.04.5 AArch64 目標，Clang 18.1.3／libc++ 18，QEMU 8.2 在 x86_64 執行 | Release，`cmake` 交叉建置後 CTest **29/29**；兩條原路線分別在第 2,485／2,283 刻勝利，皆再存活 120 刻 |
 | GitHub hosted CI，提交 `51451a0` | [同次工作流程](https://github.com/wulukewu/abyss-evolution/actions/runs/46558876524) Ubuntu 24.04／GCC 13.3 Headless Debug **29/29**；原生 macOS 15.8.2 arm64／AppleClang 17.0.0 Desktop Debug **29/29**，兩條原通關路線均實際通過，執行檔為 Mach-O arm64。CI 沒有啟動遊戲視窗。 |
-| 作者 Apple Silicon 本機 | 新版在作者機器上的 CTest **PENDING**。 |
+| 作者 Apple Silicon 本機 | 新版在作者機器上的 CTest **DEFERRED**（作者同意先推進 Phase 4，並未實測）。 |
 
 Linux 指令：對 `headless-debug` 與 `headless-release` 分別執行 `cmake --preset <preset>`、`cmake --build --preset <preset> --parallel 4`、`ctest --preset <preset> --output-on-failure`。消毒器見 [DEVELOPMENT](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)。容器桌面版沿用 `desktop-debug` 的快取，執行 `cmake --build "$desktop_build" --parallel 4` 與 `ctest --test-dir "$desktop_build" --output-on-failure`。
 
@@ -64,4 +64,4 @@ ctest --test-dir build/arm64-preflight --no-tests=error --output-on-failure
 
 循序對照也做了負向測試：在獨立 Release 副本只略過刻初將舊目標加入保留表的步驟，再跑 `ctest --test-dir <build-dir> -R '^forage_reservations$' --output-on-failure`。新增的順序斷言如預期失敗（CTest exit 8），正式版通過。
 
-功能、同平台重播、完整通關、探索性測試各自的驗證契約見 [DEVELOPMENT](DEVELOPMENT.md#測試與跨平台重現契約)。[設計的 Phase 4A 盤點](DESIGN.md#phase-4a循序參考與平行化順序約束) 記錄循序搜尋、裁決及軟保留的相依關係；沒有實作 Uniform Grid 或 Thread Pool。請依 [README 的 Mac 步驟](../README.md#apple-silicon-macos原生建置與試玩) 重測，再決定是否進入正式最佳化。
+功能、同平台重播、完整通關、探索性測試各自的驗證契約見 [DEVELOPMENT](DEVELOPMENT.md#測試與跨平台重現契約)。[設計的 Phase 4A 盤點](DESIGN.md#phase-4a循序參考與平行化順序約束) 記錄循序搜尋、裁決及軟保留的相依關係；沒有實作 Uniform Grid 或 Thread Pool。作者於 2026-12-01 同意以原生 macOS hosted CI 與其他驗證作為基準，先進入 Phase 4；個人 Mac 重測延後，仍可依 [README 的 Mac 步驟](../README.md#apple-silicon-macos原生建置與試玩) 進行。
