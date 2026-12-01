@@ -50,3 +50,5 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 - 魚形、海床、光束、視差及選單仍由專案用 raylib 5.5 基元與內建字型繪製；沒有新增第三方素材或音訊依賴。證據 PNG 為 Linux 實際視窗截圖。
 - 比較工具 `benchmarks/phase5_compare.py` 仍只使用 Python 標準函式庫。OpenCode 中的 AI 助手協助玩法、視覺、測試及對照；作者的原生高 DPI、手感與課程規定確認仍由作者驗收。
 - Phase 5.1 的捕食提示與事件回饋由 OpenCode 中的 AI 助手協助實作及驗證，沿用 raylib 基元與內建字型。[FFmpeg](https://ffmpeg.org/legal.html)（使用含 libx264 的 GPL 建置）僅用於轉換 Linux X11 截圖與錄製驗證影片，不隨遊戲發行。沒有加入音訊或素材。
+
+- 2026-12-02：作者同意先進入 Phase 6，保留後續玩法改善；ChatGPT 協助審查 Phase 5／5.1 核心程式、事件證據、Phase 5 CSV 摘要與 CI。未提供最新個人 Mac 驗收日誌，不記為通過。課程 AI 使用規範仍由作者確認。
