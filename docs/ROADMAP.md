@@ -1,6 +1,6 @@
 # Roadmap and acceptance gates
 
-Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 3.1 and deferred further gameplay polish to Phase 5. On 2026-12-01 the owner authorized Phase 4 without another personal Mac retest after the [Phase 4A baseline fix](PHASE_4A.md) passed native macOS hosted CI. Phase 4 optimization is implemented and awaiting review. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 3.1 and deferred further gameplay polish to Phase 5. On 2026-12-01 the owner authorized Phase 4 without another personal Mac retest after the [Phase 4A baseline fix](PHASE_4A.md) passed native macOS hosted CI. Phase 4 optimization is accepted with recorded limits on 2026-12-01; Phase 5 gameplay and visual experience is next. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
@@ -10,8 +10,8 @@ Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | ACCEPTED — PASS_WITH_LIMITS; gameplay refinement and baseline see 3.1/4A |
 | 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | ACCEPTED — owner playtest acceptable, polish deferred; original Mac failures addressed in 4A |
 | 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
-| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | IMPLEMENTED — owner review and native Mac playtest pending |
-| 5 | Gameplay Polish & Visual Experience | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
+| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
+| 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | NEXT |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
@@ -140,7 +140,7 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 
 - 兩條正式路線保留原 seed 與下潛座標，`grid`、`parallel` 逐刻與同一執行檔的 `brute` 比較世界、控制、事件和亂數；三後端各完成勝利並繼續存活 120 刻。Linux Release 的兩條路線分別於 2,485、2,283 刻達成。
 - 29 組工作負載、790 個 Release 計時試次和 158 個獨立診斷試次。原始正式開局循序網格最快，作為桌面預設；高密度保留退化案例。參見 [實驗與限制](PERFORMANCE.md)、[原始試次](evidence/phase-4/trials.csv) 及 [圖表](evidence/phase-4/speedup.svg)。
-- 作者自己的原生 macOS 操作仍為 **PENDING**。使用 [Mac 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)；CI 只驗建置及無視窗 CTest。Phase 5 手感和平衡仍待 Phase 4 驗收。
+- 2026-12-01 作者回覆目前可接受並同意繼續。先前貼出的 28 項 CTest 是舊版 f93c695；最新 Phase 4 個人 Mac CTest 36/36 與各操作的逐項輸出未提供，不宣稱已逐項驗證。原生 macOS hosted CI 與 Linux hosted CI 的 [實際執行紀錄](https://github.com/wulukewu/abyss-evolution/actions/runs/46598337261) 均 36/36。審查核對 948 筆 CSV、158 組中位數與各情境 digest；未重新執行效能或消毒器實驗。Phase 4 接受為 PASS_WITH_LIMITS。Phase 5 改善操作、戰鬥與群體合作、演化與探索、美術及平衡，並重新跑所有適用的功能、通關與後端等價測試。保留 Phase 4 原始資料及受測提交 1f8bc41abf88310cb1a90e1abc5c87fb2c1c0483，不把歷史數值冒充 Phase 5 效能。
 
 ## Course demo requirements (L10 p.6)
 
