@@ -3,6 +3,7 @@
 #include "abyss/execution.hpp"
 #include "abyss/geometry.hpp"
 #include "abyss/ocean.hpp"
+#include "abyss/spatial_grid.hpp"
 #include "abyss/vec2.hpp"
 
 #include <cstddef>
@@ -246,6 +247,11 @@ private:
     Execution execution_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
+    std::vector<std::size_t> candidates_;
+    SpatialGrid agents_grid_;
+    SpatialGrid food_grid_;
+    SpatialGrid carcass_grid_;
+    SpatialGrid moved_grid_;
     std::vector<FoodAward> food_awards_;
     std::vector<BiteEvent> bites_;
     std::vector<float> damage_;

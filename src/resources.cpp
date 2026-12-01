@@ -18,11 +18,15 @@ void Simulation::update_carcasses(TickProfile* profile) {
     scavenges_.clear();
     for (Carcass& carcass : world_.carcasses) {
         --carcass.ticks_left;
-        while (carcass.energy > 0.0F && carcass.ticks_left != 0) {
+        if (carcass.ticks_left == 0) continue;
+        const auto nearby = candidates(execution_.backend == Backend::brute ? nullptr : &moved_grid_,
+                                       next_agents_.size(), carcass.position, 65.0, candidates_);
+        while (carcass.energy > 0.0F) {
             Agent* winner = nullptr;
             std::tuple<float, double, AgentId> best{};
-            if (profile) profile->contact_candidates += next_agents_.size();
-            for (Agent& agent : next_agents_) {
+            if (profile) profile->contact_candidates += nearby.count;
+            for (std::size_t i = 0; i < nearby.count; ++i) {
+                Agent& agent = next_agents_[nearby[i]];
                 if (!can_scavenge(agent, carcass) || agent.feed_cooldown != 0 || agent.energy >= 96.0F) {
                     continue;
                 }

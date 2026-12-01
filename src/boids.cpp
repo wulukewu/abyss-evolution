@@ -5,13 +5,19 @@
 namespace abyss {
 
 void find_neighbors_brute_force(std::span<const Agent> agents, const Agent& subject, float radius,
-                                std::vector<std::size_t>& neighbors) {
+                                 std::vector<std::size_t>& neighbors) {
+    find_neighbors(agents, subject, radius, {{}, agents.size()}, neighbors);
+}
+
+void find_neighbors(std::span<const Agent> agents, const Agent& subject, float radius, Candidates available,
+                    std::vector<std::size_t>& neighbors) {
     neighbors.clear();
     if (!std::isfinite(radius) || radius < 0.0F) {
         return;
     }
     const double radius_squared = static_cast<double>(radius) * radius;
-    for (std::size_t index = 0; index < agents.size(); ++index) {
+    for (std::size_t i = 0; i < available.count; ++i) {
+        const auto index = available[i];
         const Agent& candidate = agents[index];
         if (candidate.id != subject.id && candidate.species == subject.species && candidate.colony == subject.colony &&
             length_squared(candidate.position - subject.position) <= radius_squared) {

@@ -57,7 +57,7 @@ Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexce
 Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
                               const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
                               std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors,
-                              TickProfile* profile) {
+                              std::vector<std::size_t>& scratch, SteeringGrids grids, TickProfile* profile) {
     const auto& parameters = species_parameters(agent.species);
     const bool in_colony = agent.colony == player_colony;
     const bool falling_in = in_colony && regroup;
@@ -71,8 +71,10 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     Vec2 separation{};
     std::uint32_t retreat_left = in_colony && ordered && agent.retreat_ticks != 0 ? agent.retreat_ticks - 1 : 0;
     PhaseTimer threat_time(profile, Phase::threat);
-    if (profile) profile->threat_candidates += world.agents.size();
-    for (const Agent& other : world.agents) {
+    const auto nearby = candidates(grids.agents, world.agents.size(), agent.position, std::max(radius, 42.0F), scratch);
+    if (profile) profile->threat_candidates += nearby.count;
+    for (std::size_t i = 0; i < nearby.count; ++i) {
+        const Agent& other = world.agents[nearby[i]];
         const double distance = length_squared(other.position - agent.position);
         const bool wounded_by_colony = other.species == Species::reef_swimmer &&
             other.bite_target == agent.id && agent.health < max_health(agent) * 0.42F;
@@ -118,8 +120,8 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     }
 
     PhaseTimer boids_time(profile, Phase::boids);
-    if (profile) profile->neighbor_candidates += world.agents.size();
-    find_neighbors_brute_force(world.agents, agent, radius, neighbors);
+    if (profile) profile->neighbor_candidates += nearby.count;
+    find_neighbors(world.agents, agent, radius, nearby, neighbors);
     const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
     boids_time.finish();
     const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * (falling_in ? 0.35F : 1.5F);
@@ -148,13 +150,16 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     }
     if (agent.energy < 96.0F) {
         PhaseTimer forage_time(profile, Phase::forage);
-        if (profile) profile->forage_candidates += world.food.size();
         std::optional<FoodTarget> food_target;
         std::optional<Vec2> forage_position;
         const double hunger = 1.0 - agent.energy / Simulation::max_energy;
         const double reach_squared = radius_squared * (in_colony ? 2.25 + hunger : 1.0);
         double priority = std::numeric_limits<double>::infinity();
-        for (std::size_t slot = 0; slot < world.food.size(); ++slot) {
+        const double reach = std::sqrt(reach_squared);
+        const auto food_candidates = candidates(grids.food, world.food.size(), agent.position, reach, scratch);
+        if (profile) profile->forage_candidates += food_candidates.count;
+        for (std::size_t i = 0; i < food_candidates.count; ++i) {
+            const auto slot = food_candidates[i];
             const Food& food = world.food[slot];
             const double distance = length_squared(food.position - agent.position);
             if (!food.active() || distance > reach_squared ||
@@ -172,8 +177,10 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
             }
         }
         if (agent.energy < 94.0F) {
-            if (profile) profile->forage_candidates += world.carcasses.size();
-            for (const Carcass& carcass : world.carcasses) {
+            const auto carcass_candidates = candidates(grids.carcasses, world.carcasses.size(), agent.position, reach, scratch);
+            if (profile) profile->forage_candidates += carcass_candidates.count;
+            for (std::size_t i = 0; i < carcass_candidates.count; ++i) {
+                const auto& carcass = world.carcasses[carcass_candidates[i]];
                 const double distance = length_squared(carcass.position - agent.position);
                 if (can_scavenge(agent, carcass) && distance < reach_squared &&
                     (!in_colony || length_squared(carcass.position - leader.position) <= 285.0 * 285.0) &&
