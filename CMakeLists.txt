@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
-    src/evolution.cpp src/progress.cpp src/resources.cpp)
+    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
 # Separate multiply/add rounding is part of the sequential reference.
@@ -15,6 +15,8 @@ target_compile_options(abyss_core PUBLIC
     $<$<COMPILE_LANG_AND_ID:CXX,AppleClang,Clang,GNU>:-ffp-contract=off>)
 
 include(CTest)
+add_executable(abyss_benchmark benchmarks/benchmark.cpp)
+target_link_libraries(abyss_benchmark PRIVATE abyss_core)
 if(BUILD_TESTING)
     add_executable(abyss_tests tests/simulation_test.cpp)
     target_link_libraries(abyss_tests PRIVATE abyss_core)

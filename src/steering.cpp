@@ -1,4 +1,5 @@
 #include "steering.hpp"
+#include "profiling.hpp"
 
 #include "abyss/boids.hpp"
 
@@ -55,7 +56,8 @@ Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexce
 
 Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
                               const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
-                              std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors) {
+                              std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors,
+                              TickProfile* profile) {
     const auto& parameters = species_parameters(agent.species);
     const bool in_colony = agent.colony == player_colony;
     const bool falling_in = in_colony && regroup;
@@ -68,6 +70,8 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     double prey_distance = radius_squared;
     Vec2 separation{};
     std::uint32_t retreat_left = in_colony && ordered && agent.retreat_ticks != 0 ? agent.retreat_ticks - 1 : 0;
+    PhaseTimer threat_time(profile, Phase::threat);
+    if (profile) profile->threat_candidates += world.agents.size();
     for (const Agent& other : world.agents) {
         const double distance = length_squared(other.position - agent.position);
         const bool wounded_by_colony = other.species == Species::reef_swimmer &&
@@ -89,6 +93,7 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
             separation = separation + away * (1.0F - static_cast<float>(std::sqrt(distance) / 42.0));
         }
     }
+    threat_time.finish();
     // 逃生是獨立的優先分支，避免凝聚、食物或跟隨力抵銷逃離方向。
     if (threat) {
         const Vec2 away = threat_distance == 0.0 ? agent.facing : agent.position - threat->position;
@@ -112,8 +117,11 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
         return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt, prey->id};
     }
 
+    PhaseTimer boids_time(profile, Phase::boids);
+    if (profile) profile->neighbor_candidates += world.agents.size();
     find_neighbors_brute_force(world.agents, agent, radius, neighbors);
     const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
+    boids_time.finish();
     const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * (falling_in ? 0.35F : 1.5F);
     const Vec2 walls{wall_pressure(agent.position.x, world.size.x),
                      wall_pressure(agent.position.y, world.size.y)};
@@ -139,6 +147,8 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
         return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow, 0, {}, retreat_left};
     }
     if (agent.energy < 96.0F) {
+        PhaseTimer forage_time(profile, Phase::forage);
+        if (profile) profile->forage_candidates += world.food.size();
         std::optional<FoodTarget> food_target;
         std::optional<Vec2> forage_position;
         const double hunger = 1.0 - agent.energy / Simulation::max_energy;
@@ -162,6 +172,7 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
             }
         }
         if (agent.energy < 94.0F) {
+            if (profile) profile->forage_candidates += world.carcasses.size();
             for (const Carcass& carcass : world.carcasses) {
                 const double distance = length_squared(carcass.position - agent.position);
                 if (can_scavenge(agent, carcass) && distance < reach_squared &&

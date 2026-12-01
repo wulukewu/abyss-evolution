@@ -14,13 +14,14 @@ bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept {
     return agent.alive() && agent.colony != carcass.colony && carcass.energy > 0.0F && carcass.ticks_left != 0;
 }
 
-void Simulation::update_carcasses() {
+void Simulation::update_carcasses(TickProfile* profile) {
     scavenges_.clear();
     for (Carcass& carcass : world_.carcasses) {
         --carcass.ticks_left;
         while (carcass.energy > 0.0F && carcass.ticks_left != 0) {
             Agent* winner = nullptr;
             std::tuple<float, double, AgentId> best{};
+            if (profile) profile->contact_candidates += next_agents_.size();
             for (Agent& agent : next_agents_) {
                 if (!can_scavenge(agent, carcass) || agent.feed_cooldown != 0 || agent.energy >= 96.0F) {
                     continue;
