@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 5.1 戰鬥與攝食回饋，等待作者試玩驗收。** 見 [畫面、事件與驗證](docs/PHASE_5_1.md)。循序均勻網格（uniform grid）仍是桌面預設；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。Phase 4 的[效能實驗](docs/PERFORMANCE.md)是歷史基準。
+**目前進度：Phase 5／5.1 已接受為 PASS_WITH_LIMITS，進入 Phase 6 交付準備；剩餘手感與介面改善、最新個人 Mac 驗證留待後續。** 見 [畫面、事件與驗證](docs/PHASE_5_1.md)。循序均勻網格（uniform grid）仍是桌面預設；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。Phase 4 的[效能實驗](docs/PERFORMANCE.md)是歷史基準。
 
 ## 怎麼玩
 
