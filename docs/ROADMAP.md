@@ -1,6 +1,6 @@
 # Roadmap and acceptance gates
 
-Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 3.1 and deferred further gameplay polish to Phase 5. On 2026-12-01 the owner authorized proceeding without another personal Mac retest after the [Phase 4A baseline fix](PHASE_4A.md) passed native macOS hosted CI. Phase 4 optimization is next. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 3.1 and deferred further gameplay polish to Phase 5. On 2026-12-01 the owner authorized Phase 4 without another personal Mac retest after the [Phase 4A baseline fix](PHASE_4A.md) passed native macOS hosted CI. Phase 4 optimization is implemented and awaiting review. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | ACCEPTED — PASS_WITH_LIMITS; gameplay refinement and baseline see 3.1/4A |
 | 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | ACCEPTED — owner playtest acceptable, polish deferred; original Mac failures addressed in 4A |
 | 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
-| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | NEXT |
+| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | IMPLEMENTED — owner review and native Mac playtest pending |
 | 5 | Gameplay Polish & Visual Experience | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
 
@@ -124,6 +124,14 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 - Owner accepts Phase 3.1 gameplay as adequate, not fully satisfying; postpone gameplay feel, combat readability, cooperation tuning, difficulty, exploration and visual polish to Phase 5.
 - Phase 4A FMA diagnosis and compiler policy accepted based on agent-reported controlled experiments, Linux tests and verified successful native macOS arm64 hosted CI. Original Mac failures remain historical evidence. Personal M4 Pro retest is deferred at the owner's request, not recorded as a pass.
 - Phase 3/3.1/4A accepted as the sequential reference. Phase 4 must retain the reference, original gameplay and floating-point policy, sequential reservation semantics and two normal-start playthroughs. Require same-build equivalence tests before performance claims. The owner will revisit native GUI/functional checks at a later integrated checkpoint.
+
+## Phase 4 驗證紀錄
+
+基底 `a9e036bafb84ec515b5d879098877e5e307d5125`（PR #3 合併後）。4B 基準／診斷 `ae01cd4`、4C 循序網格 `9516b7f`、4D 工作池 `99b6837`、4E 等價測試 `cb0215a`、4F 實驗腳本／結果 `cc45f82`／`cbf9ad6`。`ed51aa2` 將工作池改為 libc++ 也能使用的 `std::thread`，並驗證跨格的浮游食物成長影響同刻屍體接觸；4G 提供桌面參數與 F3 資訊。所有變更留在 `feature/phase-4-simulation-optimization` 供驗收。
+
+- 兩條正式路線保留原 seed 與下潛座標，`grid`、`parallel` 逐刻與同一執行檔的 `brute` 比較世界、控制、事件和亂數；三後端各須完成勝利並繼續存活 120 刻。
+- 29 組工作負載、790 個 Release 計時試次和 158 個獨立診斷試次。原始正式開局循序網格最快，作為桌面預設；高密度保留退化案例。參見 [實驗與限制](PERFORMANCE.md)、[原始試次](evidence/phase-4/trials.csv) 及 [圖表](evidence/phase-4/speedup.svg)。
+- 作者自己的原生 macOS 操作仍為 **PENDING**。使用 [Mac 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)；CI 只驗建置及無視窗 CTest。Phase 5 手感和平衡仍待 Phase 4 驗收。
 
 ## Course demo requirements (L10 p.6)
 

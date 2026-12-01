@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -35,9 +37,9 @@ public:
     GameWindow& operator=(const GameWindow&) = delete;
 };
 
-abyss::Simulation start_run(Demo demo) {
+abyss::Simulation start_run(Demo demo, abyss::Execution execution) {
     if (demo == Demo::none) {
-        return abyss::Simulation{};
+        return abyss::Simulation(abyss::Simulation::default_seed, execution);
     }
     using namespace abyss;
     if (demo == Demo::combat) {
@@ -52,7 +54,7 @@ abyss::Simulation start_run(Demo demo) {
         Agent apex{90, Species::apex_predator, {562, 365}, {-30, 9}, 69.0F, 32.0F};
         apex.colony = apex_colony;
         world.agents.push_back(apex);
-        Simulation simulation(std::move(world));
+        Simulation simulation(std::move(world), Simulation::default_seed, execution);
         simulation.set_reproduction_enabled(false);
         return simulation;
     }
@@ -68,7 +70,7 @@ abyss::Simulation start_run(Demo demo) {
         }
         world.food.assign(8, Food{{1200.0F, 1520.0F}});
     }
-    Simulation simulation(std::move(world));
+    Simulation simulation(std::move(world), Simulation::default_seed, execution);
     simulation.set_reproduction_enabled(false);
     return simulation;
 }
@@ -123,14 +125,38 @@ abyss::UiAction keyboard_action(abyss::Menu menu) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     using namespace abyss;
     Demo demo = Demo::none;
     bool trace = false;
+    bool developer_info = false;
+    std::optional<Backend> backend;
+    std::size_t workers = 0;
+    constexpr auto usage = "Usage: abyss [--demo=midnight|extinction|combat] [--trace] [--dev-info]\n"
+                           "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n";
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument(argv[index]);
-        if (argument == "--trace" && !trace) {
+        if (argument == "--help" && argc == 2) {
+            std::cout << usage;
+            return EXIT_SUCCESS;
+        } else if (argument == "--trace" && !trace) {
             trace = true;
+        } else if (argument == "--dev-info" && !developer_info) {
+            developer_info = true;
+        } else if (argument.starts_with("--backend=") && !backend) {
+            backend = parse_backend(argument.substr(10));
+            if (!backend) {
+                std::cerr << usage;
+                return EXIT_FAILURE;
+            }
+        } else if (argument.starts_with("--workers=") && workers == 0) {
+            const auto number = argument.substr(10);
+            const auto end = number.data() + number.size();
+            const auto parsed = std::from_chars(number.data(), end, workers);
+            if (parsed.ec != std::errc{} || parsed.ptr != end || workers < 1 || workers > 64) {
+                std::cerr << usage;
+                return EXIT_FAILURE;
+            }
         } else if (argument == "--demo=midnight" && demo == Demo::none) {
             demo = Demo::midnight;
         } else if (argument == "--demo=extinction" && demo == Demo::none) {
@@ -138,9 +164,14 @@ int main(int argc, char** argv) {
         } else if (argument == "--demo=combat" && demo == Demo::none) {
             demo = Demo::combat;
         } else {
-            std::cerr << "Usage: abyss [--demo=midnight|--demo=extinction|--demo=combat] [--trace]\n";
+            std::cerr << usage;
             return EXIT_FAILURE;
         }
+    }
+    const Execution execution{backend.value_or(Backend::grid), 128.0F, workers};
+    if (workers != 0 && execution.backend != Backend::parallel) {
+        std::cerr << usage;
+        return EXIT_FAILURE;
     }
     if (trace) std::cout << std::unitbuf;
     const GameWindow window;
@@ -148,7 +179,13 @@ int main(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    auto simulation = start_run(demo);
+    auto simulation = start_run(demo, execution);
+    const auto trace_run = [&] {
+        const auto& config = simulation.execution();
+        if (trace) std::cout << "run backend=" << backend_names[static_cast<std::size_t>(config.backend)]
+                             << " workers=" << config.workers << '\n';
+    };
+    trace_run();
     Camera2D camera = initial_camera(simulation);
     double accumulator = 0.0;
     constexpr int max_steps_per_frame = 8;
@@ -160,6 +197,7 @@ int main(int argc, char** argv) {
     bool paused = false;
     bool confirm_restart = false;
     bool hitboxes = false;
+    std::optional<double> last_tick_ms;
     bool previously_focused = false;
     bool wait_for_right_release = false;
     std::string message;
@@ -205,6 +243,11 @@ int main(int argc, char** argv) {
         if (focused && IsKeyPressed(KEY_F)) {
             hitboxes = !hitboxes;
         }
+        if (focused && IsKeyPressed(KEY_F3)) {
+            developer_info = !developer_info;
+            last_tick_ms.reset();
+            if (trace) std::cout << "developer_info=" << developer_info << '\n';
+        }
         switch (action) {
         case UiAction::breed:
             simulation.set_reproduction_enabled(!simulation.reproduction_enabled());
@@ -216,7 +259,9 @@ int main(int argc, char** argv) {
         case UiAction::cancel: confirm_restart = false; break;
         case UiAction::confirm:
             demo = Demo::none;
-            simulation = start_run(demo);
+            simulation = start_run(demo, execution);
+            last_tick_ms.reset();
+            trace_run();
             camera = initial_camera(simulation);
             introduced = {};
             notice.reset();
@@ -286,8 +331,16 @@ int main(int argc, char** argv) {
                 const AgentId previous_leader = simulation.leader()->id;
                 const AgentId previous_target = simulation.attack_target();
                 const bool was_boosting = simulation.boosting();
-                simulation.step(PlayerInput{has_mouse ? Vec2{aim.x, aim.y} : simulation.leader()->position,
-                                            boost_requested, regroup});
+                const PlayerInput input{has_mouse ? Vec2{aim.x, aim.y} : simulation.leader()->position,
+                                        boost_requested, regroup};
+                if (developer_info) {
+                    const auto start = std::chrono::steady_clock::now();
+                    simulation.step(input);
+                    last_tick_ms = std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - start).count();
+                } else {
+                    simulation.step(input);
+                }
                 if (previous_target != 0 && simulation.attack_target() == 0) {
                     const auto& carcasses = simulation.world().carcasses;
                     tell(std::ranges::find(carcasses, previous_target, &Carcass::source) != carcasses.end()
@@ -359,6 +412,10 @@ int main(int argc, char** argv) {
             (fish && simulation.leader() && can_bite(*simulation.leader(), *fish));
         SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
         draw_frame(simulation, camera, {visible_menu, simulation.tick() < notice_until ? notice : std::nullopt,
-            hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes});
+            hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes,
+            developer_info, last_tick_ms});
     }
+} catch (const std::exception& error) {
+    std::cerr << "abyss: " << error.what() << '\n';
+    return EXIT_FAILURE;
 }

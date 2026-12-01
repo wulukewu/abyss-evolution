@@ -5,6 +5,7 @@ set -euo pipefail
 game=$1
 output=$2
 mode=$3
+shift 3
 mkdir -p "$output"
 trace="$output/$mode.log"
 args=(--trace)
@@ -16,7 +17,7 @@ case "$mode" in
 esac
 
 xdotool mousemove 600 400
-"$game" "${args[@]}" > "$trace" 2>&1 &
+"$game" "${args[@]}" "$@" > "$trace" 2>&1 &
 app_pid=$!
 trap 'kill "$app_pid" 2>/dev/null || true' EXIT
 window=$(timeout 5 xdotool search --sync --onlyvisible --name '^Abyss: Evolution$')
@@ -60,12 +61,18 @@ move 480 300
 case "$mode" in
     normal)
         await '^state '
+        run=$(grep -m1 '^run backend=' "$trace")
         capture normal-start
+        key F3
+        await '^developer_info=1$'
+        capture developer-info
+        key F3
+        await '^developer_info=0$'
         click 76 237
         expect '^ui 1 .*target=0 breeding=0'
         click 76 237
         expect '^ui 1 .*target=0 breeding=1'
-        move 620 289
+        move 620 300
         key space
         await '^boost '
         await '^state .*fed=[1-9]'
@@ -86,6 +93,7 @@ case "$mode" in
         click 481 346
         click 315 346
         expect '^ui 5 tick=0 target=0 breeding=1 points=0'
+        [[ $(grep -Fxc "$run" "$trace") == 2 ]]
         capture normal-restarted
         click 205 237
         click 620 346
