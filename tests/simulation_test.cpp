@@ -607,6 +607,14 @@ void predation_contention() {
 }
 
 void bite_geometry() {
+    const Pose grazer{{0, 0}, {1, 0}, 10};
+    const Pose rotating_prey{{23.9997F, 0}, {-0.982F, 0.189F}, 10};
+    const Pose facing_grazer{rotating_prey.position, {-1, 0}, 10};
+    require(mouth_contact(grazer, grazer, facing_grazer, facing_grazer) &&
+            !mouth_contact(grazer, grazer, rotating_prey, rotating_prey),
+            "The rotation fixture must contact only at the end-of-tick pose");
+    require(mouth_contact(grazer, grazer, rotating_prey, facing_grazer),
+            "A real mouth overlap at the end of the tick must not be missed by the rotating sweep");
     const Pose attacker{{0.0F, 0.0F}, {1.0F, 0.0F}, 10.0F};
     const Pose frontal{{18.2F, 0.0F}, {-1.0F, 0.0F}, 10.0F};
     require(mouth_contact(attacker, attacker, frontal, frontal), "A mouth at the front must contact the prey");
@@ -722,6 +730,66 @@ void cooperative_combat() {
     exhausted.step();
     require(exhausted.last_bites().size() == 1 && exhausted.last_bites().front().attacker == hunter.id,
             "An unaffordable bite must not deal damage or enter cooldown");
+}
+
+void interaction_feedback() {
+    Agent leader = fixture_agent(1, Species::reef_swimmer, {500, 420});
+    Agent prey = fixture_agent(2, Species::schooling_fish, {520, 420});
+    const auto encounter = [](Agent player, Agent target) {
+        return Simulation(World{{1200, 1000}, {player, target}});
+    };
+    auto passive = encounter(leader, prey);
+    require(passive.hunt_status() == BiteStatus::no_target && passive.can_order_attack(2) &&
+            !can_bite(*passive.find_agent(2), controlled(passive)), "Prey is selectable but cannot bite");
+    passive.step();
+    require(passive.last_bites().empty(), "Physical overlap alone does not order a bite");
+    auto distant = prey;
+    distant.position.x += 80;
+    auto approaching = encounter(leader, distant);
+    require(approaching.order_attack(2) && approaching.hunt_status() == BiteStatus::approach,
+            "Ordering a hunt from a distance does not mean contact");
+    auto live = encounter(leader, prey);
+    require(live.order_attack(2) && live.hunt_status() == BiteStatus::ready, "An aligned, funded mouth is ready");
+    live.step();
+    require(live.last_bites().size() == 1 && live.hunt_status() == BiteStatus::cooldown,
+            "A committed hit must turn the status into cooldown");
+    live.step();
+    require(live.last_bites().empty(), "Continued contact during cooldown cannot hit again");
+    auto hungry = leader;
+    hungry.energy = 3.0F;
+    auto low = encounter(hungry, prey);
+    require(low.order_attack(2) && low.hunt_status() == BiteStatus::low_energy, "Biting must leave positive energy");
+    low.step();
+    require(low.last_bites().empty(), "Low-energy status must match combat");
+    prey.health = 1.0F;
+    auto killed = encounter(leader, prey);
+    require(killed.order_attack(2), "A prey with low health can still be selected");
+    killed.step();
+    require(killed.last_deaths().size() == 1 && killed.last_deaths().front().cause == DeathCause::injuries &&
+            killed.last_deaths().front().agent == prey.id && killed.hunt_status() == BiteStatus::no_target &&
+            killed.world().carcasses.size() == 1 && killed.last_scavenges().empty(),
+            "Killing releases the target; resources are available next tick, not on the killing tick");
+    leader.energy = Simulation::max_energy;
+    const Carcass remains{9, hunter_colony, leader.position, 7, 24};
+    Simulation full(World{{1200, 1000}, {leader}, {{leader.position}}, false, {remains}});
+    require(scavenge_status(controlled(full), remains) == ScavengeStatus::full,
+            "A full fish cannot use the finite carcass");
+    full.step();
+    require(full.last_scavenges().empty() && full.last_plankton().size() == 1 &&
+            full.last_plankton().front().energy < 0.2F && full.last_plankton().front().portions == 1 &&
+            controlled(full).body_size > leader.body_size, "Plankton can grow a full fish without over-crediting energy");
+    leader.energy = 62;
+    leader.feed_cooldown = 5;
+    Simulation recovering(World{{1200, 1000}, {leader}, {}, false, {remains}});
+    require(scavenge_status(controlled(recovering), remains) == ScavengeStatus::cooldown,
+            "Scavenge cooldown is independent of bite cooldown");
+    recovering.step();
+    require(recovering.last_scavenges().empty(), "A fish must wait before taking another share");
+    leader.energy = 0.01F;
+    Simulation starved(World{{1200, 1000}, {leader}});
+    starved.step();
+    require(starved.last_deaths().size() == 1 && starved.last_deaths().front().cause == DeathCause::starvation &&
+            starved.world().carcasses.empty(), "Starvation does not create harvestable food");
 }
 
 void shared_resources() {
@@ -1045,6 +1113,7 @@ constexpr TestCase cases[]{
     {"deep_survival", deep_survival},
     {"bite_geometry", bite_geometry},
     {"cooperative_combat", cooperative_combat},
+    {"interaction_feedback", interaction_feedback},
     {"shared_resources", shared_resources},
     {"forage_reservations", forage_reservations},
 };

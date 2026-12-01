@@ -68,6 +68,15 @@ double body_distance_squared(Vec2 point, const FishGeometry& body) noexcept {
     return point_segment(point, body.back, body.front);
 }
 
+bool mouth_overlaps(Pose attacker, Pose victim) noexcept {
+    attacker.position = attacker.position - victim.position;
+    victim.position = {};
+    const auto mouth = fish_geometry(attacker);
+    const auto body = fish_geometry(victim);
+    const double radius = mouth.mouth_radius + body.body_radius;
+    return body_distance_squared(mouth.mouth, body) <= radius * radius;
+}
+
 bool mouth_contact(Pose from, Pose to, Pose prey_from, Pose prey_to) noexcept {
     const float reach = 1.25F * from.size + 1.15F * prey_from.size;
     const Vec2 start = from.position - prey_from.position;
@@ -95,7 +104,8 @@ bool mouth_contact(Pose from, Pose to, Pose prey_from, Pose prey_to) noexcept {
         }
         mouth = next_mouth.mouth;
     }
-    return false;
+    // Midpoint orientations approximate the interior only; test the actual end poses.
+    return slices != 1 && (mouth_overlaps(from, prey_from) || mouth_overlaps(to, prey_to));
 }
 
 }  // namespace abyss

@@ -104,14 +104,33 @@ struct BiteEvent {
     AgentId attacker;
     AgentId victim;
     float damage;
+    Vec2 position{};
     bool operator==(const BiteEvent&) const = default;
 };
+
+enum class BiteStatus { no_target, unavailable, approach, ready, cooldown, low_energy };
 
 struct ScavengeEvent {
     AgentId eater;
     AgentId source;
     float energy;
     bool operator==(const ScavengeEvent&) const = default;
+};
+
+struct PlanktonEvent {
+    AgentId eater;
+    float energy;
+    std::size_t portions;
+    bool operator==(const PlanktonEvent&) const = default;
+};
+
+enum class DeathCause { injuries, starvation };
+struct DeathEvent {
+    AgentId agent;
+    ColonyId colony;
+    Vec2 position;
+    DeathCause cause;
+    bool operator==(const DeathEvent&) const = default;
 };
 
 [[nodiscard]] float max_health(const Agent& agent) noexcept;
@@ -144,6 +163,8 @@ struct Carcass {
 };
 
 [[nodiscard]] bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept;
+enum class ScavengeStatus { unavailable, approach, ready, cooldown, full };
+[[nodiscard]] ScavengeStatus scavenge_status(const Agent& agent, const Carcass& carcass) noexcept;
 
 struct World {
     Vec2 size;
@@ -227,9 +248,14 @@ public:
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
     [[nodiscard]] const std::vector<ScavengeEvent>& last_scavenges() const noexcept { return scavenges_; }
+    [[nodiscard]] const std::vector<PlanktonEvent>& last_plankton() const noexcept { return plankton_; }
+    [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
     [[nodiscard]] AgentId attack_target() const noexcept { return attack_target_; }
     [[nodiscard]] ColonyIntent colony_intent() const noexcept;
     [[nodiscard]] bool order_attack(AgentId target) noexcept;
+    [[nodiscard]] bool can_order_attack(AgentId target) const noexcept;
+    [[nodiscard]] BiteStatus hunt_status() const noexcept;
+    [[nodiscard]] std::uint32_t maximum_bite_cooldown(const Agent& agent) const noexcept;
     void clear_attack() noexcept { attack_target_ = 0; }
     void clear_player_commands() noexcept {
         clear_attack();
@@ -275,6 +301,8 @@ private:
     std::vector<float> damage_;
     std::vector<unsigned> reservations_;
     std::vector<ScavengeEvent> scavenges_;
+    std::vector<PlanktonEvent> plankton_;
+    std::vector<DeathEvent> deaths_;
     std::mt19937 respawn_random_;
     AgentId leader_id_ = 0;
     AgentId attack_target_ = 0;

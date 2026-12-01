@@ -14,6 +14,16 @@ bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept {
     return agent.alive() && agent.colony != carcass.colony && carcass.energy > 0.0F && carcass.ticks_left != 0;
 }
 
+ScavengeStatus scavenge_status(const Agent& agent, const Carcass& carcass) noexcept {
+    if (!can_scavenge(agent, carcass)) return ScavengeStatus::unavailable;
+    if (agent.feed_cooldown != 0) return ScavengeStatus::cooldown;
+    if (agent.energy >= 96.0F) return ScavengeStatus::full;
+    const auto body = fish_geometry(agent.pose());
+    const double reach = body.body_radius + carcass.radius;
+    return body_distance_squared(carcass.position, body) <= reach * reach
+        ? ScavengeStatus::ready : ScavengeStatus::approach;
+}
+
 void Simulation::update_carcasses(TickProfile* profile) {
     scavenges_.clear();
     for (Carcass& carcass : world_.carcasses) {
@@ -28,12 +38,7 @@ void Simulation::update_carcasses(TickProfile* profile) {
             if (profile) profile->contact_candidates += nearby.count;
             for (std::size_t i = 0; i < nearby.count; ++i) {
                 Agent& agent = next_agents_[nearby[i]];
-                if (!can_scavenge(agent, carcass) || agent.feed_cooldown != 0 || agent.energy >= 96.0F) {
-                    continue;
-                }
-                const auto body = fish_geometry(agent.pose());
-                const double reach = body.body_radius + carcass.radius;
-                if (body_distance_squared(carcass.position, body) > reach * reach) {
+                if (scavenge_status(agent, carcass) != ScavengeStatus::ready) {
                     continue;
                 }
                 const auto priority = std::tuple{agent.energy, length_squared(carcass.position - agent.position), agent.id};

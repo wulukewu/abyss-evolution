@@ -39,7 +39,8 @@ bool Simulation::same_state(const Simulation& other) const {
         boost_cooldown_ == other.boost_cooldown_ && colony_effects_ == other.colony_effects_ &&
         evolution_points_ == other.evolution_points_ && evolution_tier_ == other.evolution_tier_ &&
         progress_ == other.progress_ && tick_ == other.tick_ &&
-        bites_ == other.bites_ && scavenges_ == other.scavenges_;
+        bites_ == other.bites_ && scavenges_ == other.scavenges_ && plankton_ == other.plankton_ &&
+        deaths_ == other.deaths_;
 }
 
 std::uint64_t Simulation::digest() const {
@@ -67,9 +68,13 @@ std::uint64_t Simulation::digest() const {
         out.fields(food.source, food.colony, food.position, food.radius, food.energy, food.ticks_left, food.rewarded);
     }
     out.add(bites_.size());
-    for (const BiteEvent& event : bites_) out.fields(event.attacker, event.victim, event.damage);
+    for (const BiteEvent& event : bites_) out.fields(event.attacker, event.victim, event.damage, event.position);
     out.add(scavenges_.size());
     for (const ScavengeEvent& event : scavenges_) out.fields(event.eater, event.source, event.energy);
+    out.add(plankton_.size());
+    for (const auto& event : plankton_) out.fields(event.eater, event.energy, event.portions);
+    out.add(deaths_.size());
+    for (const auto& event : deaths_) out.fields(event.agent, event.colony, event.position, event.cause);
     auto random = respawn_random_;
     for (std::size_t i = 0; i < std::mt19937::state_size; ++i) out.add(random());
     return out.hash;

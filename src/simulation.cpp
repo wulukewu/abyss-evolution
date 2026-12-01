@@ -270,6 +270,8 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     damage_.reserve(execution_.population_limit);
     reservations_.resize(world_.food.size());
     scavenges_.reserve(execution_.population_limit);
+    plankton_.reserve(execution_.population_limit);
+    deaths_.reserve(execution_.population_limit);
     if (execution_.backend == Backend::parallel) {
         if (execution_.workers == 0) {
             execution_.workers = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
@@ -288,6 +290,7 @@ float Simulation::resource_search_radius(float resource_radius) noexcept {
 }
 
 void Simulation::update_food(TickProfile* profile) {
+    plankton_.clear();
     food_awards_.assign(next_agents_.size(), {});
     const float search_radius = resource_search_radius(Food::radius);
     for (Food& food : world_.food) {
@@ -332,12 +335,14 @@ void Simulation::update_food(TickProfile* profile) {
         Agent& agent = next_agents_[index];
         const FoodAward award = food_awards_[index];
         const auto reward = static_cast<float>(award.bites);
+        const float before = agent.energy;
         agent.energy = std::min(max_energy, agent.energy + award.energy);
         agent.body_size = std::min(species_parameters(agent.species).max_body_size,
                                    agent.body_size + reward * Food::growth_gain);
         agent.food_eaten += award.bites;
         if (award.bites != 0) {
             agent.fed_ticks = 16;
+            plankton_.push_back({agent.id, agent.energy - before, award.bites});
         }
         if (agent.food_target && !world_.valid_food_target(*agent.food_target)) {
             agent.food_target.reset();
@@ -349,7 +354,13 @@ void Simulation::update_food(TickProfile* profile) {
 }
 
 void Simulation::update_population() {
-    std::erase_if(next_agents_, [](const Agent& agent) { return !agent.alive(); });
+    deaths_.clear();
+    std::erase_if(next_agents_, [&](const Agent& agent) {
+        if (agent.alive()) return false;
+        deaths_.push_back({agent.id, agent.colony, agent.position,
+                           agent.health <= 0.0F ? DeathCause::injuries : DeathCause::starvation});
+        return true;
+    });
     auto players = static_cast<std::size_t>(std::ranges::count(next_agents_, player_colony, &Agent::colony));
 
     const std::size_t parent_count = next_agents_.size();
@@ -637,13 +648,15 @@ ColonyIntent Simulation::colony_intent() const noexcept {
     return regroup_ ? ColonyIntent::regroup : attack_target_ != 0 ? ColonyIntent::attack : ColonyIntent::forage;
 }
 
-bool Simulation::order_attack(AgentId id) noexcept {
+bool Simulation::can_order_attack(AgentId id) const noexcept {
     const Agent* controlled = leader();
     const Agent* victim = find_agent(id);
-    if (!controlled || !victim || !evolution_options().empty() || !can_bite(*controlled, *victim) ||
-        length_squared(victim->position - controlled->position) > 720.0 * 720.0) {
-        return false;
-    }
+    return controlled && victim && evolution_options().empty() && can_bite(*controlled, *victim) &&
+        length_squared(victim->position - controlled->position) <= 720.0 * 720.0;
+}
+
+bool Simulation::order_attack(AgentId id) noexcept {
+    if (!can_order_attack(id)) return false;
     attack_target_ = id;
     regroup_ = false;
     return true;
