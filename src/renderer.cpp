@@ -235,6 +235,11 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         }
     }
     if (leader) {
+        if (simulation.regrouping()) {
+            const float radius = leader->body_size * 1.95F;
+            DrawRing(draw_position(leader->position), radius - 1.5F, radius, 25, 155, 24, Fade(player_color, 0.56F));
+            DrawRing(draw_position(leader->position), radius - 1.5F, radius, 205, 335, 24, Fade(player_color, 0.56F));
+        }
         if (state.menu == Menu::playing && state.destination &&
             length_squared(*state.destination - leader->position) > 16.0 * 16.0) {
             const Vector2 marker = draw_position(*state.destination);

@@ -57,9 +57,9 @@ FishGeometry fish_geometry(Pose pose) noexcept {
     const Vec2 facing = unit_facing(pose.facing);
     return {
         pose.position - facing * (0.38F * pose.size),
-        pose.position + facing * (0.57F * pose.size),
+        pose.position + facing * (body_front_fraction * pose.size),
         pose.position + facing * (1.02F * pose.size),
-        0.58F * pose.size,
+        body_radius_fraction * pose.size,
         0.23F * pose.size,
     };
 }

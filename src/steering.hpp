@@ -11,6 +11,7 @@ struct Steering {
     Vec2 look{};
     std::uint32_t retreat_ticks = 0;
     std::optional<FoodTarget> food_target = std::nullopt;
+    float catch_up = 0.0F;
 };
 
 struct SteeringGrids {

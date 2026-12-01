@@ -131,6 +131,7 @@ struct Food {
 };
 
 struct Carcass {
+    static constexpr float max_radius = 15.0F;
     static constexpr std::uint32_t lifetime = 12 * 60;
     AgentId source;
     ColonyId colony;
@@ -237,6 +238,7 @@ public:
     }
 
 private:
+    [[nodiscard]] static float resource_search_radius(float resource_radius) noexcept;
     struct WorkerScratch {
         std::vector<std::size_t> neighbors;
         std::vector<std::size_t> candidates;

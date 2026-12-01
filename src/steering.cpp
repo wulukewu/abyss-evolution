@@ -33,8 +33,8 @@ Steering approach_prey(const Agent& agent, const Agent& prey, float max_speed, V
     const bool reorienting = agent.bite_cooldown > 12 && distance < 105.0;
     const float reach = agent.body_size * 1.02F + prey.body_size * 0.63F;
     const Vec2 aim = prey.position + limited(prey.velocity * 0.15F, 21.0F)
-        + outward * (reach + (reorienting ? 21.0F : 0.0F))
-        + tangent * (lane * (reorienting ? 19.0F : (distance > 105.0 ? 28.0F : 0.0F)));
+        + outward * (reach + (reorienting ? 23.0F : -3.0F))
+        + tangent * (lane * (reorienting ? 28.0F : (distance > 105.0 ? 32.0F : 0.0F)));
     const Vec2 desired = limited((aim - agent.position) * 5.0F + prey.velocity * 0.88F, max_speed);
     const Vec2 look = distance < 105.0 && !reorienting ? to_prey : Vec2{};
     return {(desired - agent.velocity) * 5.0F + limited(separation, 1.0F) * 145.0F,
@@ -141,9 +141,14 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
     const Vec2 toward_leader = leader.position - agent.position;
     const double leader_distance = std::sqrt(length_squared(toward_leader));
     if (falling_in) {
-        const auto speed_fraction = static_cast<float>(std::clamp((leader_distance - 34.0) / 58.0, 0.0, 1.0));
-        return {school + swim_in_direction(agent, toward_leader, max_speed * speed_fraction) * 1.55F,
-                Behavior::regroup};
+        const float moving_away = leader_distance > 148.0 ? static_cast<float>(
+            (leader.velocity.x * toward_leader.x + leader.velocity.y * toward_leader.y) / leader_distance) : 0.0F;
+        const float effort = agent.energy > 20.0F && moving_away > 190.0F
+            ? static_cast<float>(std::clamp((leader_distance - 148.0) / 112.0, 0.0, 1.0)) : 0.0F;
+        const auto pace = static_cast<float>(std::clamp((leader_distance - 34.0) / 58.0, 0.0, 1.0));
+        const Vec2 meeting = toward_leader + limited(leader.velocity * (0.24F * effort), 48.0F);
+        return {school + swim_in_direction(agent, meeting, max_speed * pace * (1.0F + 0.22F * effort)) * 1.55F,
+                Behavior::regroup, 0, {}, 0, std::nullopt, effort};
     }
     if (in_colony && leader_distance > 240.0) {
         return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow, 0, {}, retreat_left};
@@ -176,7 +181,9 @@ Steering autonomous_steering(const World& world, const Agent& agent, const Agent
                 forage_position = food.position;
             }
         }
-        if (agent.energy < 94.0F) {
+        const bool redirect_sated_member = in_colony && agent.energy >= 65.0F &&
+                                          agent.feed_cooldown > 10 && forage_position.has_value();
+        if (agent.energy < 94.0F && !redirect_sated_member) {
             const auto carcass_candidates = candidates(grids.carcasses, world.carcasses.size(), agent.position, reach, scratch);
             if (profile) profile->forage_candidates += carcass_candidates.count;
             for (std::size_t i = 0; i < carcass_candidates.count; ++i) {

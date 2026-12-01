@@ -20,7 +20,8 @@ void Simulation::update_carcasses(TickProfile* profile) {
         --carcass.ticks_left;
         if (carcass.ticks_left == 0) continue;
         const auto nearby = candidates(execution_.backend == Backend::brute ? nullptr : &moved_grid_,
-                                       next_agents_.size(), carcass.position, 65.0, candidates_);
+                                       next_agents_.size(), carcass.position, resource_search_radius(carcass.radius),
+                                       candidates_);
         while (carcass.energy > 0.0F) {
             Agent* winner = nullptr;
             std::tuple<float, double, AgentId> best{};
@@ -71,7 +72,7 @@ void Simulation::update_carcasses(TickProfile* profile) {
             // 僅這一批的傷害所造成的死亡可產生新資源。
             const auto index = static_cast<std::size_t>(&agent - next_agents_.data());
             if (damage_[index] > 0.0F) {
-                const float radius = std::clamp(agent.body_size * 0.43F, 7.0F, 15.0F);
+                const float radius = std::clamp(agent.body_size * 0.43F, 7.0F, Carcass::max_radius);
                 world_.carcasses.push_back({agent.id, agent.colony, agent.position, radius, 12.0F + agent.body_size * 3.0F});
             }
         }

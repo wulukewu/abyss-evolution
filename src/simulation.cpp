@@ -254,7 +254,7 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
         if (carcass.source <= previous_carcass || find_agent(carcass.source) || carcass.colony == 0 ||
             carcass.colony == player_colony || !inside_world(carcass.position, world_.size) ||
             !std::isfinite(carcass.energy) || carcass.energy <= 0.0F || carcass.energy > 138.0F ||
-            !std::isfinite(carcass.radius) || carcass.radius <= 0.0F || carcass.radius > 15.0F ||
+            !std::isfinite(carcass.radius) || carcass.radius <= 0.0F || carcass.radius > Carcass::max_radius ||
             carcass.ticks_left == 0 || carcass.ticks_left > Carcass::lifetime) {
             throw std::invalid_argument("Invalid initial carcass");
         }
@@ -280,8 +280,16 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     }
 }
 
+float Simulation::resource_search_radius(float resource_radius) noexcept {
+    constexpr float maximum = std::max({reef_swimmer_parameters.max_body_size, schooling_fish_parameters.max_body_size,
+                                        hunter_parameters.max_body_size, apex_parameters.max_body_size});
+    // Include growth in this tick, plus a margin for float rounding in world space.
+    return body_extent_fraction * maximum + resource_radius + 0.5F;
+}
+
 void Simulation::update_food(TickProfile* profile) {
     food_awards_.assign(next_agents_.size(), {});
+    const float search_radius = resource_search_radius(Food::radius);
     for (Food& food : world_.food) {
         const Zone zone = zone_at(world_.depth_at(food.position));
         if (!food.active()) {
@@ -295,14 +303,14 @@ void Simulation::update_food(TickProfile* profile) {
         std::size_t winner = next_agents_.size();
         double best_distance = std::numeric_limits<double>::infinity();
         const auto nearby = candidates(execution_.backend == Backend::brute ? nullptr : &moved_grid_,
-                                       next_agents_.size(), food.position, 54.0, candidates_);
+                                       next_agents_.size(), food.position, search_radius, candidates_);
         if (profile) profile->contact_candidates += nearby.count;
         // 依 ID 由小到大檢查；距離相等時保留先找到的個體。
         for (std::size_t i = 0; i < nearby.count; ++i) {
             const auto index = nearby[i];
             const Agent& agent = next_agents_[index];
             const double distance = length_squared(agent.position - food.position);
-            const double reach_bound = 1.15F * agent.body_size + Food::radius;
+            const double reach_bound = body_extent_fraction * agent.body_size + Food::radius;
             if (agent.alive() && distance < best_distance && distance <= reach_bound * reach_bound) {
                 const auto body = fish_geometry(agent.pose());
                 const double reach = body.body_radius + Food::radius;
@@ -491,7 +499,8 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         }
         const float acceleration_limit = parameters.max_acceleration * effects.acceleration * (boost ? 1.9F : 1.0F);
         const Vec2 acceleration = limited(steering.acceleration, acceleration_limit);
-        next.velocity = limited(current.velocity + acceleration * dt, speed_limit);
+        next.velocity = limited(current.velocity + acceleration * dt,
+                                speed_limit * (1.0F + 0.22F * steering.catch_up));
         next.position = next.position + next.velocity * dt;
         constrain_axis(next.position.x, next.velocity.x, world_.size.x);
         constrain_axis(next.position.y, next.velocity.y, world_.size.y);
@@ -501,7 +510,8 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             next.facing = normalized(next.velocity);
         }
         const float energy_rate = parameters.metabolism_per_second * effects.metabolism
-            + depth_stress(current.species, world_.depth_at(next.position)) * effects.depth_stress;
+            + depth_stress(current.species, world_.depth_at(next.position)) * effects.depth_stress
+            + 2.4F * steering.catch_up;
         const float burst_energy = boost_started && current.id == leader_id_ ? boost_cost : 0.0F;
         next.energy = std::max(0.0F, current.energy - energy_rate * dt - burst_energy);
         if (next.birth_cooldown > 0) {
