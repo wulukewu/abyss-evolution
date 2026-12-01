@@ -86,7 +86,11 @@ void Simulation::resolve_combat() {
 void Simulation::recover_health() noexcept {
     for (Agent& agent : next_agents_) {
         if (agent.alive() && agent.energy > 40.0F && agent.recovery_delay == 0) {
-            const float recovered = std::min(max_health(agent) - agent.health, 2.2F / 60.0F);
+            const bool resting_in_sunlight = agent.colony == player_colony &&
+                length_squared(agent.velocity) < 100.0 * 100.0 &&
+                zone_at(world_.depth_at(agent.position)) == Zone::sunlight;
+            const float rate = resting_in_sunlight ? 3.3F : 2.2F;
+            const float recovered = std::min(max_health(agent) - agent.health, rate * static_cast<float>(step_seconds));
             agent.health += recovered;
             agent.energy -= recovered * 0.65F;
         }

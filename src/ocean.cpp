@@ -9,11 +9,11 @@ namespace {
 constexpr float twilight_start = 0.38F;
 constexpr float midnight_start = 0.70F;
 constexpr std::array zones{
-    ZoneParameters{"Sunlight Zone", "Plankton is plentiful here. Feed and grow your colony.",
+    ZoneParameters{"Sunlight Zone", "Feed your colony. Slow down here to heal faster.",
                    0.0F, twilight_start, 18.0F},
-    ZoneParameters{"Twilight Zone", "Food carries more energy. The water is more demanding.",
+    ZoneParameters{"Twilight Zone", "Follow richer food; avoid or hunt the predators.",
                    twilight_start, midnight_start, 25.0F},
-    ZoneParameters{"Midnight Zone", "Sparse food, valuable energy, and the strongest pressure.",
+    ZoneParameters{"Midnight Zone", "Share rich food and keep three fish well fed.",
                    midnight_start, 1.0F, 38.0F},
 };
 

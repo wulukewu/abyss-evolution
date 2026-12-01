@@ -11,12 +11,12 @@ constexpr std::array offers{
     std::array{Upgrade::reproduction, Upgrade::defense, Upgrade::depth_adaptation},
 };
 constexpr std::array upgrades{
-    UpgradeInfo{"Mobility", "Swim 18% faster and accelerate 12% faster."},
-    UpgradeInfo{"Metabolism", "Use 28% less base energy."},
-    UpgradeInfo{"Perception", "Followers sense threats and food 35% farther."},
-    UpgradeInfo{"Reproduction", "Breed at 76 energy and spend 30 per birth."},
-    UpgradeInfo{"Defense", "All members take 25% less bite damage."},
-    UpgradeInfo{"Depth adaptation", "Reduce depth stress by 55%."},
+    UpgradeInfo{"Mobility", "Pursue or escape: +18% speed, +12% acceleration."},
+    UpgradeInfo{"Metabolism", "Travel farther: -28% basic energy use."},
+    UpgradeInfo{"Perception", "Forage and evade: +35% follower sensing."},
+    UpgradeInfo{"Reproduction", "Grow sooner: breed at 76, spend 30 energy."},
+    UpgradeInfo{"Defense", "Fight larger prey: take 25% less bite damage."},
+    UpgradeInfo{"Depth adaptation", "Stay deep longer: -55% depth-related energy use."},
 };
 constexpr EvolutionEffects wild_effects{};
 

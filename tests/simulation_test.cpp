@@ -515,6 +515,21 @@ void ocean_zones() {
         ++slots[static_cast<std::size_t>(zone_at(seeded.world().depth_at(food.position)))];
     }
     require(slots[0] > slots[1] && slots[1] > slots[2], "Food should become rarer with depth");
+
+    shallow.health = deep.health = 20.0F;
+    shallow.recovery_delay = deep.recovery_delay = 0;
+    Agent swimming = shallow;
+    swimming.velocity = {200.0F, 0.0F};
+    Simulation sun_rest(World{{1000, 1000}, {shallow}});
+    Simulation sun_swim(World{{1000, 1000}, {swimming}});
+    Simulation deep_rest(World{{1000, 1000}, {deep}});
+    sun_rest.step();
+    sun_swim.step(Vec2{900, 200});
+    deep_rest.step();
+    require(near(controlled(sun_rest).health - 20, 3.3 / 60) &&
+            near(controlled(sun_swim).health - 20, 2.2 / 60) &&
+            near(controlled(deep_rest).health - 20, 2.2 / 60),
+            "Only a resting colony fish in sunlight gets faster recovery");
 }
 
 void hunting_and_fleeing() {
