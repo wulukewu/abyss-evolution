@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 4 模擬最佳化已實作，待作者驗收。** 循序均勻網格（uniform grid）是桌面預設；暴力搜尋（brute force）保留作對照，另可指定執行緒池（thread pool）。見 [效能實驗](docs/PERFORMANCE.md)、[驗收狀態](docs/ROADMAP.md#phase-4-驗證紀錄) 與 [既有 Linux 遊戲截圖](docs/ROADMAP.md#phase-31-驗證紀錄)。
+**目前進度：Phase 4 模擬最佳化已驗收（PASS_WITH_LIMITS），下一階段 Phase 5 玩法及視覺體驗。** 循序均勻網格（uniform grid）是桌面預設；暴力搜尋（brute force）保留作對照，另可指定執行緒池（thread pool）。見 [效能實驗](docs/PERFORMANCE.md)、[驗收狀態](docs/ROADMAP.md#phase-4-驗證紀錄) 與 [既有 Linux 遊戲截圖](docs/ROADMAP.md#phase-31-驗證紀錄)。
 
 ## 怎麼玩
 
@@ -38,14 +38,14 @@ ctest --preset headless-release --output-on-failure
 
 ## Apple Silicon macOS：原生建置與試玩
 
-在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install`。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。從乾淨的工作目錄檢出 Phase 4 分支，核對 `git rev-parse HEAD` 輸出與要驗收的 PR 提交相符；使用獨立建置目錄避免沿用舊快取：
+在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install`。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。若要重現 Phase 4 的原始受測版本，從乾淨的工作目錄檢出下列固定提交；使用獨立建置目錄避免沿用舊快取：
 
 ```sh
 (
   set -e
   test "$(uname -m)" = arm64
-  git fetch origin feature/phase-4-simulation-optimization
-  sha=$(git rev-parse FETCH_HEAD)
+  git fetch origin
+  sha=1f8bc41abf88310cb1a90e1abc5c87fb2c1c0483
   git switch --detach "$sha"
   test "$(git rev-parse HEAD)" = "$sha"
   git rev-parse HEAD
