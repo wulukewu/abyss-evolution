@@ -1,0 +1,60 @@
+Normal start: first evolution and distinct food targets (grid, seed 20261130)
+run backend=grid workers=0
+ui 11 tick=0 target=0 breeding=1 points=0
+menu 2 tick=130 survival=0
+ui 9 tick=130 target=0 breeding=1 points=0
+state tick=380 colony=3 fed=8 target=0 intent=0 survival=0 leader=1 hp=68.3084 zone=0 food_orders=2
+
+Normal exploration: alternate seed (brute, seed 73)
+run backend=brute workers=0
+state tick=4 colony=1 fed=0 target=0 intent=0 survival=0 leader=1 hp=53 zone=0 food_orders=0
+state tick=110 colony=1 fed=1 target=0 intent=0 survival=0 leader=1 hp=56.1534 zone=1 food_orders=0
+menu 2 tick=176 survival=0
+ui 9 tick=176 target=0 breeding=1 points=0
+state tick=265 colony=2 fed=4 target=0 intent=0 survival=0 leader=1 hp=61.1134 zone=2 food_orders=0
+
+Moving prey: cooperative demo (grid)
+order attack target=90 tick=24 zoom=0.912507
+bite tick=65 attacker=5 victim=90 damage=21.75
+bite tick=71 attacker=3 victim=90 damage=21.75
+bite tick=75 attacker=4 victim=90 damage=21.75
+bite tick=94 attacker=2 victim=90 damage=21.75
+bite tick=102 attacker=3 victim=90 damage=21.75
+bite tick=125 attacker=2 victim=90 damage=21.75
+bite tick=125 attacker=4 victim=90 damage=21.75
+meal tick=129 eater=2 source=90 energy=14
+meal tick=139 eater=1 source=90 energy=14
+
+Midnight victory demo (grid)
+successor tick=1 leader=2
+ui 9 tick=1 target=0 breeding=0 points=4
+ui 10 tick=1 target=0 breeding=0 points=0
+state tick=723 colony=3 fed=8 target=0 intent=2 survival=720 leader=2 hp=85 zone=2 food_orders=0
+ui 7 tick=771 target=0 breeding=0 points=0
+
+Resized window: 740x540 (grid)
+click x=214 y=371 focused=1 menu=5
+ui 11 tick=0 target=0 breeding=1 points=0
+ui 1 tick=10 target=0 breeding=0 points=0
+ui 2 tick=16 target=0 breeding=0 points=0
+ui 3 tick=16 target=0 breeding=0 points=0
+
+seed=20261130 corridor=2100 strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches
+final_tick=2914 peak_population=8 biters=1 eaters=3 evasion_ticks=989 result=victory regression=pass
+upgrades=2 longest_midnight_streak=720/720 victory_tick=2794 continued_ticks=120
+
+seed=73 corridor=1550 strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches
+final_tick=2430 peak_population=7 biters=2 eaters=3 evasion_ticks=81 result=victory regression=pass
+upgrades=2 longest_midnight_streak=720/720 victory_tick=2310 continued_ticks=120
+
+seed=42 corridor=1680 strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches
+final_tick=3185 peak_population=6 biters=2 eaters=3 evasion_ticks=734 result=extinction regression=fail
+upgrades=2 longest_midnight_streak=235/720 victory_tick=0 continued_ticks=0
+
+seed=20261130 corridor=1900 strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches
+final_tick=3246 peak_population=8 biters=1 eaters=3 evasion_ticks=838 result=extinction regression=fail
+upgrades=2 longest_midnight_streak=0/720 victory_tick=0 continued_ticks=0
+
+seed=20261130 corridor=600 strategy=shallow-plankton/metabolism+adaptation/ordered-hunt/scavenge/regroup-dive/share-deep-patches
+final_tick=3350 peak_population=8 biters=1 eaters=3 evasion_ticks=245 result=victory regression=pass
+upgrades=2 longest_midnight_streak=720/720 victory_tick=3230 continued_ticks=120

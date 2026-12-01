@@ -493,6 +493,17 @@ int main(int argc, char** argv) try {
                           << static_cast<int>(point.y) << ' ' << known_prey->health << '\n';
             }
             if (const Agent* leader = simulation.leader()) {
+                std::array<std::size_t, Simulation::player_limit> food_orders{};
+                std::size_t distinct_orders = 0;
+                for (const Agent& member : simulation.world().agents) {
+                    if (member.colony == player_colony && member.food_target &&
+                        simulation.world().valid_food_target(*member.food_target)) {
+                        const auto end = food_orders.begin() + distinct_orders;
+                        if (std::find(food_orders.begin(), end, member.food_target->slot) == end) {
+                            food_orders[distinct_orders++] = member.food_target->slot;
+                        }
+                    }
+                }
                 if (demo == Demo::none) {
                     std::optional<Vector2> nearest;
                     double distance = 290.0 * 290.0;
@@ -516,7 +527,8 @@ int main(int argc, char** argv) try {
                           << " intent=" << static_cast<int>(simulation.colony_intent())
                           << " survival=" << simulation.progress().midnight_ticks
                           << " leader=" << leader->id << " hp=" << leader->health
-                          << " zone=" << static_cast<int>(zone_at(simulation.world().depth_at(leader->position))) << '\n';
+                          << " zone=" << static_cast<int>(zone_at(simulation.world().depth_at(leader->position)))
+                          << " food_orders=" << distinct_orders << '\n';
             }
         }
         const AgentId hover = visible_menu == Menu::playing && mouse_in_world()

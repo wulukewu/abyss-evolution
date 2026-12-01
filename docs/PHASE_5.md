@@ -44,3 +44,53 @@ Linux `normal`、`combat`、`midnight` 視窗腳本及其截圖均已查看；�
 - 正式 HUD 先提示第一口、繁殖與潛水準備，再在午夜帶顯示符合能量條件的魚數及實際連續時間。領頭數值與全隊平均能量分開，FPS／後端／工作者／耗時只在 F3。首次出生、集結、狩獵及達成目標各有非阻斷提示。
 - 960×600 邏輯畫布等比例置中；滑鼠按同一位置及比例反推，留黑區不接受遊戲操作。原生高 DPI 僅由 raylib 視窗尺度處理，個人 Mac 驗收仍待執行。
 - Linux 實際操作的八組案例通過：主選單、正式開局、多次自然攝食／繁殖及滑鼠選卡、穿越三帶、740×540 的縮放命中與暫停、合作狩獵、撤退、午夜達成及滅絕重開。音訊屬選用，這版維持安靜以優先驗證操作與合作。
+
+## 5F：整合驗證
+
+### 遊戲與回歸
+
+以下為 Ubuntu 24.04 x86_64 容器（GCC 13.3.0、CMake 3.28.3、Ninja 1.11.1）：
+
+| 驗證 | 結果 |
+|---|---|
+| Headless Debug、Release、Linux Desktop Debug | 各 **36/36**。原有功能與兩條正式通關均保留；最佳化後端對照 V0 每刻與每次公開命令。 |
+| ASan／UBSan，含 leak detection | **36/36**，未回報錯誤。 |
+| 獨立 TSan | **3/3**（網格、逐刻等價與執行緒池），已執行案例未回報競態。 |
+| Linux 桌面，Xvfb／Mesa llvmpipe | 11 組：`normal`、`grow`、`explore`、`resize`、`combat`、`orders`、`midnight`、`extinction`、`quick`，額外以 `brute --seed=73` 探索、以 `parallel --workers=4` 正常開局。`grow` 核對同刻兩份有效浮游保留；兩個正式種子實際穿過三帶，替代路線途中用滑鼠選演化。 |
+
+建置與重跑：對 `headless-debug`、`headless-release`、`desktop-debug` 各執行 `cmake --preset <preset>`、`cmake --build --preset <preset>` 與 `ctest --preset <preset> --no-tests=error --output-on-failure`。消毒器使用 [DEVELOPMENT](DEVELOPMENT.md#linux-無圖形消毒器sanitizers) 的旗標，Linux 視窗命令與參數見 [重現說明](DEVELOPMENT.md#linux-真實滑鼠驗證)。
+
+正式開局的無圖形操控使用公開介面，沒有 Demo 供給。兩條勝利後都再存活 120 刻：
+
+| 種子／下潛走廊 | 實際咬中／分食者 | 最終結果 |
+|---|---:|---|
+| `20261130 / 2100`（正式） | 1／3 | 第 2,794 刻勝利 |
+| `73 / 1550`（正式） | 2／3 | 第 2,310 刻勝利 |
+| `42 / 1680`（探索） | 2／3 | 第 3,185 刻滅絕；最長 235／720 刻 |
+| `20261130 / 1900`（探索） | 1／3 | 第 3,246 刻滅絕；未形成合格連續時間 |
+| `20261130 / 600`（探索） | 1／3 | 第 3,230 刻勝利 |
+
+[基準日照帶](evidence/phase-5/baseline-sunlight.png) · [主選單](evidence/phase-5/title.png) · [正式開局族群](evidence/phase-5/sunlight-colony.png) · [正式開局演化](evidence/phase-5/evolution.png) · [暮光帶](evidence/phase-5/twilight.png) · [正式開局午夜帶](evidence/phase-5/midnight-normal.png) · [合作狩獵演示](evidence/phase-5/cooperative-hunt.png) · [深海勝利演示](evidence/phase-5/midnight-victory-demo.png) · [縮放後暫停](evidence/phase-5/resized-pause.png) · [事件摘錄](evidence/phase-5/events.txt)。
+
+桌面完整勝利及續玩用明示 Demo 驗證；正式開局桌面覆蓋成長與探索，完整正式通關則由無圖形驅動程式提供。這些資料沒有替代人工手感與原生 Mac 高 DPI／全螢幕試玩。[Mac 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)仍待作者執行。
+
+### Release 效能抽查
+
+以同一 KVM 客體（Linux 5.15.0-204、Xeon E5-2660 v2、8 vCPU）比較兩版 GCC 13.3 Release（`-O3 -DNDEBUG -ffp-contract=off`）；一分鐘負載 2.59→2.42。Phase 4 使用接受後 `1ae626d` 的程式，Phase 5 核心使用 5C `cb16939`，其後只改桌面及驗證。三種負載、三種後端、每版本五次，共 90 個正式試次。[原始 CSV](evidence/phase-5/release.csv)含各次平均、P95、刻數、人口及摘要。每個階段內後端摘要相同。
+
+| 每刻平均的中位數（µs） | 版本 | Brute | Grid | Parallel（4） |
+|---|---|---:|---:|---:|
+| 正式種子 42（48→71） | 4 → 5 | 209.3 → 184.3 | 87.7 → 109.2 | 207.0 → 184.2 |
+| 均勻 500 | 4 → 5 | 3,733.7 → 3,841.8 | 948.9 → 945.9 | 515.8 → 519.2 |
+| 屍體壓力 100 | 4 → 5 | 626.1 → 663.2 | 500.3 → 482.8 | 315.4 → 321.7 |
+
+正式開局規則改變、摘要不同：Grid 中位數增加約 25%，五次範圍 85.0–142.0 與 74.3–119.4 µs 重疊；P95 中位數 119.0→128.1 µs。此點仍低於每刻預算，但不能把兩版工作量差異及 VM 噪音歸因於單一改動。兩個合成情境跨版本摘要相同，Grid 中位數未見同方向退化。這是核心步進抽查，沒有計入桌面繪製；Phase 4 歷史資料並未重測或改寫。
+
+重現：在乾淨的 Phase 4 `1ae626d` 與目前檢出各執行 Release 預設組態並建置 `abyss_benchmark`，再執行：
+
+```sh
+python3 benchmarks/phase5_compare.py \
+  "$phase4/build/headless-release/abyss_benchmark" \
+  ./build/headless-release/abyss_benchmark \
+  ./build/phase5-release.csv
+```

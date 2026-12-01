@@ -44,3 +44,8 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 - 均勻網格延續提案引用的 Nystrom 空間分割概念。連續格偏移、候選排序、索引時序和工作池均在此專案自行實作；工作池使用標準函式庫的 `std::thread`、mutex 和 condition variable。圖形仍使用固定版本的 raylib，未新增素材。
 - `benchmarks/run_suite.py` 使用 [Python 標準函式庫](https://docs.python.org/3/license.html)（PSF License），執行試次、彙整 CSV 並直接繪製 SVG，未引入第三方 Python 套件。GCC ASan、UBSan 與 TSan 僅用於開發與正確性驗證；效能資料來自無消毒器的 Release。
 - OpenCode 中的 AI 助手協助實作後端、回歸測試、工作池、基準程式、文件與 Linux 驗證。作者於 2026-12-01 同意接受 Phase 4 並繼續，最新個人 Mac 逐項測試日誌未提供。ChatGPT 協助審查程式碼、核對原始 CSV 中位數及 CI log。課程 AI 使用規定仍由作者確認；架構、實驗限制與重跑方式見 [設計](DESIGN.md#phase-4三個執行後端) 與 [效能實驗](PERFORMANCE.md)。
+
+## Phase 5 玩法、美術與協助
+
+- 魚形、海床、光束、視差及選單仍由專案用 raylib 5.5 基元與內建字型繪製；沒有新增第三方素材或音訊依賴。證據 PNG 為 Linux 實際視窗截圖。
+- 比較工具 `benchmarks/phase5_compare.py` 仍只使用 Python 標準函式庫。OpenCode 中的 AI 助手協助玩法、視覺、測試及對照；作者的原生高 DPI、手感與課程規定確認仍由作者驗收。
