@@ -16,6 +16,7 @@ struct ViewState {
     bool hitboxes = false;
     bool developer_info = false;
     std::optional<double> last_tick_ms;
+    std::optional<Vec2> destination;
 };
 
 void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state);

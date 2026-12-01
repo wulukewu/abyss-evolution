@@ -193,6 +193,9 @@ int main(int argc, char** argv) try {
     std::array<bool, 3> introduced{};
     std::optional<abyss::Zone> notice;
     std::uint64_t notice_until = 0;
+    Vector2 previous_mouse = GetMousePosition();
+    std::optional<Vec2> destination;
+    bool cruising = false;
     bool boost_requested = false;
     bool paused = false;
     bool confirm_restart = false;
@@ -229,6 +232,8 @@ int main(int argc, char** argv) try {
         }
         previously_focused = focused;
         const Vector2 mouse = GetMousePosition();
+        const bool moved_mouse = mouse.x != previous_mouse.x || mouse.y != previous_mouse.y;
+        previous_mouse = mouse;
         const Menu menu = current_menu();
         if (menu != Menu::playing || !focused) {
             wait_for_right_release = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
@@ -323,7 +328,18 @@ int main(int argc, char** argv) try {
                     tell(fish && fish->colony == player_colony ? "That fish is in your colony" : "Target out of command range");
                 }
             }
-            const Vector2 aim = GetScreenToWorld2D(mouse, camera);
+            if (!has_mouse) {
+                destination.reset();
+                cruising = false;
+            } else if (moved_mouse || clicked || cruising) {
+                const Vector2 aim = GetScreenToWorld2D(mouse, camera);
+                destination = Vec2{aim.x, aim.y};
+                if (moved_mouse || clicked) {
+                    const float cruise_radius = cruising ? 144.0F : 176.0F;
+                    cruising = length_squared(*destination - simulation.leader()->position) *
+                               camera.zoom * camera.zoom > cruise_radius * cruise_radius;
+                }
+            }
             boost_requested = has_mouse && (boost_requested || IsKeyPressed(KEY_SPACE));
             accumulator += elapsed;
             for (int steps = 0; steps < max_steps_per_frame && accumulator >= step_seconds && simulation.leader() &&
@@ -331,7 +347,7 @@ int main(int argc, char** argv) try {
                 const AgentId previous_leader = simulation.leader()->id;
                 const AgentId previous_target = simulation.attack_target();
                 const bool was_boosting = simulation.boosting();
-                const PlayerInput input{has_mouse ? Vec2{aim.x, aim.y} : simulation.leader()->position,
+                const PlayerInput input{destination.value_or(simulation.leader()->position),
                                         boost_requested, regroup};
                 if (developer_info) {
                     const auto start = std::chrono::steady_clock::now();
@@ -361,6 +377,8 @@ int main(int argc, char** argv) try {
                     }
                 }
                 if (simulation.leader() && simulation.leader()->id != previous_leader) {
+                    destination.reset();
+                    cruising = false;
                     tell("A surviving member is now leading");
                     if (trace) std::cout << "successor tick=" << simulation.tick() << " leader=" << simulation.leader()->id << '\n';
                 }
@@ -368,6 +386,8 @@ int main(int argc, char** argv) try {
                 accumulator -= step_seconds;
             }
         } else {
+            destination.reset();
+            cruising = false;
             accumulator = 0.0;
             boost_requested = false;
         }
@@ -421,7 +441,7 @@ int main(int argc, char** argv) try {
         SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
         draw_frame(simulation, camera, {visible_menu, simulation.tick() < notice_until ? notice : std::nullopt,
             hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes,
-            developer_info, last_tick_ms});
+            developer_info, last_tick_ms, cruising ? std::nullopt : destination});
     }
 } catch (const std::exception& error) {
     std::cerr << "abyss: " << error.what() << '\n';
