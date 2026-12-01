@@ -15,6 +15,13 @@ const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
 
 UiLayout layout(Menu menu, const Simulation& simulation) {
     UiLayout result;
+    if (menu == Menu::title) {
+        result.buttons[result.count++] = {{104, 351, 272, 45}, UiAction::start, "Start game"};
+        result.buttons[result.count++] = {{104, 411, 164, 34}, UiAction::fullscreen,
+            IsWindowFullscreen() ? "Windowed" : "Fullscreen"};
+        result.buttons[result.count++] = {{283, 411, 93, 34}, UiAction::quit, "Quit"};
+        return result;
+    }
     if (menu == Menu::playing) {
         result.buttons[result.count++] = {{24, 223, 134, 30}, UiAction::breed,
             simulation.reproduction_enabled() ? "Breeding: on" : "Breeding: off"};
@@ -46,10 +53,13 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     return result;
 }
 
-bool over_hud(Vector2 mouse) noexcept {
+bool over_hud(Vector2 mouse, bool has_target, bool developer_info) noexcept {
     return CheckCollisionPointRec(mouse, {20, 19, 291, 238}) ||
-           CheckCollisionPointRec(mouse, {656, 19, 288, 282}) ||
-           CheckCollisionPointRec(mouse, {20, 548, 916, 37});
+           CheckCollisionPointRec(mouse, {660, 72, 276, 162}) ||
+           (has_target && CheckCollisionPointRec(mouse, {660, 241, 276, 54})) ||
+           (developer_info && CheckCollisionPointRec(mouse, {660, 22, 276, 44})) ||
+           CheckCollisionPointRec(mouse, {24, canvas_height - 48.0F,
+                                           static_cast<float>(MeasureText(controls_text, 16) + 28), 29});
 }
 
 AgentId pick_fish(const World& world, Vector2 mouse, Camera2D camera) noexcept {
@@ -77,7 +87,9 @@ void draw_buttons(const UiLayout& layout, Vector2 mouse) {
         const Button& button = layout.buttons[index];
         const bool highlighted = &button == hovered;
         const bool down = highlighted && IsMouseButtonDown(MOUSE_BUTTON_LEFT);
-        DrawRectangleRec(button.bounds, down ? Color{25, 88, 85, 255}
+        const bool primary = button.action == UiAction::start;
+        DrawRectangleRec(button.bounds, primary ? (highlighted ? Color{187, 250, 218, 255} : Color{151, 230, 203, 255})
+            : down ? Color{25, 88, 85, 255}
             : highlighted ? Color{27, 66, 78, 255} : Color{15, 43, 58, 255});
         DrawRectangleLinesEx(button.bounds, 1, highlighted ? Color{164, 247, 213, 255} : Color{62, 103, 116, 255});
         const int x = static_cast<int>(button.bounds.x);
@@ -89,7 +101,8 @@ void draw_buttons(const UiLayout& layout, Vector2 mouse) {
         } else {
             const int width = MeasureText(button.title, 16);
             DrawText(button.title, x + (static_cast<int>(button.bounds.width) - width) / 2,
-                     y + (static_cast<int>(button.bounds.height) - 16) / 2, 16, RAYWHITE);
+                     y + (static_cast<int>(button.bounds.height) - 16) / 2, 16,
+                     primary ? Color{8, 39, 48, 255} : RAYWHITE);
         }
     }
 }

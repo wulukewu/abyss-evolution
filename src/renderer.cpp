@@ -24,7 +24,7 @@ Vector2 draw_position(Vec2 position) {
 
 Rectangle camera_view(Camera2D camera) {
     const Vector2 upper_left = GetScreenToWorld2D({0.0F, 0.0F}, camera);
-    return {upper_left.x, upper_left.y, GetScreenWidth() / camera.zoom, GetScreenHeight() / camera.zoom};
+    return {upper_left.x, upper_left.y, canvas_width / camera.zoom, canvas_height / camera.zoom};
 }
 
 void draw_water(const World& world, Rectangle view) {
@@ -33,18 +33,18 @@ void draw_water(const World& world, Rectangle view) {
         const float dark = std::clamp((depth - 0.32F) / 0.58F, 0.0F, 1.0F);
         return ColorLerp(ColorLerp(shallow_water, twilight_water, light), deep_water, dark);
     };
-    const int height = GetScreenHeight();
+    const int height = canvas_height;
     const auto sample = [&](int y) { return water_color((view.y + y * view.height / height) / world.size.y); };
     // Match palette to world depth, even while the viewport straddles a zone.
     for (int top = 0; top < height; top += 30) {
         const int bottom = std::min(top + 30, height);
-        DrawRectangleGradientV(0, top, GetScreenWidth(), bottom - top, sample(top), sample(bottom));
+        DrawRectangleGradientV(0, top, canvas_width, bottom - top, sample(top), sample(bottom));
     }
     const float surface_light = std::clamp(1.0F - view.y / (world.size.y * 0.36F), 0.0F, 1.0F);
     if (surface_light > 0.0F) {
         constexpr float spacing = 208.0F;
         const float drift = std::fmod(view.x * 0.26F, spacing);
-        for (int beam = -1; beam <= GetScreenWidth() / spacing + 1; ++beam) {
+        for (int beam = -1; beam <= canvas_width / spacing + 1; ++beam) {
             const float x = beam * spacing - drift;
             const float width = 20.0F + 7.0F * (beam & 3);
             const float end = std::min(static_cast<float>(height), 115.0F + surface_light * height);
@@ -179,10 +179,10 @@ void draw_fish(const Agent& agent, const EvolutionEffects& evolution, std::uint6
     DrawCircleV(point(0.70F, -0.17F), std::max(0.7F, agent.body_size * 0.045F), RAYWHITE);
 }
 
-void draw_hud(const Agent& player, std::size_t agent_count, bool developer_info) {
+void draw_hud(const Agent& player) {
     DrawRectangle(24, 22, 278, 138, panel);
     DrawRectangle(24, 22, 3, 138, player_color);
-    DrawText("ABYSS: EVOLUTION", 39, 35, 22, text);
+    DrawText("YOUR LEADER", 39, 35, 20, text);
     DrawText(TextFormat("ENERGY  %4.1f", player.energy), 39, 66, 16, text);
     DrawRectangle(39, 87, 244, 5, Color{36, 65, 76, 255});
     DrawRectangle(39, 87, static_cast<int>(244 * player.energy / Simulation::max_energy), 5, player_color);
@@ -192,41 +192,56 @@ void draw_hud(const Agent& player, std::size_t agent_count, bool developer_info)
     DrawText(TextFormat("SIZE  %.1f    FED  %llu", player.body_size,
                         static_cast<unsigned long long>(player.food_eaten)), 39, 136, 16, caption);
 
-    if (!developer_info) {
-        const char* stats = TextFormat("%d FPS  /  %zu AGENTS", GetFPS(), agent_count);
-        const int stats_width = MeasureText(stats, 16);
-        DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
-        DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
-    }
-
-    constexpr const char* controls = "Mouse swim / LMB hunt or clear / Hold RMB regroup / Space boost / Esc pause / F hitboxes / F3 stats";
-    const int controls_width = MeasureText(controls, 16);
-    DrawRectangle(24, GetScreenHeight() - 48, controls_width + 28, 29, panel);
-    DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
+    const int controls_width = MeasureText(controls_text, 16);
+    DrawRectangle(24, canvas_height - 48, controls_width + 28, 29, panel);
+    DrawText(controls_text, 38, canvas_height - 41, 16, text);
 }
 
-void draw_objective(const Progress& progress, bool demo) {
+void draw_objective(const Simulation& simulation, const Agent& leader, bool demo) {
+    const auto& progress = simulation.progress();
+    const auto& world = simulation.world();
+    const float depth = world.depth_at(leader.position);
+    const Zone zone = zone_at(depth);
     constexpr int x = 660;
     DrawRectangle(x, 72, 276, 126, panel);
-    DrawText(demo ? "DEMO SCENARIO" : "PRIMARY OBJECTIVE", x + 13, 84, 16, caption);
+    DrawText(demo ? TextFormat("DEMO  /  %s", zone_parameters(zone).name)
+                  : TextFormat("%s  /  %.0f%%", zone_parameters(zone).name, depth * 100.0F),
+             x + 13, 84, 15, caption);
     if (progress.reached(Milestone::deep_survival)) {
         DrawText("Deep survival achieved", x + 13, 111, 20, player_color);
-        DrawText("Keep exploring the ocean.", x + 13, 142, 16, text);
-    } else {
+        DrawText("The ocean is yours to explore.", x + 13, 145, 15, text);
+        DrawRectangle(x + 13, 177, 249, 3, player_color);
+    } else if (demo || zone == Zone::midnight) {
         DrawText("Survive in Midnight", x + 13, 107, 20, text);
-        DrawText("3 members incl. leader / 26+ energy", x + 13, 136, 14, caption);
+        const auto ready = std::ranges::count_if(world.agents, [&](const Agent& member) {
+            return member.colony == player_colony && member.energy >= Simulation::survival_energy &&
+                zone_at(world.depth_at(member.position)) == Zone::midnight;
+        });
+        DrawText(TextFormat("%td / %zu at %.0f+ energy (incl. you)", ready, Simulation::survival_population,
+                            Simulation::survival_energy), x + 13, 136, 14, caption);
         DrawText(TextFormat("%.1f / %.0f s", progress.midnight_ticks * Simulation::step_seconds,
                             Simulation::survival_ticks * Simulation::step_seconds),
-                 x + 13, 161, 19, player_color);
+                 x + 13, 160, 18, player_color);
+        DrawRectangle(x + 13, 185, 249, 3, Color{44, 78, 96, 255});
+        DrawRectangle(x + 13, 185, 249 * progress.midnight_ticks / Simulation::survival_ticks, 3, player_color);
+    } else {
+        const bool first_food = leader.food_eaten == 0 && simulation.population() == 1;
+        const bool single = simulation.population() == 1;
+        DrawText(first_food ? "Take your first bite" : single ? "Grow your colony" : "Prepare to dive",
+                 x + 13, 109, 20, text);
+        DrawText(first_food ? "Swim into the gold plankton." :
+                 single ? "Keep eating to breed." : "Feed your group before diving.",
+                 x + 13, 139, 15, text);
+        DrawText("Goal: survive deeper as a colony", x + 13, 168, 14, caption);
     }
-    if (progress.latest) {
+    if (progress.latest && !progress.reached(Milestone::deep_survival)) {
         DrawRectangle(x, 206, 276, 28, panel);
         DrawText(milestone_name(*progress.latest), x + 13, 212, 15, text);
     }
 }
 
 void draw_run_overlay(const char* title, const char* message) {
-    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{3, 10, 19, 190});
+    DrawRectangle(0, 0, canvas_width, canvas_height, Color{3, 10, 19, 190});
     DrawRectangle(219, 226, 522, 163, panel);
     DrawRectangle(219, 226, 522, 4, player_color);
     DrawText(title, 244, 250, 34, text);
@@ -234,13 +249,27 @@ void draw_run_overlay(const char* title, const char* message) {
 }
 
 void draw_evolution() {
-    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{3, 10, 19, 195});
+    DrawRectangle(0, 0, canvas_width, canvas_height, Color{3, 10, 19, 195});
     DrawRectangle(183, 132, 594, 340, panel);
     DrawRectangle(183, 132, 594, 4, player_color);
     DrawText("Colony evolution", 211, 153, 30, text);
-    DrawText("World paused. Click a card or press 1-3.", 212, 191, 17, caption);
+    DrawText("Choose one trait. Your whole colony inherits it.", 212, 191, 17, caption);
 }
 
+void draw_title() {
+    DrawRectangleGradientH(0, 0, 660, canvas_height, Color{4, 16, 32, 251}, Color{4, 16, 32, 0});
+    DrawRectangle(104, 126, 43, 2, player_color);
+    DrawText("A COLONY SURVIVAL GAME", 160, 119, 16, caption);
+    DrawTextEx(GetFontDefault(), "ABYSS", {98, 158}, 70, 4.5F, text);
+    DrawTextEx(GetFontDefault(), "E V O L U T I O N", {107, 235}, 23, 2.0F, player_color);
+    DrawText("Start with one fish. Swim, feed and grow a colony.", 104, 291, 16, text);
+    DrawText("Guide with the mouse. Dive when your colony is ready.", 104, 315, 16, caption);
+    DrawText("SUNLIGHT", 790, 194, 14, text);
+    DrawText("TWILIGHT", 790, 303, 14, caption);
+    DrawText("MIDNIGHT", 790, 412, 14, caption);
+    DrawLineEx({774, 202}, {774, 419}, 1, Fade(caption, 0.54F));
+    for (const float y : {202.0F, 311.0F, 420.0F}) DrawCircleV({774, y}, 3.0F, player_color);
+}
 const char* species_name(Species species) {
     switch (species) {
     case Species::reef_swimmer: return "Reef swimmer";
@@ -279,12 +308,13 @@ void draw_fish_feedback(const Agent& agent, bool targeted, bool hovered, bool hi
 
 }  // namespace
 
-void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state) {
+void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,
+                RenderTexture2D canvas, Rectangle viewport) {
     const World& world = simulation.world();
     const Agent* leader = simulation.leader();
     const auto tick = simulation.tick();
     const Rectangle view = camera_view(camera);
-    BeginDrawing();
+    BeginTextureMode(canvas);
     draw_water(world, view);
     BeginMode2D(camera);
     draw_water_marks(view, tick);
@@ -356,21 +386,24 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         draw_fish_feedback(*leader, false, false, state.hitboxes);
     }
     EndMode2D();
-    if (leader) {
-        draw_hud(*leader, world.agents.size(), state.developer_info);
-        const float depth = world.depth_at(leader->position);
-        DrawText(TextFormat("%s  /  %.0f%% depth", zone_parameters(zone_at(depth)).name, depth * 100.0F),
-                 32, 165, 16, text);
+    if (leader && state.menu != Menu::title) {
+        draw_hud(*leader);
+        float colony_energy = 0.0F;
+        for (const Agent& member : world.agents) {
+            if (member.colony == player_colony) colony_energy += member.energy;
+        }
+        DrawText(TextFormat("COLONY %zu  /  %.0f ENERGY AVG", simulation.population(),
+                            colony_energy / simulation.population()), 32, 165, 16, text);
         const char* evolution = simulation.evolution_complete() ? "EVOLVED" :
-            TextFormat("EP %llu", static_cast<unsigned long long>(simulation.evolution_points()));
-        DrawText(TextFormat("COLONY %zu  /  %s  /  BREED %s", simulation.population(), evolution,
-                            simulation.reproduction_enabled() ? "ON" : "OFF"), 32, 183, 16, text);
+            TextFormat("EVOLUTION %llu / %llu", static_cast<unsigned long long>(simulation.evolution_points()),
+                       static_cast<unsigned long long>(Simulation::evolution_cost));
+        DrawText(evolution, 32, 183, 16, caption);
         const char* intent = simulation.regrouping() ? "REGROUP" : simulation.attack_target() ? "ATTACK" : "FORAGE";
         DrawText(intent, 32, 201, 16, player_color);
         if (simulation.boosting()) {
             DrawText("BOOST", 129, 201, 16, player_color);
         }
-        draw_objective(simulation.progress(), state.demo);
+        draw_objective(simulation, *leader, state.demo);
         if (const auto* target = simulation.find_agent(simulation.attack_target())) {
             DrawRectangle(660, 241, 276, 54, panel);
             const bool visible = CheckCollisionCircleRec(draw_position(target->position), target->body_size, view);
@@ -383,11 +416,13 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     if (state.notice && leader) {
         const auto& zone = zone_parameters(*state.notice);
-        DrawRectangle(216, 469, 528, 62, panel);
+        DrawRectangleRec(zone_notice_bounds, panel);
         DrawText(zone.name, 232, 476, 21, text);
         DrawText(zone.description, 232, 504, 16, caption);
     }
-    if (state.menu == Menu::extinct) {
+    if (state.menu == Menu::title) {
+        draw_title();
+    } else if (state.menu == Menu::extinct) {
         draw_run_overlay("Game Over", "Your colony is extinct. Restart with one fish.");
         if (state.demo) {
             DrawText("DEMO SCENARIO", 246, 205, 17, caption);
@@ -399,14 +434,14 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     } else if (state.menu == Menu::evolution) {
         draw_evolution();
     }
-    draw_buttons(layout(state.menu, simulation), GetMousePosition());
+    draw_buttons(layout(state.menu, simulation), state.mouse);
     if (state.menu == Menu::playing) {
         if (const auto* hovered = simulation.find_agent(state.hover); hovered && leader) {
-            const Vector2 mouse = GetMousePosition();
+            const Vector2 mouse = state.mouse;
             const char* label = hovered->colony == player_colony ? "Your colony" :
                 TextFormat("Hunt %s  /  HP %.0f", species_name(hovered->species), hovered->health);
             const int width = MeasureText(label, 15) + 18;
-            const int x = std::min(static_cast<int>(mouse.x) + 13, GetScreenWidth() - width - 8);
+            const int x = std::min(static_cast<int>(mouse.x) + 13, canvas_width - width - 8);
             const int y = std::min(static_cast<int>(mouse.y) + 17, 530);
             DrawRectangle(x, y, width, 24, panel);
             DrawText(label, x + 9, y + 5, 15, text);
@@ -414,12 +449,12 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     if (state.message) {
         const int width = MeasureText(state.message, 17) + 30;
-        const int x = (GetScreenWidth() - width) / 2;
+        const int x = (canvas_width - width) / 2;
         const int y = state.menu == Menu::evolution ? 486 : 404;
         DrawRectangle(x, y, width, 30, panel);
         DrawText(state.message, x + 15, y + 7, 17, player_color);
     }
-    if (state.developer_info) {
+    if (state.developer_info && state.menu != Menu::title) {
         const auto& config = simulation.execution();
         constexpr int x = 660;
         DrawRectangle(x, 22, 276, 44, panel);
@@ -429,6 +464,10 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         DrawText(TextFormat("%d FPS / %zu fish / %s", GetFPS(), world.agents.size(), tick),
                  x + 12, 46, 15, caption);
     }
+    EndTextureMode();
+    BeginDrawing();
+    ClearBackground(deep_water);
+    DrawTexturePro(canvas.texture, {0, 0, canvas_width, -canvas_height}, viewport, {}, 0, WHITE);
     EndDrawing();
 }
 

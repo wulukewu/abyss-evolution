@@ -12,7 +12,7 @@ args=(--trace)
 case "$mode" in
     midnight|extinction) args+=("--demo=$mode") ;;
     combat|orders) args+=(--demo=combat) ;;
-    normal) ;;
+    normal|grow|explore|resize) ;;
     *) exit 2 ;;
 esac
 
@@ -22,7 +22,17 @@ app_pid=$!
 trap 'kill "$app_pid" 2>/dev/null || true' EXIT
 window=$(timeout 5 xdotool search --sync --onlyvisible --name '^Abyss: Evolution$')
 xdotool windowfocus --sync "$window"
-move() { xdotool mousemove --window "$window" "$1" "$2"; }
+width=960 height=600
+move() {
+    local x=$1 y=$2
+    if [[ $width != 960 || $height != 600 ]]; then
+        read -r x y <<< "$(awk -v w="$width" -v h="$height" -v x="$x" -v y="$y" 'BEGIN {
+            s=w/960 < h/600 ? w/960 : h/600
+            print int((w-960*s)/2+x*s+0.5), int((h-600*s)/2+y*s+0.5)
+        }')"
+    fi
+    xdotool mousemove --window "$window" "$x" "$y"
+}
 capture() { xwd -silent -id "$window" -out "$output/$1.xwd"; }
 click() {
     move "$1" "$2"
@@ -57,6 +67,29 @@ frozen() {
     [[ $(grep -c '^state ' "$trace" || true) == "$count" ]]
 }
 
+aim_at_plankton() {
+    local x y
+    read -r _ x y <<< "$(grep '^plankton ' "$trace" | tail -1)"
+    move "$x" "$y"
+}
+
+if [[ $mode == resize ]]; then
+    width=740 height=540
+    xdotool windowsize --sync "$window" "$width" "$height"
+fi
+if [[ $mode == normal || $mode == grow || $mode == explore || $mode == resize ]]; then
+    await '^menu 5 tick=0 '
+    sleep 0.25
+    [[ $(grep -c '^state ' "$trace" || true) == 0 ]]
+    capture title
+    if [[ $mode == resize ]]; then
+        xdotool mousemove --window "$window" 240 12 click 1
+        sleep 0.12
+        ! expect '^ui 11 '
+    fi
+    click 214 371
+    await '^ui 11 tick=0 target=0 '
+fi
 move 480 300
 case "$mode" in
     normal)
@@ -73,11 +106,6 @@ case "$mode" in
         click 76 237
         expect '^ui 1 .*target=0 breeding=1'
         await '^plankton '
-        aim_at_plankton() {
-            local x y
-            read -r _ x y <<< "$(grep '^plankton ' "$trace" | tail -1)"
-            move "$x" "$y"
-        }
         aim_at_plankton
         key space
         await '^boost '
@@ -109,6 +137,42 @@ case "$mode" in
         click 205 237
         click 620 346
         expect '^ui 7 '
+        ;;
+    grow)
+        await '^plankton '
+        for ((step = 0; step < 240; ++step)); do
+            if expect '^menu 2 '; then break; fi
+            aim_at_plankton
+            sleep 0.06
+        done
+        expect '^state .*colony=[2-9].*fed=[1-9]'
+        await '^menu 2 '
+        capture normal-evolution
+        click 440 328
+        expect '^ui 9 '
+        capture normal-colony
+        key q
+        ;;
+    explore)
+        await '^state .*zone=0'
+        move 480 541
+        await '^state .*zone=1'
+        capture twilight
+        await '^state .*zone=2'
+        capture normal-midnight
+        key q
+        ;;
+    resize)
+        await '^state '
+        click 78 237
+        expect '^ui 1 .*target=0 breeding=0'
+        click 205 237
+        await '^menu 1 '
+        frozen
+        capture resized-pause
+        click 291 348
+        expect '^ui 3 .*target=0'
+        key q
         ;;
     midnight)
         await '^successor .*leader=2'

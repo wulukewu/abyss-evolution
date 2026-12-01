@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,14 +17,14 @@
 
 namespace {
 
-constexpr int window_width = 960;
-constexpr int window_height = 600;
 enum class Demo { none, midnight, extinction, combat };
 
 class GameWindow {
 public:
     GameWindow() {
-        InitWindow(window_width, window_height, "Abyss: Evolution");
+        SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI);
+        InitWindow(abyss::canvas_width, abyss::canvas_height, "Abyss: Evolution");
+        SetWindowMinSize(640, 400);
         SetExitKey(KEY_NULL);
     }
 
@@ -37,9 +38,31 @@ public:
     GameWindow& operator=(const GameWindow&) = delete;
 };
 
-abyss::Simulation start_run(Demo demo, abyss::Execution execution) {
+class GameCanvas {
+public:
+    GameCanvas() : target(LoadRenderTexture(abyss::canvas_width, abyss::canvas_height)) {
+        if (!IsRenderTextureValid(target)) throw std::runtime_error("Cannot create the game canvas");
+        SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
+    }
+    ~GameCanvas() { UnloadRenderTexture(target); }
+    GameCanvas(const GameCanvas&) = delete;
+    GameCanvas& operator=(const GameCanvas&) = delete;
+
+    RenderTexture2D target;
+};
+
+Rectangle viewport_for_window() noexcept {
+    const float width = static_cast<float>(std::max(1, GetScreenWidth()));
+    const float height = static_cast<float>(std::max(1, GetScreenHeight()));
+    const float scale = std::min(width / abyss::canvas_width, height / abyss::canvas_height);
+    const float view_width = abyss::canvas_width * scale;
+    const float view_height = abyss::canvas_height * scale;
+    return {(width - view_width) * 0.5F, (height - view_height) * 0.5F, view_width, view_height};
+}
+
+abyss::Simulation start_run(Demo demo, abyss::Execution execution, std::uint32_t seed) {
     if (demo == Demo::none) {
-        return abyss::Simulation(abyss::Simulation::default_seed, execution);
+        return abyss::Simulation(seed, execution);
     }
     using namespace abyss;
     if (demo == Demo::combat) {
@@ -77,7 +100,7 @@ abyss::Simulation start_run(Demo demo, abyss::Execution execution) {
 
 Camera2D initial_camera(const abyss::Simulation& simulation) {
     const auto position = simulation.leader()->position;
-    return {{window_width / 2.0F, window_height / 2.0F}, {position.x, position.y}, 0.0F, 1.0F};
+    return {{abyss::canvas_width / 2.0F, abyss::canvas_height / 2.0F}, {position.x, position.y}, 0.0F, 1.0F};
 }
 
 void follow_player(Camera2D& camera, const abyss::World& world, const abyss::Agent& player,
@@ -99,6 +122,10 @@ abyss::UiAction keyboard_action(abyss::Menu menu) {
     using namespace abyss;
     if (IsKeyPressed(KEY_Q)) return UiAction::quit;
     switch (menu) {
+    case Menu::title:
+        if (IsKeyPressed(KEY_ENTER)) return UiAction::start;
+        if (IsKeyPressed(KEY_ESCAPE)) return UiAction::quit;
+        break;
     case Menu::playing:
         if (IsKeyPressed(KEY_ESCAPE)) return UiAction::pause;
         if (IsKeyPressed(KEY_B)) return UiAction::breed;
@@ -130,9 +157,11 @@ int main(int argc, char** argv) try {
     Demo demo = Demo::none;
     bool trace = false;
     bool developer_info = false;
+    bool quick_start = false;
+    std::optional<std::uint32_t> seed;
     std::optional<Backend> backend;
     std::size_t workers = 0;
-    constexpr auto usage = "Usage: abyss [--demo=midnight|extinction|combat] [--trace] [--dev-info]\n"
+    constexpr auto usage = "Usage: abyss [--quick-start] [--seed=N] [--demo=midnight|extinction|combat] [--trace] [--dev-info]\n"
                            "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n";
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument(argv[index]);
@@ -143,6 +172,18 @@ int main(int argc, char** argv) try {
             trace = true;
         } else if (argument == "--dev-info" && !developer_info) {
             developer_info = true;
+        } else if (argument == "--quick-start" && !quick_start) {
+            quick_start = true;
+        } else if (argument.starts_with("--seed=") && !seed) {
+            std::uint32_t value{};
+            const auto number = argument.substr(7);
+            const auto end = number.data() + number.size();
+            const auto parsed = std::from_chars(number.data(), end, value);
+            if (parsed.ec != std::errc{} || parsed.ptr != end) {
+                std::cerr << usage;
+                return EXIT_FAILURE;
+            }
+            seed = value;
         } else if (argument.starts_with("--backend=") && !backend) {
             backend = parse_backend(argument.substr(10));
             if (!backend) {
@@ -179,7 +220,10 @@ int main(int argc, char** argv) try {
         return EXIT_FAILURE;
     }
 
-    auto simulation = start_run(demo, execution);
+    const GameCanvas canvas;
+    const auto run_seed = seed.value_or(Simulation::default_seed);
+    auto simulation = start_run(demo, execution, run_seed);
+    bool at_title = demo == Demo::none && !quick_start;
     const auto trace_run = [&] {
         const auto& config = simulation.execution();
         if (trace) std::cout << "run backend=" << backend_names[static_cast<std::size_t>(config.backend)]
@@ -212,6 +256,7 @@ int main(int argc, char** argv) try {
         message_until = GetTime() + 2.0;
     };
     const auto current_menu = [&] {
+        if (at_title) return Menu::title;
         if (simulation.game_over()) return Menu::extinct;
         if (confirm_restart) return Menu::restart;
         if (paused) return Menu::paused;
@@ -221,7 +266,7 @@ int main(int argc, char** argv) try {
     SetTargetFPS(60);
     while (!WindowShouldClose()) {
         const bool focused = IsWindowFocused();
-        if (!focused && previously_focused) {
+        if (!focused && previously_focused && !at_title) {
             paused = true;
             confirm_restart = false;
             simulation.clear_player_commands();
@@ -231,9 +276,17 @@ int main(int argc, char** argv) try {
             if (trace) std::cout << "focus lost tick=" << simulation.tick() << " target=0\n";
         }
         previously_focused = focused;
-        const Vector2 mouse = GetMousePosition();
-        const bool moved_mouse = mouse.x != previous_mouse.x || mouse.y != previous_mouse.y;
-        previous_mouse = mouse;
+        const Rectangle viewport = viewport_for_window();
+        const Vector2 raw_mouse = GetMousePosition();
+        const Vector2 mouse{(raw_mouse.x - viewport.x) * canvas_width / viewport.width,
+                            (raw_mouse.y - viewport.y) * canvas_height / viewport.height};
+        const bool moved_mouse = !IsWindowResized() &&
+            (raw_mouse.x != previous_mouse.x || raw_mouse.y != previous_mouse.y);
+        previous_mouse = raw_mouse;
+        if (IsWindowResized()) {
+            destination.reset();
+            cruising = false;
+        }
         const Menu menu = current_menu();
         if (menu != Menu::playing || !focused) {
             wait_for_right_release = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
@@ -243,6 +296,10 @@ int main(int argc, char** argv) try {
         const UiLayout buttons = layout(menu, simulation);
         const Button* hovered_button = buttons.hovered(mouse);
         const bool clicked = focused && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+        if (trace && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            std::cout << "click x=" << static_cast<int>(mouse.x) << " y=" << static_cast<int>(mouse.y)
+                      << " focused=" << focused << " menu=" << static_cast<int>(menu) << '\n';
+        }
         const UiAction action = clicked && hovered_button ? hovered_button->action
             : focused ? keyboard_action(menu) : UiAction::none;
         if (focused && IsKeyPressed(KEY_F)) {
@@ -254,6 +311,12 @@ int main(int argc, char** argv) try {
             if (trace) std::cout << "developer_info=" << developer_info << '\n';
         }
         switch (action) {
+        case UiAction::start:
+            at_title = false;
+            break;
+        case UiAction::fullscreen:
+            ToggleFullscreen();
+            break;
         case UiAction::breed:
             simulation.set_reproduction_enabled(!simulation.reproduction_enabled());
             tell(simulation.reproduction_enabled() ? "Breeding enabled" : "Breeding paused");
@@ -264,7 +327,7 @@ int main(int argc, char** argv) try {
         case UiAction::cancel: confirm_restart = false; break;
         case UiAction::confirm:
             demo = Demo::none;
-            simulation = start_run(demo, execution);
+            simulation = start_run(demo, execution, run_seed);
             last_tick_ms.reset();
             trace_run();
             camera = initial_camera(simulation);
@@ -303,8 +366,9 @@ int main(int argc, char** argv) try {
             ? std::clamp(frame_seconds, 0.0, max_steps_per_frame * step_seconds)
             : 0.0;
         const auto mouse_in_world = [&] {
-            return focused && IsCursorOnScreen() && !over_hud(mouse) &&
-                !(simulation.tick() < notice_until && CheckCollisionPointRec(mouse, {216, 469, 528, 62}));
+            return focused && IsCursorOnScreen() && CheckCollisionPointRec(raw_mouse, viewport) &&
+                !over_hud(mouse, simulation.attack_target() != 0, developer_info) &&
+                !(simulation.tick() < notice_until && CheckCollisionPointRec(mouse, zone_notice_bounds));
         };
         if (menu == Menu::playing && action == UiAction::none && focused) {
             const bool has_mouse = mouse_in_world();
@@ -350,6 +414,8 @@ int main(int argc, char** argv) try {
                 const AgentId previous_leader = simulation.leader()->id;
                 const AgentId previous_target = simulation.attack_target();
                 const bool was_boosting = simulation.boosting();
+                const bool had_offspring = simulation.progress().reached(Milestone::first_birth);
+                const bool had_survived = simulation.progress().reached(Milestone::deep_survival);
                 const PlayerInput input{destination.value_or(simulation.leader()->position),
                                         boost_requested, regroup};
                 if (developer_info) {
@@ -385,6 +451,12 @@ int main(int argc, char** argv) try {
                     tell("A surviving member is now leading");
                     if (trace) std::cout << "successor tick=" << simulation.tick() << " leader=" << simulation.leader()->id << '\n';
                 }
+                if (!had_offspring && simulation.progress().reached(Milestone::first_birth)) {
+                    tell("Your colony can forage. Hold right mouse to gather it.");
+                }
+                if (!had_survived && simulation.progress().reached(Milestone::deep_survival)) {
+                    tell("Your colony made it. Keep exploring freely.");
+                }
                 boost_requested = false;
                 accumulator -= step_seconds;
             }
@@ -394,7 +466,7 @@ int main(int argc, char** argv) try {
             accumulator = 0.0;
             boost_requested = false;
         }
-        if (const auto* leader = simulation.leader()) {
+        if (const auto* leader = simulation.leader(); leader && !at_title) {
             if (current_menu() == Menu::playing) {
                 follow_player(camera, simulation.world(), *leader, simulation.population(), elapsed);
             }
@@ -421,19 +493,30 @@ int main(int argc, char** argv) try {
                           << static_cast<int>(point.y) << ' ' << known_prey->health << '\n';
             }
             if (const Agent* leader = simulation.leader()) {
-                if (demo == Demo::none && leader->food_eaten == 0) {
-                    const auto& food = simulation.world().food;
-                    const auto first = std::ranges::find_if(food, &Food::active);
-                    if (first != food.end()) {
-                        const auto point = GetWorldToScreen2D({first->position.x, first->position.y}, camera);
-                        std::cout << "plankton " << static_cast<int>(point.x) << ' ' << static_cast<int>(point.y) << '\n';
+                if (demo == Demo::none) {
+                    std::optional<Vector2> nearest;
+                    double distance = 290.0 * 290.0;
+                    for (const Food& food : simulation.world().food) {
+                        const double squared = length_squared(food.position - leader->position);
+                        if (!food.active() || squared >= distance) continue;
+                        const auto point = GetWorldToScreen2D({food.position.x, food.position.y}, camera);
+                        if (CheckCollisionPointRec(point, {0, 0, canvas_width, canvas_height}) &&
+                            !over_hud(point, simulation.attack_target() != 0, developer_info) &&
+                            !(simulation.tick() < notice_until && CheckCollisionPointRec(point, zone_notice_bounds))) {
+                            distance = squared;
+                            nearest = point;
+                        }
+                    }
+                    if (nearest) {
+                        std::cout << "plankton " << static_cast<int>(nearest->x) << ' ' << static_cast<int>(nearest->y) << '\n';
                     }
                 }
                 std::cout << "state tick=" << last_trace << " colony=" << simulation.population()
                           << " fed=" << leader->food_eaten << " target=" << simulation.attack_target()
                           << " intent=" << static_cast<int>(simulation.colony_intent())
                           << " survival=" << simulation.progress().midnight_ticks
-                          << " leader=" << leader->id << " hp=" << leader->health << '\n';
+                          << " leader=" << leader->id << " hp=" << leader->health
+                          << " zone=" << static_cast<int>(zone_at(simulation.world().depth_at(leader->position))) << '\n';
             }
         }
         const AgentId hover = visible_menu == Menu::playing && mouse_in_world()
@@ -444,7 +527,8 @@ int main(int argc, char** argv) try {
         SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
         draw_frame(simulation, camera, {visible_menu, simulation.tick() < notice_until ? notice : std::nullopt,
             hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes,
-            developer_info, last_tick_ms, cruising ? std::nullopt : destination});
+            developer_info, last_tick_ms, cruising ? std::nullopt : destination, mouse}, canvas.target,
+            viewport_for_window());
     }
 } catch (const std::exception& error) {
     std::cerr << "abyss: " << error.what() << '\n';
