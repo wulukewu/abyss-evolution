@@ -49,7 +49,25 @@ Boids separation, alignment, cohesion use local compatible neighbors; extend wit
 
 Separate portable simulation core from raylib app/renderer and headless CLI. CMake builds tests and benchmarks without graphics dependencies. Initial baseline uses exhaustive neighbor search O(N²). Uniform Grid indexes current positions and checks all relevant cells then exact distance and relationship; grid neighbor sets must match brute force. Expected O(N+Nk) only under linear index build, bounded cell visits and efficient access; dense cases remain quadratic. Keep brute-force mode for verification and benchmarks. Consider spatial hashing only when evidence warrants.
 
-Future optimization: reusable std-library worker pool, without per-tick thread creation. Each tick: capture input/current immutable state → build grid → compute disjoint next slots and per-worker interaction events → barrier → validate/order/resolve events → commit and swap buffers. Workers cannot resize shared containers or mutate other agents. Preserve the combat batch and unique resource identity, and compare same-environment results with an explicit tolerance policy. Cross-platform bitwise equality is not promised.
+Future optimization: reusable std-library worker pool, without per-tick thread creation. Each tick: capture input/current immutable state → build grid → compute disjoint next slots and per-worker interaction events → barrier → validate/order/resolve events → commit and swap buffers. Workers cannot resize shared containers or mutate other agents. Preserve the combat batch and unique resource identity. Same-toolchain comparisons follow the exact matching contract below; cross-platform bitwise equality is not promised.
+
+### Phase 4A：循序參考與平行化順序約束
+
+以 `Simulation::step()` 的循序暴力搜尋（sequential brute-force oracle）為對照。`N` 為魚數、`F` 為浮游食物槽、`C` 為既有屍體，以下是目前的最壞成本與裁決規則：
+
+| 階段 | 搜尋與成本 | 等價實作必須保留 |
+|---|---|---|
+| 移動前：威脅、獵物、群游 | `steering.cpp` 全表找威脅／獵物並累加狩獵分離；`boids.cpp` 另掃相容鄰居，皆 `O(N²)` | 威脅／獵物半徑用 `<`、同距保留低 ID；群游用 `<=`、只計同種同族，鄰居浮點累加順序仍按 ID |
+| 移動前：覓食意圖 | `steering.cpp` 掃浮游槽與屍體，`O(N(F+C))` | 浮游同分取先出現的槽；屍體只有分數嚴格更低才取代，屍體同分留容器中較早者；保留只影響游向 |
+| 移動後：咬擊 | `combat.cpp` 每位攻擊者最多一個目標，以 ID 二分查找再做 `geometry.cpp` 的相對掃掠；`O(N + A log N)`，`A` 為候選攻擊者 | 使用同一刻的前後姿態（1 或 8 段）；按攻擊者 ID 累加傷害，決定全批命中後才扣 HP，允許互殺 |
+| 扣血後：浮游食物 | `Simulation::update_food()` 掃每槽、活躍槽掃 `N`；`O(F+F_active×N)` | 移動後、成長前、存活魚的身體接觸；按中心距離及低 ID 選贏家，裁決完所有槽才成長；重生當刻不可吃 |
+| 浮游成長後：屍體 | `resources.cpp` 每次分食後重掃魚群，`O(C+N(C+B)+N)`，`B` 為當刻取食口數且 `B≤N` | 先到期再按屍體容器順序（不保證是 source ID 順序）處理，每口按能量、距離、ID 競爭；消耗同一預算，份額會改個體能量、體型與冷卻；新屍體下一刻才可食用 |
+
+軟保留（soft reservation）是刻內的讀寫相依：先計入所有當前有效的己方舊目標，再按 ID 對每條魚扣自己的舊保留、評估新選擇，若選了有效的浮游槽才加回。當前處理者看到的是前面魚的**新**保留與後面魚的**舊**保留；中途離開覓食、選屍體或由玩家手動操控的魚也要扣舊保留。用整刻固定的計數、在工作者間鎖住計數，或先截斷成每魚前幾名，都可能選出不同目標。
+
+後續可平行準備唯讀候選、威脅決策及與保留數無關的力量，但按 ID 以相同評分與走訪順序完成一次中央分配；再讓各工作者只寫自己的 `next[i]` 和局部聲明。移動後經同步點按原先階段收集與裁決，尤其不可在扣 HP 前定浮游贏家、在浮游成長前定屍體接觸。再生 RNG、出生分配 ID、淘汰及發布（current/next 交換）仍由中央處理；不能讓工作者保留跨刻的索引或指標。這是後續方案，本輪未拆分更新或加入網格／執行緒。
+
+後續先逐刻比對候選集合與必要順序、有序事件及其贏家、完整提交狀態、領頭與進度。同工具鏈下要求順序、事件與狀態精確一致，不能用容差放過不同贏家。涵蓋格邊界與半徑端點、重疊／同分、失效食物世代、前後魚保留競爭、多魚咬擊／互殺、旋轉掃掠與重疊屍體。效能比較在同機 Release、相同輸入及固定推進刻數下比較 V0 循序暴力、V1 循序網格及 V2 平行網格；先量遊戲上限內 25／50／100 隻的均勻、聚集、單格極端，以及 48 具屍體壓力情境，記候選數、重掃數、平均與 P95。超過遊戲人口上限只用明示合成工作負載。Phase 4A 未量測速度。
 
 Developer overlay: FPS, agent count, worker count, tick time; optional phase times and memory. Optional profiling-driven SoA/SIMD/cache tuning, not necessary for first playable build. No Linux kernel modifications, dedicated server, GPU compute or network protocol needed. User-space performance analysis is a learning goal.
 

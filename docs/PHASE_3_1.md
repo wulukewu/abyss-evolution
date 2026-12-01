@@ -1,6 +1,6 @@
 # Phase 3.1 — Gameplay & Interaction Refinement
 
-Status: approved direction (2026-11-30), implemented and [verified on Linux](ROADMAP.md#phase-31-驗證紀錄); native macOS playtest and owner acceptance pending.
+Status: approved direction (2026-11-30), implemented and [verified on Linux](ROADMAP.md#phase-31-驗證紀錄). Owner playtest accepted the direction with remaining polish deferred; two native macOS playthrough regressions are tracked in [Phase 4A](PHASE_4A.md).
 Base: PR #3 at f33273b8357c9bdb60ddf4de22b5e4998aca967e, after Phase 3 implementation. Continue on the same PR/branch, do not merge it or start Phase 4. This document supersedes conflicting Phase 3 prototype rules, not the submitted project's overall scope.
 
 ## Goal and player feedback
