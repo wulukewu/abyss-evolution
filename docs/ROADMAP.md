@@ -127,9 +127,18 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 
 ## Phase 4 驗證紀錄
 
-基底 `a9e036bafb84ec515b5d879098877e5e307d5125`（PR #3 合併後）。4B 基準／診斷 `ae01cd4`、4C 循序網格 `9516b7f`、4D 工作池 `99b6837`、4E 等價測試 `cb0215a`、4F 實驗腳本／結果 `cc45f82`／`cbf9ad6`。`ed51aa2` 將工作池改為 libc++ 也能使用的 `std::thread`，並驗證跨格的浮游食物成長影響同刻屍體接觸；4G 提供桌面參數與 F3 資訊。所有變更留在 `feature/phase-4-simulation-optimization` 供驗收。
+基底 `a9e036bafb84ec515b5d879098877e5e307d5125`（PR #3 合併後）。4B 基準／診斷 `ae01cd4`、4C 循序網格 `9516b7f`、4D 工作池 `99b6837`、4E 等價測試 `cb0215a`、4F 實驗腳本與首輪結果 `cc45f82`／`cbf9ad6`、4G 桌面參數與 F3 資訊 `acd40be`。`ed51aa2` 將工作池改為 libc++ 也能使用的 `std::thread`，補測跨格的浮游食物成長如何影響同刻屍體接觸；提交的效能數據以此版工作池重跑。所有變更留在 `feature/phase-4-simulation-optimization` 供驗收。
 
-- 兩條正式路線保留原 seed 與下潛座標，`grid`、`parallel` 逐刻與同一執行檔的 `brute` 比較世界、控制、事件和亂數；三後端各須完成勝利並繼續存活 120 刻。
+| 驗證 | 實際結果與命令 |
+|---|---|
+| Linux Headless Debug／Release | Ubuntu 22.04.5 x86_64 VM／GCC 11.4.0，各 **36/36**。以 `cmake --preset <preset>`、`cmake --build --preset <preset>`、`ctest --preset <preset> --no-tests=error --output-on-failure`，其中 `<preset>` 為 `headless-debug` 或 `headless-release`。 |
+| ASan／UBSan | 同一 VM，含 leak detection，**36/36**，未回報錯誤。依 [消毒器指令](DEVELOPMENT.md#linux-無圖形消毒器sanitizers) 執行。 |
+| 獨立 TSan | 同一 VM，**3/3**（網格、逐刻等價、工作池），未回報競態；涵蓋已執行案例。依同一節 TSan 指令與 `-L '^optimization$'` 執行。 |
+| Linux Desktop Debug | Ubuntu 24.04 x86_64 容器／GCC 13.3.0／CMake 3.28.3／Ninja 1.11.1，離線使用固定 raylib 5.5 源碼。以 `cmake --preset desktop-debug`、`cmake --build --preset desktop-debug` 及 `ctest --preset desktop-debug --no-tests=error --output-on-failure`（容器另指定建置目錄與 raylib 快取），**36/36**。 |
+| Linux Xvfb 操作 | `tests/linux_gui.sh`：預設網格的 `normal`／`midnight`／`extinction`／`combat`／`orders` 全通過；暴力及 4-worker 平行各重跑正式開局，覆蓋 F3、攝食、加速、暫停與重開保留後端。另以 `--dev-info` 啟動平行滅絕演示並成功重開。見 [重現指令](DEVELOPMENT.md#linux-真實滑鼠驗證) 及 [開發者資訊畫面](evidence/phase-4/developer-info.png)。 |
+| GitHub hosted CI | 見 [Phase 4 分支檢查](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml?query=branch%3Afeature%2Fphase-4-simulation-optimization)。 |
+
+- 兩條正式路線保留原 seed 與下潛座標，`grid`、`parallel` 逐刻與同一執行檔的 `brute` 比較世界、控制、事件和亂數；三後端各完成勝利並繼續存活 120 刻。Linux Release 的兩條路線分別於 2,485、2,283 刻達成。
 - 29 組工作負載、790 個 Release 計時試次和 158 個獨立診斷試次。原始正式開局循序網格最快，作為桌面預設；高密度保留退化案例。參見 [實驗與限制](PERFORMANCE.md)、[原始試次](evidence/phase-4/trials.csv) 及 [圖表](evidence/phase-4/speedup.svg)。
 - 作者自己的原生 macOS 操作仍為 **PENDING**。使用 [Mac 驗收清單](../README.md#apple-silicon-macos原生建置與試玩)；CI 只驗建置及無視窗 CTest。Phase 5 手感和平衡仍待 Phase 4 驗收。
 
