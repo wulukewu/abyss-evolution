@@ -1,0 +1,34 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
+
+namespace abyss {
+
+enum class Backend { brute, grid, parallel };
+inline constexpr std::array<std::string_view, 3> backend_names{"brute", "grid", "parallel"};
+
+struct Execution {
+    Backend backend = Backend::brute;
+    float cell_size = 128.0F;
+    std::size_t workers = 0;
+    // Larger limits are explicit benchmark configurations; the game uses 100.
+    std::size_t population_limit = 100;
+};
+
+enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, carcass, population, other, count };
+inline constexpr std::array<std::string_view, static_cast<std::size_t>(Phase::count)> phase_names{
+    "index", "steering", "threat", "boids", "forage", "movement", "combat", "plankton", "carcass", "population", "other"
+};
+
+struct TickProfile {
+    std::array<std::uint64_t, phase_names.size()> nanoseconds{};
+    std::uint64_t neighbor_candidates = 0;
+    std::uint64_t threat_candidates = 0;
+    std::uint64_t forage_candidates = 0;
+    std::uint64_t contact_candidates = 0;
+};
+
+}  // namespace abyss

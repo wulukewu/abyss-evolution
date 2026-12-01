@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abyss/execution.hpp"
 #include "abyss/geometry.hpp"
 #include "abyss/ocean.hpp"
 #include "abyss/vec2.hpp"
@@ -39,6 +40,7 @@ struct EvolutionEffects {
     float depth_stress = 1.0F;
     float birth_threshold = 86.0F;
     float birth_cost = 36.0F;
+    bool operator==(const EvolutionEffects&) const = default;
 };
 
 [[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
@@ -98,12 +100,14 @@ struct BiteEvent {
     AgentId attacker;
     AgentId victim;
     float damage;
+    bool operator==(const BiteEvent&) const = default;
 };
 
 struct ScavengeEvent {
     AgentId eater;
     AgentId source;
     float energy;
+    bool operator==(const ScavengeEvent&) const = default;
 };
 
 [[nodiscard]] float max_health(const Agent& agent) noexcept;
@@ -187,11 +191,14 @@ public:
     static constexpr float survival_energy = 26.0F;
     static constexpr std::uint32_t survival_ticks = 12 * 60;
 
-    explicit Simulation(std::uint32_t seed = default_seed);
-    explicit Simulation(World world, std::uint32_t seed = default_seed);
+    explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
+    explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
 
     void step(std::optional<Vec2> player_target = std::nullopt);
-    void step(const PlayerInput& input);
+    void step(const PlayerInput& input, TickProfile* profile = nullptr);
+    [[nodiscard]] const Execution& execution() const noexcept { return execution_; }
+    [[nodiscard]] bool same_state(const Simulation& other) const;
+    [[nodiscard]] std::uint64_t digest() const;
     [[nodiscard]] std::uint64_t tick() const noexcept;
     [[nodiscard]] const World& world() const noexcept;
     [[nodiscard]] const Agent* leader() const noexcept;
@@ -227,15 +234,16 @@ private:
     };
     void resolve_combat();
     void recover_health() noexcept;
-    void update_carcasses();
+    void update_carcasses(TickProfile* profile);
     void earn_evolution(std::size_t points) noexcept;
-    void update_food();
+    void update_food(TickProfile* profile);
     void update_population();
     void replenish_population();
     void update_leader() noexcept;
     void update_progress() noexcept;
 
     World world_;
+    Execution execution_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> neighbors_;
     std::vector<FoodAward> food_awards_;

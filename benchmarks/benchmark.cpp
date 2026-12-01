@@ -1,0 +1,150 @@
+#include "abyss/simulation.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <iomanip>
+#include <iostream>
+#include <numeric>
+#include <random>
+#include <stdexcept>
+
+namespace {
+using namespace abyss;
+using Clock = std::chrono::steady_clock;
+
+template<class T>
+T number(std::string_view text, T low, T high) {
+    T value{};
+    const auto end = text.data() + text.size();
+    const auto result = std::from_chars(text.data(), end, value);
+    if (result.ec != std::errc{} || result.ptr != end || !(value >= low && value <= high)) {
+        throw std::invalid_argument("Numeric argument out of range");
+    }
+    return value;
+}
+
+World fixture(std::string_view distribution, unsigned count, std::uint32_t seed) {
+    World world{{2400, 1800}, {}};
+    std::mt19937 random(seed);
+    const auto sample = [&] { return static_cast<float>(random() >> 8) * 0x1p-24F; };
+    const auto point = [&]() -> Vec2 {
+        const float x = sample();
+        const float y = sample();
+        if (distribution == "dense" || distribution == "carcasses") return {1160 + 45*x, 670 + 45*y};
+        if (distribution == "clustered") {
+            const float cx = sample() < 0.5F ? 620.0F : 1700.0F;
+            const float cy = sample() < 0.5F ? 420.0F : 1150.0F;
+            return {cx + 220*x, cy + 220*y};
+        }
+        return {20 + 2360*x, 20 + 1760*y};
+    };
+    for (unsigned i = 0; i < count; ++i) {
+        const auto species = i == 0 ? Species::reef_swimmer : Species::schooling_fish;
+        const auto& traits = species_parameters(species);
+        Agent agent{i + 1, species, point(), {}, i == 0 ? 92.0F : 42.0F, traits.initial_size};
+        agent.colony = i == 0 ? player_colony : schooling_colony;
+        world.agents.push_back(agent);
+    }
+    for (int i = 0; i < 235; ++i) {
+        // Keep plankton away from the carcass pile so it remains an active competitor.
+        world.food.push_back({distribution == "carcasses" ? Vec2{20 + 2360*sample(), 20 + 450*sample()} : point()});
+    }
+    if (distribution == "carcasses") {
+        for (unsigned i = 0; i < Simulation::carcass_limit; ++i) {
+            world.carcasses.push_back({count + i + 1, hunter_colony, point(), 12, 120});
+        }
+    }
+    return world;
+}
+
+void accumulate(TickProfile& sum, const TickProfile& tick) {
+    for (std::size_t i = 0; i < sum.nanoseconds.size(); ++i) sum.nanoseconds[i] += tick.nanoseconds[i];
+    sum.neighbor_candidates += tick.neighbor_candidates;
+    sum.threat_candidates += tick.threat_candidates;
+    sum.forage_candidates += tick.forage_candidates;
+    sum.contact_candidates += tick.contact_candidates;
+}
+}
+
+int main(int argc, char** argv) try {
+    if (argc != 10 && argc != 11) {
+        std::cerr << "Usage: abyss_benchmark BACKEND DISTRIBUTION AGENTS WORKERS CELL WARMUP TICKS TRIALS SEED [profile]\n";
+        return 2;
+    }
+    const auto backend = std::string_view(argv[1]);
+    const auto found = std::ranges::find(backend_names, backend);
+    if (found == backend_names.end()) throw std::invalid_argument("Unknown backend");
+    const std::string_view distribution = argv[2];
+    if (distribution != "normal" && distribution != "uniform" && distribution != "clustered" &&
+        distribution != "dense" && distribution != "carcasses") {
+        throw std::invalid_argument("Unknown distribution");
+    }
+    const auto count = number<unsigned>(argv[3], 0, 10000);
+    const auto workers = number<std::size_t>(argv[4], 0, 64);
+    const auto cell = static_cast<float>(number<unsigned>(argv[5], 1, 4096));
+    const auto warm = number<unsigned>(argv[6], 0, 100000);
+    const auto ticks = number<unsigned>(argv[7], 1, 100000);
+    const auto trials = number<unsigned>(argv[8], 1, 1000);
+    const auto seed = number<std::uint32_t>(argv[9], 0, UINT32_MAX);
+    const bool profile = argc == 11 && std::string_view(argv[10]) == "profile";
+    if ((argc == 11 && !profile) || ((count == 0) != (distribution == "normal"))) {
+        throw std::invalid_argument("Only normal uses AGENTS=0; optional mode must be profile");
+    }
+    const Execution execution{static_cast<Backend>(found - backend_names.begin()), cell, workers,
+                              std::max<std::size_t>(count, Simulation::world_limit)};
+    std::vector<PlayerInput> inputs;
+    for (unsigned i = 0; i < warm + ticks; ++i) {
+        // A predetermined controller in both modes; no backend-dependent steering input.
+        inputs.push_back({Vec2{1050.0F + static_cast<float>((i * 7) % 270),
+                               380.0F + static_cast<float>((i * 3) % 185)}, false, i % 97 < 10});
+    }
+    std::cout << "backend,distribution,requested_agents,initial_agents,final_agents,world_w,world_h,food_slots,"
+                 "initial_carcasses,workers,cell_size,warmup_ticks,measured_ticks,trial,seed,mode,mean_ns,p95_ns,"
+                 "ticks_per_second,digest,neighbor_candidates,threat_candidates,forage_candidates,contact_candidates";
+    for (auto phase : phase_names) std::cout << ',' << phase << "_ns";
+    std::cout << '\n' << std::setprecision(10);
+    for (unsigned trial = 1; trial <= trials; ++trial) {
+        Simulation simulation = count ? Simulation(fixture(distribution, count, seed), seed, execution)
+                                      : Simulation(seed, execution);
+        const auto initial = simulation.world().agents.size();
+        const auto carcasses = simulation.world().carcasses.size();
+        TickProfile total;
+        std::vector<double> elapsed;
+        elapsed.reserve(ticks);
+        for (unsigned i = 0; i < warm + ticks; ++i) {
+            while (!simulation.evolution_options().empty()) {
+                if (!simulation.choose_upgrade(simulation.evolution_options().front())) {
+                    throw std::runtime_error("Upgrade rejected");
+                }
+            }
+            if (i < warm) {
+                simulation.step(inputs[i]);
+            } else {
+                TickProfile detail;
+                const auto start = Clock::now();
+                simulation.step(inputs[i], profile ? &detail : nullptr);
+                const auto finish = Clock::now();
+                elapsed.push_back(std::chrono::duration<double, std::nano>(finish - start).count());
+                if (profile) accumulate(total, detail);
+            }
+            if (simulation.tick() != i + 1) throw std::runtime_error("Run stalled or colony went extinct");
+        }
+        std::ranges::sort(elapsed);
+        const double mean = std::accumulate(elapsed.begin(), elapsed.end(), 0.0) / ticks;
+        const double p95 = elapsed[(95ULL*ticks + 99) / 100 - 1];
+        const auto& world = simulation.world();
+        std::cout << backend << ',' << distribution << ',' << count << ',' << initial << ',' << world.agents.size()
+                  << ',' << world.size.x << ',' << world.size.y << ',' << world.food.size() << ',' << carcasses
+                  << ',' << simulation.execution().workers << ',' << cell << ',' << warm << ',' << ticks << ',' << trial
+                  << ',' << seed << ',' << (profile ? "profile" : "timing") << ',' << mean << ',' << p95 << ','
+                  << 1'000'000'000.0 / mean << ',' << simulation.digest() << ',' << total.neighbor_candidates << ','
+                  << total.threat_candidates << ',' << total.forage_candidates << ',' << total.contact_candidates;
+        for (auto value : total.nanoseconds) std::cout << ',' << value;
+        std::cout << '\n';
+    }
+    return 0;
+} catch (const std::exception& error) {
+    std::cerr << "abyss_benchmark: " << error.what() << '\n';
+    return 1;
+}

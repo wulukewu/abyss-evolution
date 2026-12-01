@@ -16,6 +16,7 @@ struct Steering {
 [[nodiscard]] Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexcept;
 [[nodiscard]] Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
                                            const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
-                                           std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors);
+                                           std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors,
+                                           TickProfile* profile);
 
 }  // namespace abyss

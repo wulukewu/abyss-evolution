@@ -1,6 +1,7 @@
 #include "abyss/simulation.hpp"
 
 #include "steering.hpp"
+#include "profiling.hpp"
 
 #include <algorithm>
 #include <array>
@@ -172,16 +173,20 @@ float depth_stress(Species species, float depth_fraction) noexcept {
     return (pressure + outside_tolerance * 5.0F) * parameters.depth_resistance;
 }
 
-Simulation::Simulation(std::uint32_t seed) : Simulation(seeded_world(seed), seed) {}
+Simulation::Simulation(std::uint32_t seed, Execution execution) : Simulation(seeded_world(seed), seed, execution) {}
 
-Simulation::Simulation(World world, std::uint32_t seed)
-    : world_(std::move(world)), respawn_random_(seed ^ 0x9e3779b9u) {
+Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
+    : world_(std::move(world)), execution_(execution), respawn_random_(seed ^ 0x9e3779b9u) {
+    if (execution.backend != Backend::brute || execution.workers != 0 ||
+        execution.population_limit < world_limit || execution.population_limit > 10000) {
+        throw std::invalid_argument("Unsupported simulation execution configuration");
+    }
     if (!is_finite(world_.size) || world_.size.x <= 0.0F || world_.size.y <= 0.0F) {
         throw std::invalid_argument("World dimensions must be finite and positive");
     }
 
     std::ranges::sort(world_.agents, {}, &Agent::id);
-    if (world_.agents.size() > world_limit || population() > player_limit) {
+    if (world_.agents.size() > execution_.population_limit || population() > player_limit) {
         throw std::invalid_argument("Initial population exceeds the population limits");
     }
     AgentId previous_id = 0;
@@ -247,17 +252,17 @@ Simulation::Simulation(World world, std::uint32_t seed)
     }
     next_id_ = std::max(next_id_, static_cast<std::uint64_t>(previous_carcass) + 1);
     world_.carcasses.reserve(carcass_limit);
-    world_.agents.reserve(world_limit);
-    next_agents_.reserve(world_limit);
-    neighbors_.reserve(world_limit);
-    food_awards_.reserve(world_limit);
-    bites_.reserve(world_limit);
-    damage_.reserve(world_limit);
+    world_.agents.reserve(execution_.population_limit);
+    next_agents_.reserve(execution_.population_limit);
+    neighbors_.reserve(execution_.population_limit);
+    food_awards_.reserve(execution_.population_limit);
+    bites_.reserve(execution_.population_limit);
+    damage_.reserve(execution_.population_limit);
     reservations_.resize(world_.food.size());
-    scavenges_.reserve(world_limit);
+    scavenges_.reserve(execution_.population_limit);
 }
 
-void Simulation::update_food() {
+void Simulation::update_food(TickProfile* profile) {
     food_awards_.assign(next_agents_.size(), {});
     for (Food& food : world_.food) {
         const Zone zone = zone_at(world_.depth_at(food.position));
@@ -271,6 +276,7 @@ void Simulation::update_food() {
 
         std::size_t winner = next_agents_.size();
         double best_distance = std::numeric_limits<double>::infinity();
+        if (profile) profile->contact_candidates += next_agents_.size();
         // 依 ID 由小到大檢查；距離相等時保留先找到的個體。
         for (std::size_t index = 0; index < next_agents_.size(); ++index) {
             const Agent& agent = next_agents_[index];
@@ -318,7 +324,7 @@ void Simulation::update_population() {
     auto players = static_cast<std::size_t>(std::ranges::count(next_agents_, player_colony, &Agent::colony));
 
     const std::size_t parent_count = next_agents_.size();
-    for (std::size_t index = 0; index < parent_count && next_agents_.size() < world_limit; ++index) {
+    for (std::size_t index = 0; index < parent_count && next_agents_.size() < execution_.population_limit; ++index) {
         Agent& parent = next_agents_[index];
         const bool is_player = parent.colony == player_colony;
         const auto& parameters = species_parameters(parent.species);
@@ -335,7 +341,7 @@ void Simulation::update_population() {
             std::ranges::count_if(next_agents_, [&](const Agent& agent) {
                 return agent.colony != player_colony && agent.species == parent.species;
             }) >= static_cast<std::ptrdiff_t>(limit->ceiling);
-        if (!is_player && (species_full || next_agents_.size() - players >= world_limit - player_limit)) {
+        if (!is_player && (species_full || next_agents_.size() - players >= execution_.population_limit - player_limit)) {
             continue;
         }
 
@@ -366,7 +372,7 @@ void Simulation::replenish_population() {
         return;
     }
     for (const auto& group : wild_populations) {
-        if (next_agents_.size() - players >= world_limit - player_limit ||
+        if (next_agents_.size() - players >= execution_.population_limit - player_limit ||
             next_id_ > std::numeric_limits<AgentId>::max()) {
             break;
         }
@@ -391,10 +397,12 @@ void Simulation::step(std::optional<Vec2> player_target) {
     step(PlayerInput{player_target});
 }
 
-void Simulation::step(const PlayerInput& input) {
+void Simulation::step(const PlayerInput& input, TickProfile* profile) {
+    if (profile) *profile = {};
     if (game_over() || !evolution_options().empty()) {
         return;
     }
+    PhaseTimer prepare(profile, Phase::other);
     const Agent* controlled = leader();
     next_agents_.resize(world_.agents.size());
     regroup_ = input.regroup;
@@ -419,6 +427,7 @@ void Simulation::step(const PlayerInput& input) {
         boost_cooldown_ = 48;
     }
     constexpr float dt = static_cast<float>(step_seconds);
+    prepare.finish();
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
@@ -429,15 +438,18 @@ void Simulation::step(const PlayerInput& input) {
         const bool boost = current.id == leader_id_ && boosting();
         const float speed_limit = parameters.max_speed * effects.speed * (boost ? 1.58F : 1.0F);
         Steering steering{{}, Behavior::wander};
+        PhaseTimer steer_time(profile, Phase::steering);
         if (current.id != leader_id_) {
             steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered,
-                                            reservations_, neighbors_);
+                                            reservations_, neighbors_, profile);
         } else if (boost && (!input.target || !is_finite(*input.target) ||
                              length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
             steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
         } else if (input.target) {
             steering.acceleration = player_steering(current, *input.target, speed_limit);
         }
+        steer_time.finish();
+        PhaseTimer movement(profile, Phase::movement);
         Agent next = current;
         next.behavior = steering.behavior;
         next.bite_target = current.id == leader_id_ && ordered ? ordered->id : steering.bite_target;
@@ -485,12 +497,24 @@ void Simulation::step(const PlayerInput& input) {
         next_agents_[index] = next;
     }
 
-    resolve_combat();
-    update_food();
-    update_carcasses();
+    {
+        PhaseTimer combat(profile, Phase::combat);
+        resolve_combat();
+    }
+    {
+        PhaseTimer plankton(profile, Phase::plankton);
+        update_food(profile);
+    }
+    {
+        PhaseTimer carcass(profile, Phase::carcass);
+        update_carcasses(profile);
+    }
+    PhaseTimer population(profile, Phase::population);
     recover_health();
     update_population();
     replenish_population();
+    population.finish();
+    PhaseTimer publish(profile, Phase::other);
     world_.agents.swap(next_agents_);
     const AgentId previous_leader = leader_id_;
     update_leader();
