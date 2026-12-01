@@ -114,6 +114,7 @@ struct ScavengeEvent {
     AgentId eater;
     AgentId source;
     float energy;
+    Vec2 position{};
     bool operator==(const ScavengeEvent&) const = default;
 };
 
@@ -151,6 +152,7 @@ struct Food {
 
 struct Carcass {
     static constexpr float max_radius = 15.0F;
+    static constexpr float max_share = 14.0F;
     static constexpr std::uint32_t lifetime = 12 * 60;
     AgentId source;
     ColonyId colony;

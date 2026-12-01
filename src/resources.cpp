@@ -50,7 +50,7 @@ void Simulation::update_carcasses(TickProfile* profile) {
             if (!winner) {
                 break;
             }
-            const float energy = std::min({14.0F, carcass.energy, max_energy - winner->energy});
+            const float energy = std::min({Carcass::max_share, carcass.energy, max_energy - winner->energy});
             carcass.energy -= energy;
             winner->energy += energy;
             winner->body_size = std::min(species_parameters(winner->species).max_body_size,
@@ -58,7 +58,7 @@ void Simulation::update_carcasses(TickProfile* profile) {
             winner->feed_cooldown = 27;
             winner->fed_ticks = 16;
             ++winner->food_eaten;
-            scavenges_.push_back({winner->id, carcass.source, energy});
+            scavenges_.push_back({winner->id, carcass.source, energy, carcass.position});
             if (!carcass.rewarded && winner->colony == player_colony) {
                 earn_evolution(1);
                 carcass.rewarded = true;

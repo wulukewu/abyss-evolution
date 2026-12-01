@@ -18,7 +18,7 @@ UiLayout layout(Menu menu, const Simulation& simulation, bool picking_prey, bool
     if (menu == Menu::title) {
         result.buttons[result.count++] = {{104, 351, 272, 45}, UiAction::start, "Start game"};
         result.buttons[result.count++] = {{104, 411, 164, 34}, UiAction::fullscreen,
-            IsWindowFullscreen() ? "Windowed" : "Fullscreen"};
+            IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ? "Windowed" : "Fullscreen"};
         result.buttons[result.count++] = {{283, 411, 93, 34}, UiAction::quit, "Quit"};
         return result;
     }
