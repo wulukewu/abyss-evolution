@@ -1,17 +1,17 @@
 # Roadmap and acceptance gates
 
-Phases 0–2 are accepted. The owner played the Phase 3.1 revision and deferred remaining gameplay polish to Phase 5. The [Phase 4A baseline fix](PHASE_4A.md) is in [Draft PR #3](https://github.com/wulukewu/abyss-evolution/pull/3), awaiting native macOS retest. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–3.1 and 4A are accepted with recorded limits. The owner played Phase 3.1 and deferred further gameplay polish to Phase 5. On 2026-12-01 the owner authorized proceeding without another personal Mac retest after the [Phase 4A baseline fix](PHASE_4A.md) passed native macOS hosted CI. Phase 4 optimization is next. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
 | 0 | Proposal/design | Submitted proposal | COMPLETE (user reported) |
 | 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac native build and window smoke test; build docs and CI | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked) |
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked; owner reports successful native run) |
-| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | Gameplay direction accepted with reservations; technical baseline preflight pending |
-| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | Owner playtest acceptable, polish deferred; original Mac build had two playthrough failures |
-| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | PASS_WITH_LIMITS — Linux, emulated ARM64 and native macOS CI passed; owner Mac retest pending |
-| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
-| 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
+| 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | ACCEPTED — PASS_WITH_LIMITS; gameplay refinement and baseline see 3.1/4A |
+| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | ACCEPTED — owner playtest acceptable, polish deferred; original Mac failures addressed in 4A |
+| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
+| 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | NEXT |
+| 5 | Gameplay Polish & Visual Experience | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
@@ -118,6 +118,12 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 - `bb72a47` 確認融合乘加（FMA）可重現兩條原版滅絕；統一捨入政策後，Linux Debug、Release、ASan／UBSan、Desktop Debug 和模擬 ARM64／Clang／libc++ Release 各 **29/29**。兩條原路線仍須完整通關。
 - Phase 4A 的 [hosted CI](https://github.com/wulukewu/abyss-evolution/actions/runs/46558876524) 已實際執行：Ubuntu **29/29**，原生 macOS 15.8.2 arm64／AppleClang 17 **29/29**，兩條通關測試皆過；作者自己的 Mac 重測待確認。
 - [對照實驗、命令與限制](PHASE_4A.md) · [循序基準與軟保留設計](DESIGN.md#phase-4a循序參考與平行化順序約束) · [Mac 重測](../README.md#apple-silicon-macos原生建置與試玩)。
+
+### Owner acceptance (2026-12-01)
+
+- Owner accepts Phase 3.1 gameplay as adequate, not fully satisfying; postpone gameplay feel, combat readability, cooperation tuning, difficulty, exploration and visual polish to Phase 5.
+- Phase 4A FMA diagnosis and compiler policy accepted based on agent-reported controlled experiments, Linux tests and verified successful native macOS arm64 hosted CI. Original Mac failures remain historical evidence. Personal M4 Pro retest is deferred at the owner's request, not recorded as a pass.
+- Phase 3/3.1/4A accepted as the sequential reference. Phase 4 must retain the reference, original gameplay and floating-point policy, sequential reservation semantics and two normal-start playthroughs. Require same-build equivalence tests before performance claims. The owner will revisit native GUI/functional checks at a later integrated checkpoint.
 
 ## Course demo requirements (L10 p.6)
 
