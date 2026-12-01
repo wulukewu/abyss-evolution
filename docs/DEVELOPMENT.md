@@ -13,7 +13,7 @@ main = accepted checkpoints. Phase 3 uses `feature/phase-3-core-gameplay`; the o
 ## 建置約定
 
 - `headless-debug`、`headless-release`、`desktop-debug` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。
-- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough` 與 `abyss` 連結；只有後者連結 raylib。各預設都由 CTest 執行測試，未註冊測試也會以錯誤離開。
+- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough` 與 `abyss` 連結；只有後者連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
 Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
@@ -63,6 +63,17 @@ ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
   UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
   ctest --test-dir build/headless-sanitize --output-on-failure
 ```
+
+## 測試與跨平台重現契約
+
+| 類型 | 入口 | 保證與限制 |
+|---|---|---|
+| 確定性功能測試 | `ctest --preset headless-debug -L '^functional$'` | 明確的接觸、事件裁決、繁殖、演化等測試配置；`seeded_sampling` 另鎖定正式世界與再生流的一組座標哨點。 |
+| 同平台重播（replay regression） | `ctest --preset headless-debug -L '^replay$'` | 同一執行檔、種子、固定刻與操作序列，提交的世界、里程碑與 EP 每刻必須精確相同。 |
+| 正式開局通關回歸 | `ctest --preset headless-debug -L '^playthrough$'` | 同樣保留 `20261130 / X=2100` 和 `73 / X=1550`。正常出生、繁殖、兩次演化、實際狩獵與分食、午夜帶完整目標並再存活 120 刻；只比必要里程碑與結果，不硬鎖通關刻數。 |
+| 探索性種子／策略 | `./build/headless-release/abyss_playthrough <seed> <corridor-x>` | 探索難度及策略敏感性，記錄勝利、逾時與滅絕；負面結果保留為觀測，探索樣本不納入預期通關的 CTest。 |
+
+GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。`std::mt19937`、分布類型、種子與抽樣順序不變。不同標準函式庫未受標準保證會永遠採用相同浮點映射，各平台的三角函式與完整逐刻狀態也可能不同；通關回歸驗遊戲結果，同工具鏈的未來最佳化對照仍須保留明確的事件與提交順序。實驗過程見 [Phase 4A](PHASE_4A.md)。
 
 ## Performance
 

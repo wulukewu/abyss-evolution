@@ -1,6 +1,6 @@
 # Roadmap and acceptance gates
 
-Phases 0–2 are accepted. The owner identified interaction, combat and cooperation issues in the Phase 3 prototype; the Phase 3.1 revision is ready for owner review in [Draft PR #3](https://github.com/wulukewu/abyss-evolution/pull/3). See the [approved specification](PHASE_3_1.md). The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–2 are accepted. The owner played the Phase 3.1 revision and deferred remaining gameplay polish to Phase 5. The [Phase 4A baseline fix](PHASE_4A.md) is in [Draft PR #3](https://github.com/wulukewu/abyss-evolution/pull/3), awaiting native macOS retest. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
@@ -8,8 +8,8 @@ Phases 0–2 are accepted. The owner identified interaction, combat and cooperat
 | 1 | Foundation | CMake targets and presets; core builds without raylib; headless test via CTest; graphical smoke build on Linux if dependencies present; Mac native build and window smoke test; build docs and CI | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked) |
 | 2 | Playable prototype | Mouse steering, fixed-step world, camera, food, schooling/Boids, basic NPCs, brute-force baseline; deterministic fixture tests; owner can play and feed | ACCEPTED — PASS_WITH_LIMITS (hosted CI blocked; owner reports successful native run) |
 | 3 | Gameplay | Three seamless zones, predator/prey, energy, reproduction toggle, shared evolution choices, regroup/boost, succession, milestones and sustained survival/defeat; automated scenarios and owner playtest | Gameplay direction accepted with reservations; technical baseline preflight pending |
-| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | Owner playtest acceptable, polish deferred; macOS 26/28, two playthrough failures unresolved |
-| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain meaningful portable regression and establish sequential reference; no optimization until evidence is reviewed | NEXT — required before Phase 4 optimization |
+| 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | Owner playtest acceptable, polish deferred; original Mac build had two playthrough failures |
+| 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | PASS_WITH_LIMITS — Linux and emulated ARM64 verified; native Mac retest pending |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | PENDING |
 | 5 | Polish | Readable procedural creatures, zone transitions, HUD, pause/restart, debug overlay, visual and control verification on Mac | PENDING |
 | 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
@@ -108,10 +108,15 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 ### Owner playtest and Phase 4 baseline preflight
 
 - Owner reports the revised gameplay is acceptable, but not fully satisfying; defer further gameplay feel, combat pacing, cooperation tuning and balance to Phase 5 rather than reopening the full design now.
-- Owner reports macOS CTest summary at Phase 3.1 review: 7.94 s total, tests 27 normal_playthrough and 28 alternate_playthrough FAILED; other 26 tests inferred passing from the summary. Detailed failure logs, exact toolchain and cause remain unverified. Linux 28/28 is agent-reported, hosted CI blocked. Do not claim Mac 28/28.
+- 作者提供原生 macOS `f93c695` 的兩條通關失敗日誌：皆完成演化、狩獵／分食後在午夜階段滅絕，分別為第 5,475、6,973 刻。其餘 26 項依前次摘要推定通過；新版仍待重跑。
 - Investigate on existing PR #3 before accepting the technical baseline. Compare initial seeded world, RNG/distributions, trajectory and failure predicate; do not assume library differences without evidence. Preserve strict deterministic fixture rules and complete normal-start gameplay regression. If stochastic route viability is platform-sensitive, distinguish deterministic scenario/replay contracts from exploratory balance outcomes, with independently justified portable fixtures and actual successful normal-start evidence on target platforms. Do not disable tests, lower victory conditions, silently mark expected failures, cherry-pick seeds or add platform-specific gameplay rules merely to obtain green tests.
 - Keep gameplay changes narrow. Sequential soft food reservations currently depend on stable ID ordering and updated reservations within the tick; explicitly preserve that semantic in Phase 4 (separate ordered allocation if necessary), not just parallelize the existing loop. Combat simultaneous damage, carcass budgets, stable IDs and event order must remain unchanged unless a documented correctness fix is accepted.
 - PR #3 stays open pending the baseline check and owner review. No optimization or merge in this preflight. Phase 5 should revisit player experience with integrated playtests, not only visual polish.
+
+### Phase 4A 驗證結果
+
+- `bb72a47` 確認融合乘加（FMA）可重現兩條原版滅絕；統一捨入政策後，Linux Debug、Release、ASan／UBSan、Desktop Debug 和模擬 ARM64／Clang／libc++ Release 各 **29/29**。兩條原路線仍須完整通關。
+- [對照實驗、命令與限制](PHASE_4A.md) · [循序基準與軟保留設計](DESIGN.md#phase-4a循序參考與平行化順序約束) · [Mac 重測](../README.md#apple-silicon-macos原生建置與試玩)。
 
 ## Course demo requirements (L10 p.6)
 

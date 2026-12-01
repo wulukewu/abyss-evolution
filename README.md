@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 3.1 — 玩法與操作調整（Gameplay & Interaction Refinement），待作者重新驗收。** 從一隻魚開始覓食、繁殖與演化，指揮族群狩獵或撤退，再帶牠們下潛。見 [Linux 截圖與驗證紀錄](docs/ROADMAP.md#phase-31-驗證紀錄)。
+**目前進度：Phase 4A — 最佳化前基準檢查（Baseline Preflight），待新版 macOS 重測。** Phase 3.1 玩法已試玩；剩餘手感與平衡留到 Phase 5。見 [基準驗證](docs/PHASE_4A.md) 與 [Linux 遊戲截圖](docs/ROADMAP.md#phase-31-驗證紀錄)。
 
 ## 怎麼玩
 
@@ -36,27 +36,32 @@ ctest --preset headless-release --output-on-failure
 
 ## Apple Silicon macOS：原生建置與試玩
 
-在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install`。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。請使用乾淨的專案工作目錄；以下鎖定 Phase 3.1 驗收的程式碼提交：
+在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install`。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。以下以 PR 最新文件配對固定的 Phase 4A 程式碼提交，檢出後本機 README 可能仍是舊版。請使用乾淨的工作目錄；自訂建置目錄避免沿用舊快取：
 
 ```sh
-git fetch origin feature/phase-3-core-gameplay
-git switch --detach 80c6b3267b3cdb17669499f242fd770a781f0d7e
-git rev-parse HEAD
-sw_vers
-uname -m
-xcode-select -p
-c++ --version
-cmake --version
-ninja --version
-cmake --preset desktop-debug
-cmake --build --preset desktop-debug
-ctest --preset desktop-debug --output-on-failure
-file build/desktop-debug/abyss
-./build/desktop-debug/abyss
-echo $?
+(
+  set -e
+  test "$(uname -m)" = arm64
+  sha=bb72a4717738e139184ef0a8e147d0ee406c8fc9
+  git fetch origin feature/phase-3-core-gameplay
+  git switch --detach "$sha"
+  test "$(git rev-parse HEAD)" = "$sha"
+  git rev-parse HEAD
+  sw_vers
+  xcode-select -p
+  c++ --version
+  cmake --version
+  ninja --version
+  cmake --preset desktop-debug -B build/macos-phase4a
+  cmake --build build/macos-phase4a --parallel 4
+  file build/macos-phase4a/abyss
+  ctest --test-dir build/macos-phase4a --no-tests=error --output-on-failure
+)
 ```
 
-確認 `uname -m` 與 `file` 顯示 `arm64`，預期 CTest 28/28。若曾用 Rosetta 建置，請使用乾淨的原生建置目錄。若回歸路線失敗，請記下 CTest 輸出的種子、結局與編譯器版本。
+確認 `uname -m` 與 `file` 顯示 `arm64`，預期 CTest 29/29，包含 `seeded_sampling` 與原本兩條通關回歸。若只想確認這三項或保留通關刻數，即使成功也顯示日誌：`ctest --test-dir build/macos-phase4a -R '^(seeded_sampling|normal_playthrough|alternate_playthrough)$' -V`。
+
+Phase 3.1 的畫面與操作已由作者試玩；需要再次核對視窗時，以 `./build/macos-phase4a/abyss` 啟動並參考以下清單。
 
 1. 正常開局沿右側金點攝食，確認體型、EP 與族群增加。點 **Breeding**、用 **Space** 加速，左鍵點水面不得加速。演化選單出現時先等數秒確認魚群與能量停住，再點一張卡片，確認只選到一次。
 2. 領頭正在游動時，把游標從水域移到左上操作面板：領頭應減速，不會轉向追游標。點 **Pause／Resume**，確認魚群、能量與深海計時均停住；在暫停選單點 **Restart**，先點 **Cancel**，再確認重開回到單魚與零 EP。帶著族群穿越暮光、午夜兩個邊界，觀察逃生、右鍵集結與放開後的覓食。
@@ -64,9 +69,9 @@ echo $?
 4. `midnight`：原領頭死亡後，三隻存活魚接手。依序點 **Metabolism**、**Depth adaptation**，讓游標留在領頭附近並按住右鍵約 12 秒；確認達成後仍可游動。`extinction`：點 **Restart** 從 Game Over 回到單魚、零 EP。三個場景都標示 `DEMO SCENARIO`；額外核對 **Q** 與視窗關閉各以 `0` 結束。
 
 ```sh
-./build/desktop-debug/abyss --demo=midnight
-./build/desktop-debug/abyss --demo=extinction
-./build/desktop-debug/abyss --demo=combat
+./build/macos-phase4a/abyss --demo=midnight
+./build/macos-phase4a/abyss --demo=extinction
+./build/macos-phase4a/abyss --demo=combat
 ```
 
 ## Ubuntu：選擇性建置圖形版
@@ -87,7 +92,7 @@ ctest --preset desktop-debug --output-on-failure
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress}.cpp`：獨立模擬核心 `abyss_core`。
 - `src/{main,renderer,ui}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加及繪製。
-- `tests/simulation_test.cpp`：26 個核心案例，包含掃掠、協作、資源競爭、同種子重播與 3,600 刻動態人口檢查。`tests/playthrough.cpp`：兩條已註冊的正式開局通關路線。`tests/linux_gui.sh`：Linux 實際滑鼠操作與截圖。
+- `tests/simulation_test.cpp`：26 個功能案例與 1 個同平台重播，包含掃掠、協作、資源競爭、亂數座標哨點與 3,600 刻動態人口檢查。`tests/playthrough.cpp`：兩條正式開局通關回歸。`tests/linux_gui.sh`：Linux 實際滑鼠操作與截圖。
 - [正式提案](docs/proposal.pdf) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
 完整的早期設計討論另見 [專案筆記](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)（可能需要私人儲存庫權限）。
