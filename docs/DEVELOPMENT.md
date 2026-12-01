@@ -8,7 +8,7 @@ Ubuntu 與原生 macOS 的套件、建置及執行步驟見 [README](../README.m
 
 ## Git workflow
 
-main = accepted checkpoints. Phase 3 uses `feature/phase-3-core-gameplay`; the owner fetches the same commit on Mac, tests, reviews, and merges. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach <reviewed-commit-sha>` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture.
+main = accepted checkpoints. Phase 4 uses `feature/phase-4-simulation-optimization`; the owner reviews each gate and may explicitly defer a personal Mac retest if suitable automated native evidence exists. No permanent dev branch necessary initially. Prefer `git pull --ff-only` on main. Review branch via `git fetch origin` and `git switch --detach <reviewed-commit-sha>` in clean checkout; use local branch for edits, avoid simultaneous edits on agent branch. Never copy built binaries between OS/architecture.
 
 ## 建置約定
 
@@ -16,7 +16,7 @@ main = accepted checkpoints. Phase 3 uses `feature/phase-3-core-gameplay`; the o
 - `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough` 與 `abyss` 連結；只有後者連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
-Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
+Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Phase 3/3.1/4A accepted on 2026-12-01 after native macOS arm64 and Linux hosted CI passed; owner deferred personal M4 Pro retest. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
 
 ## 核心資料與更新順序
 
