@@ -2,6 +2,7 @@
 
 #include "steering.hpp"
 #include "profiling.hpp"
+#include "thread_pool.hpp"
 
 #include <algorithm>
 #include <array>
@@ -174,10 +175,14 @@ float depth_stress(Species species, float depth_fraction) noexcept {
 }
 
 Simulation::Simulation(std::uint32_t seed, Execution execution) : Simulation(seeded_world(seed), seed, execution) {}
+Simulation::~Simulation() = default;
+Simulation::Simulation(Simulation&&) noexcept = default;
+Simulation& Simulation::operator=(Simulation&&) noexcept = default;
 
 Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     : world_(std::move(world)), execution_(execution), respawn_random_(seed ^ 0x9e3779b9u) {
-    if ((execution.backend != Backend::brute && execution.backend != Backend::grid) || execution.workers != 0 ||
+    if ((execution.backend != Backend::brute && execution.backend != Backend::grid && execution.backend != Backend::parallel) ||
+        (execution.backend != Backend::parallel && execution.workers != 0) || execution.workers > 64 ||
         execution.population_limit < world_limit || execution.population_limit > 10000) {
         throw std::invalid_argument("Unsupported simulation execution configuration");
     }
@@ -265,6 +270,14 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     damage_.reserve(execution_.population_limit);
     reservations_.resize(world_.food.size());
     scavenges_.reserve(execution_.population_limit);
+    if (execution_.backend == Backend::parallel) {
+        if (execution_.workers == 0) {
+            execution_.workers = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+        }
+        wild_indices_.reserve(execution_.population_limit);
+        worker_scratch_.resize(execution_.workers);
+        pool_ = std::make_unique<ThreadPool>(execution_.workers);
+    }
 }
 
 void Simulation::update_food(TickProfile* profile) {
@@ -444,7 +457,8 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         carcass_grid_.rebuild(world_.carcasses);
         grids = {&agents_grid_, &food_grid_, &carcass_grid_};
     }
-    for (std::size_t index = 0; index < world_.agents.size(); ++index) {
+    const auto update = [&](std::size_t index, std::vector<std::size_t>& neighbors,
+                            std::vector<std::size_t>& scratch, TickProfile* local_profile) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
         const auto& effects = effects_for(current);
@@ -454,10 +468,11 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         const bool boost = current.id == leader_id_ && boosting();
         const float speed_limit = parameters.max_speed * effects.speed * (boost ? 1.58F : 1.0F);
         Steering steering{{}, Behavior::wander};
-        PhaseTimer steer_time(profile, Phase::steering);
+        PhaseTimer steer_time(local_profile, Phase::steering);
         if (current.id != leader_id_) {
             steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered,
-                                            reservations_, neighbors_, candidates_, grids, profile);
+                current.colony == player_colony ? std::span<const unsigned>(reservations_) : std::span<const unsigned>{},
+                neighbors, scratch, grids, local_profile);
         } else if (boost && (!input.target || !is_finite(*input.target) ||
                              length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
             steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
@@ -465,7 +480,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             steering.acceleration = player_steering(current, *input.target, speed_limit);
         }
         steer_time.finish();
-        PhaseTimer movement(profile, Phase::movement);
+        PhaseTimer movement(local_profile, Phase::movement);
         Agent next = current;
         next.behavior = steering.behavior;
         next.bite_target = current.id == leader_id_ && ordered ? ordered->id : steering.bite_target;
@@ -511,6 +526,42 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             --next.fed_ticks;
         }
         next_agents_[index] = next;
+    };
+    if (pool_) {
+        wild_indices_.clear();
+        // Only the player colony uses soft reservations. Preserve its ID order
+        // and process wild agents independently against the same current snapshot.
+        for (std::size_t index = 0; index < world_.agents.size(); ++index) {
+            if (world_.agents[index].colony == player_colony) update(index, neighbors_, candidates_, profile);
+            else wild_indices_.push_back(index);
+        }
+        if (profile) {
+            for (auto& scratch : worker_scratch_) scratch.profile = {};
+        }
+        PhaseTimer dispatch(profile, Phase::dispatch);
+        pool_->run(wild_indices_.size(), [&](std::size_t worker, std::size_t begin, std::size_t end) {
+            auto& scratch = worker_scratch_[worker];
+            for (std::size_t i = begin; i < end; ++i) {
+                update(wild_indices_[i], scratch.neighbors, scratch.candidates, profile ? &scratch.profile : nullptr);
+            }
+        });
+        dispatch.finish();
+        if (profile) {
+            for (const auto& scratch : worker_scratch_) {
+                const auto& stats = scratch.profile;
+                for (std::size_t i = 0; i < stats.nanoseconds.size(); ++i) {
+                    profile->nanoseconds[i] += stats.nanoseconds[i];
+                }
+                profile->neighbor_candidates += stats.neighbor_candidates;
+                profile->threat_candidates += stats.threat_candidates;
+                profile->forage_candidates += stats.forage_candidates;
+                profile->contact_candidates += stats.contact_candidates;
+            }
+        }
+    } else {
+        for (std::size_t index = 0; index < world_.agents.size(); ++index) {
+            update(index, neighbors_, candidates_, profile);
+        }
     }
 
     {

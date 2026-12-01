@@ -3,10 +3,12 @@ project(AbyssEvolution LANGUAGES CXX)
 
 option(ABYSS_BUILD_GAME "Build the raylib desktop application" OFF)
 set(CMAKE_CXX_EXTENSIONS OFF)
+find_package(Threads REQUIRED)
 
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
-    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp)
+    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp)
+target_link_libraries(abyss_core PRIVATE Threads::Threads)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
 # Separate multiply/add rounding is part of the sequential reference.

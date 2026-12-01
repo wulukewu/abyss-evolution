@@ -18,9 +18,11 @@ struct Execution {
     std::size_t population_limit = 100;
 };
 
-enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, carcass, population, other, count };
+enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, carcass, population, other,
+                   dispatch, count };
 inline constexpr std::array<std::string_view, static_cast<std::size_t>(Phase::count)> phase_names{
-    "index", "steering", "threat", "boids", "forage", "movement", "combat", "plankton", "carcass", "population", "other"
+    "index", "steering", "threat", "boids", "forage", "movement", "combat", "plankton", "carcass", "population", "other",
+    "dispatch"
 };
 
 struct TickProfile {
