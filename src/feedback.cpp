@@ -6,9 +6,13 @@ namespace abyss {
 
 void CombatFeedback::add(Feedback event) {
     for (auto& cue : cues_) {
-        if (cue.cue == event.cue && cue.subject == event.subject && event.tick - cue.tick <= 9) {
-            cue.amount += event.amount;
-            cue.position = event.position;
+        if (cue.cue == event.cue && cue.subject == event.subject && event.tick - cue.tick < lifetime) {
+            if (event.tick - cue.tick <= 9) {
+                cue.amount += event.amount;
+                cue.position = event.position;
+            } else {
+                cue = event;
+            }
             return;
         }
     }
