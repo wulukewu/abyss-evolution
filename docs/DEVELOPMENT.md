@@ -13,7 +13,7 @@ main = accepted checkpoints. Phase 4 uses `feature/phase-4-simulation-optimizati
 ## 建置約定
 
 - `headless-debug`、`headless-release`、`desktop-debug` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。
-- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough` 與 `abyss` 連結；只有後者連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
+- `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough`、`abyss_optimization_tests`、`abyss_benchmark` 和桌面 `abyss` 連結；只有桌面版連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
 Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Phase 3/3.1/4A accepted on 2026-12-01 after native macOS arm64 and Linux hosted CI passed; owner deferred personal M4 Pro retest. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
@@ -24,7 +24,7 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 每次 `Simulation::step()` 固定推進 1/60 秒：
 
-1. 取 `PlayerInput`（游向、加速、集結）與狩獵 ID。以當前姿態及食物為唯讀資料，領頭手動操控；跟隨魚依威脅、狩獵、集結或覓食決定方向，群游仍用暴力鄰居搜尋。食物保留由上一刻有效的 `(slot, generation)` 開始，按 ID 逐一移除舊保留並加入新保留。這是確定性的意圖分配，接觸競爭不受保留影響。移動、扣代謝／加速成本及冷卻都寫入下一刻陣列。
+1. 取 `PlayerInput`（游向、加速、集結）與狩獵 ID。以當前姿態及食物為唯讀資料，領頭手動操控；跟隨魚依威脅、狩獵、集結或覓食決定方向，群游使用各後端的候選搜尋。食物保留由上一刻有效的 `(slot, generation)` 開始，按 ID 逐一移除舊保留並加入新保留。這是確定性的意圖分配，接觸競爭不受保留影響。移動、扣代謝／加速成本及冷卻都寫入下一刻陣列；`parallel` 的工作者僅處理野生魚的這個階段。
 2. `combat.cpp` 以兩個姿態的相對運動判定每隻攻擊者至多一個有效咬擊，操作者按 ID 檢查，先扣各自咬擊能量及設定冷卻，再一次套用所有 HP 傷害。代謝後已飢餓歸零者不參與；被本批咬死者仍可留下原本有效的咬擊。`geometry.cpp` 在朝向固定時將相對線段與固定膠囊比較；有旋轉時以最短轉角的八段嘴部弦線與各段中點的獵物朝向近似。急轉的擦邊接觸可能有誤差，沒有實體推擠。
 3. `update_food()` 依移動後、成長前的活體接觸分配浮游食物，再結算能量、成長與 EP。食物再生時提高世代，下一刻才可取食。`resources.cpp` 先處理既有屍體的期限及有限份額，再按新死亡的 ID 建立屍體，因此新屍體下一刻才可吃。屍體 ID 永不轉移給其他魚；屍體池滿時略過新屍體。有效咬擊沒有直接能量獎勵。
 4. 存活者恢復 HP；移除死亡個體，存活父母按 ID 繁殖，最後才補充野生族群。新生／補充使用單調增加的 ID，本刻不再參加移動、咬擊或繁殖。
@@ -32,7 +32,7 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 `evolution.cpp` 提供固定兩輪選單；有待選選項或已滅絕時，核心拒絕推進 `step()`。升級效果只存一份，`effects_for()` 按族群決定是否套用。`progress.cpp` 集中紀錄里程碑、資格及勝利後的持續遊玩。
 
-`ui.cpp` 以共用矩形繪製並命中按鈕；`main.cpp` 先處理選單，再使用畫面顯示的相機將游標反推為世界座標（`GetScreenToWorld2D`）。局部選魚以身體膠囊加 4 個畫面像素的容差判斷，重疊時按最近中心及 ID 選一隻。游標在介面時以領頭所在位置作減速目標；失焦立即暫停並清除狩獵、集結與加速。每幀最多補算 8 步，暫停或演化不累積欠步。`renderer.cpp` 只讀提交狀態，配合相同幾何繪製。三個 `--demo` 僅由桌面程式顯式啟動；重開一律回正式開局。暴力鄰居、威脅與分離保留 `O(N²)`，個體／食物掃描為 `O(F×N)`；同建置、種子與輸入序列可重播，跨工具鏈的浮點位元一致性未保證。
+`ui.cpp` 以共用矩形繪製並命中按鈕；`main.cpp` 先處理選單，再使用畫面顯示的相機將游標反推為世界座標（`GetScreenToWorld2D`）。局部選魚以身體膠囊加 4 個畫面像素的容差判斷，重疊時按最近中心及 ID 選一隻。游標在介面時以領頭所在位置作減速目標；失焦立即暫停並清除狩獵、集結與加速。每幀最多補算 8 步，暫停或演化不累積欠步。`renderer.cpp` 只讀提交狀態，配合相同幾何繪製。三個 `--demo` 僅由桌面程式顯式啟動；重開回正式開局並保留執行設定。C++ 呼叫未指定後端時保留 `brute`；桌面程式明確選用 `grid`。開發者資訊的計時包住一次 `step()`，在資訊關閉時不讀取該時鐘；實驗使用獨立無圖形程式。
 
 ## Linux 真實滑鼠驗證
 
@@ -47,7 +47,7 @@ for mode in normal midnight extinction combat orders; do
 done
 ```
 
-用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。`--trace` 可單獨用於診斷，活動中每四刻取樣，另外逐刻列出實際咬擊與屍體攝食；事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
+用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、活動中每四刻的狀態，以及實際咬擊與屍體攝食；事件 ID 可對照 `src/ui.hpp`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
 
 ## Linux 無圖形消毒器（Sanitizers）
 
@@ -61,7 +61,18 @@ cmake -S . -B build/headless-sanitize -G Ninja \
 cmake --build build/headless-sanitize
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
   UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-  ctest --test-dir build/headless-sanitize --output-on-failure
+  ctest --test-dir build/headless-sanitize --no-tests=error --output-on-failure
+```
+
+執行緒消毒器（ThreadSanitizer, TSan）獨立建置，涵蓋網格、逐刻等價與工作池：
+
+```sh
+cmake -S . -B build/headless-tsan -G Ninja \
+  -DCMAKE_BUILD_TYPE=Debug -DABYSS_BUILD_GAME=OFF -DBUILD_TESTING=ON \
+  -DCMAKE_CXX_FLAGS='-fsanitize=thread -fno-omit-frame-pointer -fno-pie' \
+  -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=thread -no-pie'
+cmake --build build/headless-tsan
+ctest --test-dir build/headless-tsan --no-tests=error -L '^optimization$' --output-on-failure
 ```
 
 ## 測試與跨平台重現契約
@@ -70,11 +81,12 @@ ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
 |---|---|---|
 | 確定性功能測試 | `ctest --preset headless-debug -L '^functional$'` | 明確的接觸、事件裁決、繁殖、演化等測試配置；`seeded_sampling` 另鎖定正式世界與再生流的一組座標哨點。 |
 | 同平台重播（replay regression） | `ctest --preset headless-debug -L '^replay$'` | 同一執行檔、種子、固定刻與操作序列，提交的世界、里程碑與 EP 每刻必須精確相同。 |
-| 正式開局通關回歸 | `ctest --preset headless-debug -L '^playthrough$'` | 同樣保留 `20261130 / X=2100` 和 `73 / X=1550`。正常出生、繁殖、兩次演化、實際狩獵與分食、午夜帶完整目標並再存活 120 刻；只比必要里程碑與結果，不硬鎖通關刻數。 |
+| 正式開局通關回歸 | `ctest --preset headless-debug -L '^playthrough$'` | `20261130 / X=2100` 和 `73 / X=1550` 各跑三後端。保留出生、繁殖、兩次演化、實際狩獵與分食、午夜帶目標及再存活 120 刻。最佳化後端另在每個操作與模擬刻對照同執行檔的 `brute`。 |
+| 最佳化正確性 | `ctest --preset headless-debug -L '^optimization$'` | 精確比對完整提交狀態與亂數流；測格線、邊界、重疊、動態索引、分布、診斷模式及 1／2／4／8 個工作者，含池的空批次、不均等量與失敗後續跑。 |
 | 探索性種子／策略 | `./build/headless-release/abyss_playthrough <seed> <corridor-x>` | 探索難度及策略敏感性，記錄勝利、逾時與滅絕；負面結果保留為觀測，探索樣本不納入預期通關的 CTest。 |
 
 GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。`std::mt19937`、分布類型、種子與抽樣順序不變。不同標準函式庫未受標準保證會永遠採用相同浮點映射，各平台的三角函式與完整逐刻狀態也可能不同；通關回歸驗遊戲結果，同工具鏈的未來最佳化對照仍須保留明確的事件與提交順序。實驗過程見 [Phase 4A](PHASE_4A.md)。
 
 ## Performance
 
-Use VM for functional tests and exploratory headless benchmarks. For final numbers use a stable host or reserved VM resources; record CPU, vCPU topology, host contention, compiler, OS, flags, seed, workload and repeat trials. No simultaneous heavy agent builds on the benchmark VM. Linux perf PMU/cache counters may not be available in virtualized environment; verify support and disclose if unavailable. Native Mac measurements can be a separate experiment. Release builds for timing; debug/sanitized builds for correctness. No GPU passthrough or remote rendering infrastructure for this project unless justified later.
+[Phase 4 實驗](PERFORMANCE.md) 收錄同一台 VM 的 Release 實測、暖機與固定刻數、各次 trial、重現腳本、分析與環境限制。測量時避免同 VM 進行其他重型建置；用跨平台 CI、Debug 和消毒器驗證正確性，不將其耗時放入效能資料。若另做原生 Mac 效能實驗，請保留獨立環境與結果。

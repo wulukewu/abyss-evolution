@@ -38,3 +38,9 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 ## Phase 4A 引用與協助
 
 - OpenCode 中的 AI 助手協助隔離浮點問題、更新測試與盤點循序基準。交叉驗證使用 Ubuntu 提供的 [LLVM Clang／libc++ 18](https://llvm.org/LICENSE.txt)（Apache-2.0 WITH LLVM-exception）及 [QEMU 8.2](https://www.qemu.org/docs/master/about/license.html)（GPL-2.0，個別元件依檔案授權），僅用於測試環境，未加入遊戲依賴。
+
+## Phase 4 最佳化、實驗與協助
+
+- 均勻網格延續提案引用的 Nystrom 空間分割概念。連續格偏移、候選排序、索引時序和工作池均在此專案自行實作；工作池使用標準函式庫的 `std::thread`、mutex 和 condition variable。圖形仍使用固定版本的 raylib，未新增素材。
+- `benchmarks/run_suite.py` 使用 [Python 標準函式庫](https://docs.python.org/3/license.html)（PSF License），執行試次、彙整 CSV 並直接繪製 SVG，未引入第三方 Python 套件。GCC ASan、UBSan 與 TSan 僅用於開發與正確性驗證；效能資料來自無消毒器的 Release。
+- OpenCode 中的 AI 助手協助實作後端、回歸測試、工作池、基準程式、文件與 Linux 驗證。作者的 Phase 4 原生試玩與課程 AI 使用規定確認待驗收；架構、實驗限制與重跑方式見 [設計](DESIGN.md#phase-4三個執行後端) 與 [效能實驗](PERFORMANCE.md)。

@@ -98,7 +98,7 @@ void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
     DrawCircleV(point(0.62F, -0.13F), std::max(1.3F, agent.body_size * 0.12F), deep_water);
 }
 
-void draw_hud(const Agent& player, std::size_t agent_count) {
+void draw_hud(const Agent& player, std::size_t agent_count, bool developer_info) {
     DrawRectangle(24, 22, 278, 138, panel);
     DrawRectangle(24, 22, 3, 138, player_color);
     DrawText("ABYSS: EVOLUTION", 39, 35, 22, text);
@@ -111,12 +111,14 @@ void draw_hud(const Agent& player, std::size_t agent_count) {
     DrawText(TextFormat("SIZE  %.1f    FED  %llu", player.body_size,
                         static_cast<unsigned long long>(player.food_eaten)), 39, 136, 16, caption);
 
-    const char* stats = TextFormat("%d FPS  /  %zu AGENTS", GetFPS(), agent_count);
-    const int stats_width = MeasureText(stats, 16);
-    DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
-    DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
+    if (!developer_info) {
+        const char* stats = TextFormat("%d FPS  /  %zu AGENTS", GetFPS(), agent_count);
+        const int stats_width = MeasureText(stats, 16);
+        DrawRectangle(GetScreenWidth() - stats_width - 54, 22, stats_width + 30, 35, panel);
+        DrawText(stats, GetScreenWidth() - stats_width - 39, 32, 16, caption);
+    }
 
-    constexpr const char* controls = "Mouse swim / LMB hunt or clear / Hold RMB regroup / Space boost / Esc pause / F hitboxes";
+    constexpr const char* controls = "Mouse swim / LMB hunt or clear / Hold RMB regroup / Space boost / Esc pause / F hitboxes / F3 stats";
     const int controls_width = MeasureText(controls, 16);
     DrawRectangle(24, GetScreenHeight() - 48, controls_width + 28, 29, panel);
     DrawText(controls, 38, GetScreenHeight() - 41, 16, text);
@@ -235,7 +237,7 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     EndMode2D();
     if (leader) {
-        draw_hud(*leader, world.agents.size());
+        draw_hud(*leader, world.agents.size(), state.developer_info);
         const float depth = world.depth_at(leader->position);
         DrawText(TextFormat("%s  /  %.0f%% depth", zone_parameters(zone_at(depth)).name, depth * 100.0F),
                  32, 165, 16, text);
@@ -296,6 +298,16 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         const int y = state.menu == Menu::evolution ? 486 : 404;
         DrawRectangle(x, y, width, 30, panel);
         DrawText(state.message, x + 15, y + 7, 17, player_color);
+    }
+    if (state.developer_info) {
+        const auto& config = simulation.execution();
+        constexpr int x = 660;
+        DrawRectangle(x, 22, 276, 44, panel);
+        DrawText(TextFormat("SIM %s  /  %zu workers", backend_names[static_cast<std::size_t>(config.backend)].data(),
+                            config.workers), x + 12, 27, 16, text);
+        const char* tick = state.last_tick_ms ? TextFormat("%.3f ms/tick", *state.last_tick_ms) : "tick: --";
+        DrawText(TextFormat("%d FPS / %zu fish / %s", GetFPS(), world.agents.size(), tick),
+                 x + 12, 46, 15, caption);
     }
     EndDrawing();
 }
