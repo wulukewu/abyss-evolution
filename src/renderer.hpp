@@ -2,6 +2,7 @@
 
 #include "abyss/simulation.hpp"
 #include "ui.hpp"
+#include "feedback.hpp"
 
 #include <raylib.h>
 
@@ -22,6 +23,7 @@ struct ViewState {
     bool regroup = false;
     AgentId hovered_carcass = 0;
     bool hovered_plankton = false;
+    std::span<const Feedback> feedback;
 };
 
 void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,

@@ -70,7 +70,7 @@ std::uint64_t Simulation::digest() const {
     out.add(bites_.size());
     for (const BiteEvent& event : bites_) out.fields(event.attacker, event.victim, event.damage, event.position);
     out.add(scavenges_.size());
-    for (const ScavengeEvent& event : scavenges_) out.fields(event.eater, event.source, event.energy);
+    for (const ScavengeEvent& event : scavenges_) out.fields(event.eater, event.source, event.energy, event.position);
     out.add(plankton_.size());
     for (const auto& event : plankton_) out.fields(event.eater, event.energy, event.portions);
     out.add(deaths_.size());
