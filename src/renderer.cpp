@@ -174,8 +174,11 @@ void draw_fish_feedback(const Agent& agent, bool targeted, bool hovered, bool hi
     const auto geometry = fish_geometry(agent.pose());
     if (targeted || hovered) {
         const float radius = agent.body_size * 1.60F;
-        DrawRing(draw_position(agent.position), radius - 2.0F, radius, 0, 360, 32,
-                 targeted ? Color{255, 157, 104, 255} : Color{207, 235, 227, 160});
+        for (int quadrant = 0; quadrant < 4; ++quadrant) {
+            const float angle = quadrant * 90.0F + 22.5F;
+            DrawRing(draw_position(agent.position), radius - 2.0F, radius, angle, angle + 45.0F, 12,
+                     targeted ? Color{255, 157, 104, 255} : Color{207, 235, 227, 160});
+        }
     }
     if (targeted || agent.hurt_ticks != 0) {
         DrawRectangleV({agent.position.x - 22.0F, agent.position.y - agent.body_size - 15.0F}, {44, 4}, panel);
@@ -232,6 +235,21 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         }
     }
     if (leader) {
+        if (state.menu == Menu::playing && state.destination &&
+            length_squared(*state.destination - leader->position) > 16.0 * 16.0) {
+            const Vector2 marker = draw_position(*state.destination);
+            DrawCircleLinesV(marker, 5.0F / camera.zoom, Fade(player_color, 0.60F));
+            DrawCircleV(marker, 1.4F / camera.zoom, player_color);
+        }
+        if (simulation.boosting()) {
+            const Vec2 side{-leader->facing.y, leader->facing.x};
+            for (float lane : {-0.7F, 0.0F, 0.7F}) {
+                const Vec2 start = leader->position +
+                    (side * lane - leader->facing * 1.55F) * leader->body_size;
+                const Vec2 end = start - leader->facing * (31.0F - std::abs(lane) * 17.0F);
+                DrawLineEx(draw_position(start), draw_position(end), 2.4F, Fade(player_color, 0.54F));
+            }
+        }
         draw_fish(*leader, tick, true);
         draw_fish_feedback(*leader, false, false, state.hitboxes);
     }
