@@ -32,7 +32,7 @@ if(BUILD_TESTING)
                                feeding_growth feeding_contention food_regeneration long_running_world
                                colony_lifecycle leader_succession ocean_zones hunting_and_fleeing predation_contention
                                shared_evolution colony_controls deep_survival bite_geometry cooperative_combat
-                               shared_resources forage_reservations)
+                               shared_resources forage_reservations interaction_feedback)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
     endforeach()

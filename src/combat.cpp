@@ -25,6 +25,12 @@ const CombatTraits& combat_traits(Species species) noexcept {
     return traits[static_cast<std::size_t>(species)];
 }
 
+BiteStatus bite_gate(const Agent& attacker) noexcept {
+    if (attacker.bite_cooldown != 0) return BiteStatus::cooldown;
+    if (attacker.energy <= combat_traits(attacker.species).energy_cost) return BiteStatus::low_energy;
+    return BiteStatus::ready;
+}
+
 }  // namespace
 
 float max_health(const Agent& agent) noexcept {
@@ -46,6 +52,20 @@ bool can_bite(const Agent& attacker, const Agent& victim) noexcept {
     return false;
 }
 
+BiteStatus Simulation::hunt_status() const noexcept {
+    if (attack_target_ == 0) return BiteStatus::no_target;
+    if (!can_order_attack(attack_target_)) return BiteStatus::unavailable;
+    const Agent& attacker = *leader();
+    const Agent& victim = *find_agent(attack_target_);
+    const BiteStatus gate = bite_gate(attacker);
+    if (gate != BiteStatus::ready) return gate;
+    return mouth_overlaps(attacker.pose(), victim.pose()) ? BiteStatus::ready : BiteStatus::approach;
+}
+
+std::uint32_t Simulation::maximum_bite_cooldown(const Agent& agent) const noexcept {
+    return combat_traits(agent.species).cooldown;
+}
+
 void Simulation::resolve_combat() {
     bites_.clear();
     damage_.assign(next_agents_.size(), 0.0F);
@@ -53,11 +73,12 @@ void Simulation::resolve_combat() {
     for (std::size_t index = 0; index < next_agents_.size(); ++index) {
         Agent& attacker = next_agents_[index];
         const auto& type = combat_traits(attacker.species);
-        if (attacker.bite_target == 0 || attacker.bite_cooldown != 0 || attacker.energy <= type.energy_cost) {
+        if (attacker.bite_target == 0 || bite_gate(attacker) != BiteStatus::ready) {
             continue;
         }
         const auto victim = std::ranges::lower_bound(next_agents_, attacker.bite_target, {}, &Agent::id);
-        if (victim == next_agents_.end() || victim->id != attacker.bite_target || !can_bite(attacker, *victim)) {
+        if (victim == next_agents_.end() || victim->id != attacker.bite_target ||
+            !can_bite(attacker, *victim)) {
             continue;
         }
         const auto victim_index = static_cast<std::size_t>(victim - next_agents_.begin());
@@ -71,7 +92,7 @@ void Simulation::resolve_combat() {
         attacker.bite_cooldown = type.cooldown;
         attacker.bite_ticks = 12;
         attacker.recovery_delay = 120;
-        bites_.push_back({attacker.id, victim->id, damage});
+        bites_.push_back({attacker.id, victim->id, damage, victim->position});
     }
     for (std::size_t index = 0; index < next_agents_.size(); ++index) {
         if (damage_[index] > 0.0F) {

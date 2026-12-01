@@ -24,6 +24,7 @@ inline constexpr float body_extent_fraction = body_front_fraction + body_radius_
 
 [[nodiscard]] FishGeometry fish_geometry(Pose pose) noexcept;
 [[nodiscard]] double body_distance_squared(Vec2 point, const FishGeometry& body) noexcept;
+[[nodiscard]] bool mouth_overlaps(Pose attacker, Pose victim) noexcept;
 [[nodiscard]] bool mouth_contact(Pose from, Pose to, Pose prey_from, Pose prey_to) noexcept;
 
 }  // namespace abyss
