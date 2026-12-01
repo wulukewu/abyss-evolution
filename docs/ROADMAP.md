@@ -1,6 +1,6 @@
 # Roadmap and acceptance gates
 
-Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 baseline](PHASE_5.md) and asked for clearer combat and feeding. [Phase 5.1](PHASE_5_1.md) is implemented in [Draft PR #5](https://github.com/wulukewu/abyss-evolution/pull/5) and awaits the owner's playtest. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 baseline](PHASE_5.md) and asked for clearer combat and feeding. [Phase 5.1](PHASE_5_1.md) is accepted with limits for proceeding to delivery on 2026-12-02; latest personal Mac checks remain unverified. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
@@ -11,8 +11,8 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 | 3.1 | Gameplay & interaction refinement | Mouse-first UI, shared geometry and health combat, cooperative hunts and finite resource sharing, reproducible normal-start regression and owner playtest | ACCEPTED — owner playtest acceptable, polish deferred; original Mac failures addressed in 4A |
 | 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
-| 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | Phase 5.1 IMPLEMENTED — awaiting owner playtest |
-| 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | PENDING |
+| 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | ACCEPTED — PASS_WITH_LIMITS; owner authorizes proceeding, remaining polish deferred; latest personal Mac checks pending |
+| 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | NEXT |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
@@ -147,6 +147,12 @@ Linux 驗證可作為程式正確性的證據，不代表原生 macOS 手感。�
 基底 `1ae626d4e14e1de47097f84db2c43b6b77450cf7`（PR #4 後）。5A 操作 `c866add`、5B 族群 `8b449ce`、5C 成長 `cb16939`、5D 美術 `d2565e4`、5E 介面 `8f5f266`；5F 的通關、視窗畫面、消毒器及效能抽查見 [Phase 5 驗證紀錄](PHASE_5.md#5f整合驗證)。完整六次正式通關回歸與各後端等價通過；[跨平台工作流程](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml?query=branch%3Afeature%2Fphase-5-gameplay-polish)只驗建置與核心。作者原生 Mac 實玩及最終驗收仍 **PENDING**。
 
 Phase 5.1 基底 `984aa3e`。已修正嘴部接觸漏判，改善狩獵、分食與受攻擊的情境提示，提供點擊命令與事件回饋；[實跑指令、結果與限制](PHASE_5_1.md#51e驗證)。雲端建置與核心測試見 [PR Checks](https://github.com/wulukewu/abyss-evolution/pull/5/checks)，原生 Mac 介面和試玩仍 **PENDING**。
+
+### Owner acceptance (2026-12-02)
+
+- Phase 5 owner ratings: movement/camera, colony movement, growth/evolution and exploration/balance each 4/5; combat/feeding and visuals each 3/5; UX 2/5. Phase 5.1 addressed combat/feeding clarity and fixed a real contact regression. Owner now authorizes moving to the next phase and revisiting polish later; no updated numeric ratings or latest native Mac logs were provided. Do not infer that all manual acceptance checks passed or that the owner is fully satisfied.
+- Accept Phase 5/5.1 as PASS_WITH_LIMITS on reviewed code and event records, agent-reported Linux Debug/Release/Desktop/ASan+UBSan 37/37, TSan 3/3 and 17 GUI scenarios, plus verified Linux and native macOS hosted CI 37/37 at PR head baa97c79c666239b8910a1f3892c434e982e643f (run 46707351070). Personal Mac Retina, fullscreen, CTest and gameplay confirmation for latest revision remain pending for integrated delivery acceptance.
+- Phase 6 is authorized: delivery candidate, reproducible offline native demo, explicit labelled test scenarios/shortcuts, evidence and technical report/presentation preparation. Freeze major features; preserve historical Phase 4 benchmark data and distinguish revised gameplay. Final submission, release publication and any further gameplay changes require owner review. Combat/feeding feel, UI readability, visual refinement, optional audio and exact Mac acceptance remain follow-up items; do not silently mark them resolved.
 
 ## Course demo requirements (L10 p.6)
 
