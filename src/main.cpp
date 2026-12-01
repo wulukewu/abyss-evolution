@@ -68,12 +68,12 @@ abyss::Simulation start_run(Demo demo, abyss::Execution execution, std::uint32_t
     if (demo == Demo::school || demo == Demo::danger) {
         World world{{1600, 1100}, {}};
         const bool school = demo == Demo::school;
-        Agent leader{1, Species::reef_swimmer, {470, 310}, {}, school ? 7.8F : 62.0F, 14.0F};
+        Agent leader{1, Species::reef_swimmer, {470, 310}, {}, school ? 10.5F : 62.0F, 14.0F};
         leader.colony = player_colony;
         if (!school) leader.health = 12.0F;
         world.agents.push_back(leader);
         if (school) {
-            for (const Vec2 position : std::array{Vec2{493, 308}, Vec2{520, 283}, Vec2{525, 337}}) {
+            for (const Vec2 position : std::array{Vec2{493, 310}, Vec2{526, 284}, Vec2{526, 336}}) {
                 Agent fish{90 + static_cast<AgentId>(world.agents.size() - 1), Species::schooling_fish,
                            position, {26, 0}, 80.0F, 11.0F};
                 fish.colony = schooling_colony;
@@ -486,7 +486,7 @@ int main(int argc, char** argv) try {
                     simulation.step(input);
                 }
                 feedback.record(simulation, previous_leader, previous_target);
-                if (previous_target != 0 && simulation.attack_target() == 0) {
+                if (previous_target != 0 && simulation.attack_target() == 0 && simulation.leader()) {
                     const auto& carcasses = simulation.world().carcasses;
                     const auto dead = std::ranges::find(simulation.last_deaths(), previous_target, &DeathEvent::agent);
                     const bool has_carcass = std::ranges::find(carcasses, previous_target, &Carcass::source) != carcasses.end();
