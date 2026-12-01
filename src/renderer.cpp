@@ -7,9 +7,9 @@
 namespace abyss {
 namespace {
 
-constexpr Color shallow_water{22, 75, 87, 255};
-constexpr Color twilight_water{15, 42, 68, 255};
-constexpr Color deep_water{9, 11, 31, 255};
+constexpr Color shallow_water{41, 130, 137, 255};
+constexpr Color twilight_water{15, 52, 78, 255};
+constexpr Color deep_water{6, 13, 32, 255};
 constexpr Color water_mark{125, 183, 192, 48};
 constexpr Color panel{5, 20, 32, 232};
 constexpr Color text{219, 241, 236, 255};
@@ -28,28 +28,67 @@ Rectangle camera_view(Camera2D camera) {
 }
 
 void draw_water(const World& world, Rectangle view) {
-    const float top_depth = std::clamp(view.y / world.size.y, 0.0F, 1.0F);
-    const float bottom_depth = std::clamp((view.y + view.height) / world.size.y, 0.0F, 1.0F);
     const auto water_color = [](float depth) {
-        return depth < 0.5F ? ColorLerp(shallow_water, twilight_water, depth * 2.0F)
-                            : ColorLerp(twilight_water, deep_water, (depth - 0.5F) * 2.0F);
+        const float light = std::clamp(depth / 0.64F, 0.0F, 1.0F);
+        const float dark = std::clamp((depth - 0.32F) / 0.58F, 0.0F, 1.0F);
+        return ColorLerp(ColorLerp(shallow_water, twilight_water, light), deep_water, dark);
     };
-    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), water_color(top_depth), water_color(bottom_depth));
+    const int height = GetScreenHeight();
+    const auto sample = [&](int y) { return water_color((view.y + y * view.height / height) / world.size.y); };
+    // Match palette to world depth, even while the viewport straddles a zone.
+    for (int top = 0; top < height; top += 30) {
+        const int bottom = std::min(top + 30, height);
+        DrawRectangleGradientV(0, top, GetScreenWidth(), bottom - top, sample(top), sample(bottom));
+    }
+    const float surface_light = std::clamp(1.0F - view.y / (world.size.y * 0.36F), 0.0F, 1.0F);
+    if (surface_light > 0.0F) {
+        constexpr float spacing = 208.0F;
+        const float drift = std::fmod(view.x * 0.26F, spacing);
+        for (int beam = -1; beam <= GetScreenWidth() / spacing + 1; ++beam) {
+            const float x = beam * spacing - drift;
+            const float width = 20.0F + 7.0F * (beam & 3);
+            const float end = std::min(static_cast<float>(height), 115.0F + surface_light * height);
+            DrawTriangle({x, 0.0F}, {x + end * 0.40F, end}, {x + width, 0.0F},
+                         Fade(Color{177, 248, 220, 255}, 0.09F * surface_light));
+            DrawTriangle({x + 4, 0.0F}, {x + end * 0.38F, end * 0.75F}, {x + width * 0.58F, 0.0F},
+                         Fade(Color{201, 253, 229, 255}, 0.06F * surface_light));
+        }
+    }
 }
 
-void draw_water_marks(Rectangle view) {
-    // 稀疏微粒固定在世界座標，讓相機移動時看得出水域正在平移。
-    constexpr int spacing = 78;
-    const int first_row = static_cast<int>(std::floor(view.y / spacing));
-    const int last_row = static_cast<int>(std::floor((view.y + view.height) / spacing));
-    const int first_column = static_cast<int>(std::floor(view.x / spacing));
-    const int last_column = static_cast<int>(std::floor((view.x + view.width) / spacing));
-    for (int row = first_row; row <= last_row; ++row) {
-        for (int column = first_column; column <= last_column; ++column) {
-            const int x = column * spacing + (row * 37 + column * 13) % spacing;
-            const int y = row * spacing + (column * 29 + row * 13) % spacing;
-            DrawCircle(x, y, 1.2F, water_mark);
+void draw_water_marks(Rectangle view, std::uint64_t tick) {
+    for (const int spacing : {52, 117}) {
+        const float parallax = spacing == 52 ? 0.55F : 0.85F;
+        const int first_row = static_cast<int>(std::floor(view.y * parallax / spacing)) - 1;
+        const int first_column = static_cast<int>(std::floor(view.x * parallax / spacing)) - 1;
+        for (int row = first_row; row <= first_row + view.height / spacing + 3; ++row) {
+            for (int column = first_column; column <= first_column + view.width / spacing + 3; ++column) {
+                const auto noise = static_cast<std::uint32_t>(row) * 73856093u ^
+                    static_cast<std::uint32_t>(column) * 19349663u;
+                const float relative_x = (view.x * (1.0F - parallax)) + column * spacing;
+                const float relative_y = (view.y * (1.0F - parallax)) + row * spacing;
+                const float drift = static_cast<float>(std::sin(tick * 0.011 + noise % 37u)) * 4.5F;
+                DrawCircleV({relative_x + noise % spacing + drift, relative_y + (noise >> 8) % spacing},
+                            spacing == 52 ? 0.85F : 1.5F, Fade(water_mark, spacing == 52 ? 0.46F : 0.85F));
+            }
         }
+    }
+}
+
+void draw_seafloor(const World& world, Rectangle view, std::uint64_t tick) {
+    if (view.y + view.height < world.size.y - 140.0F) return;
+    const int first = std::max(0, static_cast<int>(view.x / 64.0F) - 1);
+    for (int slot = first; slot * 64.0F < std::min(world.size.x, view.x + view.width + 64.0F); ++slot) {
+        const float x = slot * 64.0F + 20;
+        const float y = world.size.y - 2;
+        const float height = 30.0F + (slot * 61 % 84);
+        const float sway = static_cast<float>(std::sin(tick * 0.022 + slot * 0.7)) * 13.0F;
+        constexpr Color coral{32, 69, 92, 130};
+        const Vector2 stem{x + sway * 0.45F, y - height * 0.58F};
+        DrawLineEx({x, y}, stem, 3, coral);
+        DrawLineEx(stem, {x + sway, y - height}, 2, coral);
+        DrawLineEx(stem, {x - 16 + sway * 0.66F, y - height * 0.82F}, 2, coral);
+        DrawLineEx({x, y - height * 0.3F}, {x + 18 + sway, y - height * 0.68F}, 2, coral);
     }
 }
 
@@ -64,38 +103,80 @@ void draw_world_edge(const World& world, Rectangle view) {
     DrawRectangleLinesEx({0.0F, 0.0F, world.size.x, world.size.y}, 4.0F, Color{68, 119, 132, 255});
 }
 
-void draw_fish(const Agent& agent, std::uint64_t tick, bool controlled) {
-    const Color body = agent.colony == player_colony ? player_color : schooling_color;
-    const Color normal = agent.species == Species::apex_predator ? Color{229, 103, 188, 255}
-                           : agent.species == Species::hunter ? Color{245, 123, 96, 255} : body;
-    const Color fish_color = agent.hurt_ticks != 0 ? ColorLerp(normal, RAYWHITE, 0.55F) : normal;
+void draw_fish(const Agent& agent, const EvolutionEffects& evolution, std::uint64_t tick, bool controlled) {
+    const Color tint = agent.species == Species::apex_predator ? Color{185, 106, 230, 255}
+                     : agent.species == Species::hunter ? Color{250, 141, 105, 255}
+                     : agent.colony == player_colony ? player_color : schooling_color;
+    const float hurt = agent.hurt_ticks != 0 ? 0.60F : 0.0F;
+    const Color fish_color = ColorLerp(ColorLerp(tint, deep_water, 0.23F), RAYWHITE, hurt);
     const Vec2 side{-agent.facing.y, agent.facing.x};
     const auto point = [&](float forward, float across) {
         return draw_position(agent.position + (agent.facing * forward + side * across) * agent.body_size);
     };
     const double swim_speed = std::sqrt(length_squared(agent.velocity));
-    const double amplitude = std::min(0.24, 0.03 + swim_speed * 0.0015);
-    const auto tail_swing = static_cast<float>(std::sin(tick * 0.23 + agent.id * 0.67) * amplitude);
+    const double amplitude = std::min(0.27, 0.04 + swim_speed * 0.0014);
+    const bool predator = agent.species == Species::hunter || agent.species == Species::apex_predator;
+    const float tail_span = agent.species == Species::apex_predator ? 0.95F : predator ? 0.66F : 0.57F;
+    const float tail_end = agent.species == Species::schooling_fish ? -1.52F : predator ? -1.88F : -1.74F;
+    const auto tail_swing = static_cast<float>(std::sin(tick * (predator ? 0.16 : 0.25) + agent.id * 0.67) * amplitude);
 
     if (controlled) {
-        const float radius = agent.body_size * 1.50F;
-        DrawRing(draw_position(agent.position), radius - 1.5F, radius, 0.0F, 360.0F, 32, Fade(body, 0.36F));
+        const float radius = agent.body_size * 1.54F;
+        DrawRing(draw_position(agent.position), radius - 1.6F, radius, 54, 126, 16, Fade(tint, 0.90F));
     }
 
-    DrawTriangle(point(-0.65F, 0.0F), point(-1.72F, -0.54F + tail_swing),
-                 point(-1.72F, 0.54F + tail_swing), Fade(fish_color, 0.78F));
+    DrawTriangle(point(-0.58F, 0.0F), point(tail_end, -tail_span + tail_swing),
+                 point(tail_end + 0.35F, tail_swing), Fade(tint, 0.80F));
+    DrawTriangle(point(-0.58F, 0.0F), point(tail_end + 0.35F, tail_swing),
+                 point(tail_end + (predator ? 0.22F : 0.0F), tail_span + tail_swing), Fade(tint, 0.64F));
+    if (predator) {
+        DrawTriangle(point(0.38F, -0.30F), point(-0.37F, -1.06F),
+                     point(-0.65F, -0.27F), Fade(tint, 0.76F));
+    }
+    DrawTriangle(point(0.14F, 0.36F), point(-0.66F, 0.38F), point(-0.69F, 0.76F),
+                 Fade(tint, predator ? 0.72F : 0.52F));
     const auto geometry = fish_geometry(agent.pose());
     DrawLineEx(draw_position(geometry.back), draw_position(geometry.front), geometry.body_radius * 2.0F, fish_color);
     DrawCircleV(draw_position(geometry.back), geometry.body_radius, fish_color);
     DrawCircleV(draw_position(geometry.front), geometry.body_radius, fish_color);
+    const Color line = ColorLerp(tint, RAYWHITE, 0.40F);
+    if (predator) {
+        DrawLineEx(point(-0.67F, -0.20F), point(0.55F, -0.23F), 2.3F, Fade(line, 0.76F));
+    } else {
+        for (int spot = 0; spot < 3; ++spot) {
+            DrawCircleV(point(-0.49F + 0.32F * spot, 0.15F),
+                        std::max(1.0F, agent.body_size * (0.075F + spot * 0.015F)), line);
+        }
+    }
+    if (evolution.speed != 1.0F || evolution.defense != 1.0F) {
+        DrawLineEx(point(-0.35F, -0.37F), point(0.50F, -0.41F), 2.0F,
+                   evolution.defense != 1.0F ? SKYBLUE : Fade(line, 0.90F));
+    }
+    if (evolution.metabolism != 1.0F || evolution.depth_stress != 1.0F) {
+        const Color glow = evolution.depth_stress != 1.0F ? Color{135, 166, 255, 255} : line;
+        DrawLineEx(point(-0.43F, 0.30F), point(0.48F, 0.31F), 2.0F, glow);
+    }
+    if (evolution.perception != 1.0F || evolution.birth_cost != 36.0F) {
+        DrawCircleV(point(0.16F, -0.28F), agent.body_size * 0.14F, line);
+    }
+    if (agent.colony == player_colony && agent.birth_cooldown > 280) {
+        const float shimmer = (agent.birth_cooldown - 280) / 20.0F;
+        DrawCircleLinesV(draw_position(agent.position), agent.body_size * (2.0F - 0.7F * shimmer),
+                         Fade(tint, 0.55F * shimmer));
+    }
     if (agent.bite_ticks != 0) {
         DrawCircleV(draw_position(geometry.mouth), geometry.mouth_radius, Color{255, 226, 149, 255});
     }
     if (agent.fed_ticks != 0) {
-        DrawCircleLinesV(draw_position(geometry.mouth), geometry.mouth_radius + 2.0F, Color{142, 242, 189, 255});
+        const float spark = 0.11F * (16.0F - agent.fed_ticks);
+        for (int particle = 0; particle < 5; ++particle) {
+            const float angle = particle * 1.70F + static_cast<float>(agent.id % 19);
+            DrawCircleV(point(0.94F + spark * std::cos(angle), spark * std::sin(angle)), 1.8F,
+                        Fade(food_color, static_cast<float>(agent.fed_ticks) / 16.0F));
+        }
     }
-    DrawLineEx(point(-0.48F, 0.15F), point(0.44F, 0.22F), 1.4F, Fade(deep_water, 0.42F));
-    DrawCircleV(point(0.62F, -0.13F), std::max(1.3F, agent.body_size * 0.12F), deep_water);
+    DrawCircleV(point(0.66F, -0.15F), std::max(1.4F, agent.body_size * 0.13F), deep_water);
+    DrawCircleV(point(0.70F, -0.17F), std::max(0.7F, agent.body_size * 0.045F), RAYWHITE);
 }
 
 void draw_hud(const Agent& player, std::size_t agent_count, bool developer_info) {
@@ -206,15 +287,26 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     BeginDrawing();
     draw_water(world, view);
     BeginMode2D(camera);
-    draw_water_marks(view);
+    draw_water_marks(view, tick);
+    draw_seafloor(world, view, tick);
     draw_world_edge(world, view);
 
     for (const Carcass& carcass : world.carcasses) {
         const Vector2 center = draw_position(carcass.position);
         if (CheckCollisionCircleRec(center, carcass.radius + 9.0F, view)) {
-            DrawCircleV(center, carcass.radius + 5.0F, Color{200, 133, 73, 60});
-            DrawCircleV(center, carcass.radius, Color{242, 174, 97, 255});
-            DrawCircleLinesV(center, carcass.radius + 3.0F, Color{255, 216, 147, 255});
+            const float richness = std::clamp(carcass.energy / 68.0F, 0.22F, 1.0F);
+            constexpr Color amber{248, 174, 113, 255};
+            DrawCircleV(center, carcass.radius + 5.0F, Fade(amber, 0.24F * richness));
+            DrawCircleV(center, carcass.radius, ColorLerp(deep_water, amber, 0.45F + 0.55F * richness));
+            for (float cut : {-0.45F, 0.08F, 0.54F}) {
+                DrawLineEx({center.x + cut * carcass.radius - 3, center.y - carcass.radius * 0.61F},
+                           {center.x + cut * carcass.radius + 1, center.y + carcass.radius * 0.45F}, 1.5F,
+                           Fade(food_color, richness * 0.8F));
+            }
+            if (carcass.ticks_left > Carcass::lifetime - 20) {
+                const float age = (Carcass::lifetime - carcass.ticks_left) / 20.0F;
+                DrawCircleLinesV(center, carcass.radius + 24.0F * age, Fade(amber, 0.7F * (1.0F - age)));
+            }
         }
     }
     for (const Food& food : world.food) {
@@ -230,7 +322,7 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     for (const Agent& agent : world.agents) {
         if (&agent != leader && CheckCollisionCircleRec(draw_position(agent.position),
                                                        2.0F * agent.body_size, view)) {
-            draw_fish(agent, tick, false);
+            draw_fish(agent, simulation.effects_for(agent), tick, false);
             draw_fish_feedback(agent, agent.id == simulation.attack_target(), agent.id == state.hover, state.hitboxes);
         }
     }
@@ -255,7 +347,12 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
                 DrawLineEx(draw_position(start), draw_position(end), 2.4F, Fade(player_color, 0.54F));
             }
         }
-        draw_fish(*leader, tick, true);
+        draw_fish(*leader, simulation.effects_for(*leader), tick, true);
+        if (simulation.attack_target() && leader->bite_cooldown == 0 && leader->energy > 3.0F) {
+            const auto body = fish_geometry(leader->pose());
+            const Vec2 lip = body.mouth + leader->facing * (body.mouth_radius + 2.0F);
+            DrawLineEx(draw_position(lip), draw_position(lip + leader->facing * 8.0F), 1.7F, Fade(food_color, 0.72F));
+        }
         draw_fish_feedback(*leader, false, false, state.hitboxes);
     }
     EndMode2D();
