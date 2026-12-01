@@ -69,7 +69,14 @@ Future optimization: reusable std-library worker pool, without per-tick thread c
 
 後續先逐刻比對候選集合與必要順序、有序事件及其贏家、完整提交狀態、領頭與進度。同工具鏈下要求順序、事件與狀態精確一致，不能用容差放過不同贏家。涵蓋格邊界與半徑端點、重疊／同分、失效食物世代、前後魚保留競爭、多魚咬擊／互殺、旋轉掃掠與重疊屍體。效能比較在同機 Release、相同輸入及固定推進刻數下比較 V0 循序暴力、V1 循序網格及 V2 平行網格；先量遊戲上限內 25／50／100 隻的均勻、聚集、單格極端，以及 48 具屍體壓力情境，記候選數、重掃數、平均與 P95。超過遊戲人口上限只用明示合成工作負載。Phase 4A 未量測速度。
 
-Developer overlay: FPS, agent count, worker count, tick time; optional phase times and memory. Optional profiling-driven SoA/SIMD/cache tuning, not necessary for first playable build. No Linux kernel modifications, dedicated server, GPU compute or network protocol needed. User-space performance analysis is a learning goal.
+### Phase 4：三個執行後端
+
+- V0 `brute` 的候選範圍仍是全體原索引；V1 `grid`、V2 `parallel` 在相同的窄階段（narrow phase）前替換候選來源。每個網格用格子偏移及連續索引陣列，重建是 `O(C+N)`（`C` 為格數）。跨格範圍查詢會將候選回復原索引順序；單格可直接讀，涵蓋全部元素時可直接走原順序。多格查詢另付候選排序成本。有限世界預設 128 單位；世界最大邊與感知半徑皆可橫跨格線。查詢半徑稍向外取整，精確距離檢查不變。密集時 `k≈N`，候選掃描仍可退化至平方級。
+- 移動前對當前個體、食物槽與屍體建索引。批次咬擊後，另用 `next` 的新中心建立接觸索引。浮游食物取 54 單位、屍體取 65 的保守中心範圍，涵蓋最大體型 42 與各接觸半徑；每次裁決按當下體型與實際膠囊檢查。成長、補給與下一份屍體的裁決順序不變；咬擊用原本 ID 查找，不經網格。
+- V2 重用 `std::jthread` 工作池。只有玩家族群（最多 12 隻）會讀寫軟保留，因此該組依 ID 完整循序處理，含不覓食的魚扣舊目標；野生魚既不讀也不寫保留表，由工作者在同一唯讀快照上處理自己的 `next` 索引。工作者有私有查詢陣列，批次以均衡的連續數量切段；物種和局部密度仍可能造成耗時不均。主執行緒等待同步點，接手集中事件裁決、人口、亂數及發布。
+- 工作池無每刻建執行緒；空批次不喚醒，工作少時只派必要數量；工作出錯等整批結束再把例外傳回呼叫端，關閉時通知並加入全部執行緒。`Simulation` 持有工作池與工作陣列，可移動；使用者在批次結束後才可移動或銷毀它。`same_state` 對照完整提交資料、事件、後續 RNG 和控制狀態，不含後端類型或可重建的暫存索引。
+
+開發者疊層（developer overlay）分開顯示渲染 FPS 與一次實際推進的 tick 時間。效能實驗另用無圖形工具，不納入繪圖與疊層；見 [Phase 4 實驗](PERFORMANCE.md)。
 
 ## Evaluation
 

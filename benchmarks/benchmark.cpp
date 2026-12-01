@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
@@ -65,6 +66,18 @@ void accumulate(TickProfile& sum, const TickProfile& tick) {
     sum.forage_candidates += tick.forage_candidates;
     sum.contact_candidates += tick.contact_candidates;
 }
+
+std::pair<std::size_t, std::size_t> occupancy(const World& world, float cell) {
+    const auto columns = static_cast<std::size_t>(std::ceil(world.size.x / cell));
+    const auto rows = static_cast<std::size_t>(std::ceil(world.size.y / cell));
+    std::vector<std::size_t> counts(columns * rows);
+    for (const auto& agent : world.agents) {
+        const auto x = std::min(columns - 1, static_cast<std::size_t>(agent.position.x / cell));
+        const auto y = std::min(rows - 1, static_cast<std::size_t>(agent.position.y / cell));
+        ++counts[y * columns + x];
+    }
+    return {counts.size() - std::ranges::count(counts, 0), *std::ranges::max_element(counts)};
+}
 }
 
 int main(int argc, char** argv) try {
@@ -101,7 +114,8 @@ int main(int argc, char** argv) try {
     }
     std::cout << "backend,distribution,requested_agents,initial_agents,final_agents,world_w,world_h,food_slots,"
                  "initial_carcasses,workers,cell_size,warmup_ticks,measured_ticks,trial,seed,mode,mean_ns,p95_ns,"
-                 "ticks_per_second,digest,neighbor_candidates,threat_candidates,forage_candidates,contact_candidates";
+                 "ticks_per_second,digest,occupied_cells,initial_max_cell,final_max_cell,scavenges,"
+                 "neighbor_candidates,threat_candidates,forage_candidates,contact_candidates";
     for (auto phase : phase_names) std::cout << ',' << phase << "_ns";
     std::cout << '\n' << std::setprecision(10);
     for (unsigned trial = 1; trial <= trials; ++trial) {
@@ -109,6 +123,8 @@ int main(int argc, char** argv) try {
                                       : Simulation(seed, execution);
         const auto initial = simulation.world().agents.size();
         const auto carcasses = simulation.world().carcasses.size();
+        const auto [occupied, cell_max] = occupancy(simulation.world(), cell);
+        std::size_t scavenges = 0;
         TickProfile total;
         std::vector<double> elapsed;
         elapsed.reserve(ticks);
@@ -126,6 +142,7 @@ int main(int argc, char** argv) try {
                 simulation.step(inputs[i], profile ? &detail : nullptr);
                 const auto finish = Clock::now();
                 elapsed.push_back(std::chrono::duration<double, std::nano>(finish - start).count());
+                scavenges += simulation.last_scavenges().size();
                 if (profile) accumulate(total, detail);
             }
             if (simulation.tick() != i + 1) throw std::runtime_error("Run stalled or colony went extinct");
@@ -138,7 +155,8 @@ int main(int argc, char** argv) try {
                   << ',' << world.size.x << ',' << world.size.y << ',' << world.food.size() << ',' << carcasses
                   << ',' << simulation.execution().workers << ',' << cell << ',' << warm << ',' << ticks << ',' << trial
                   << ',' << seed << ',' << (profile ? "profile" : "timing") << ',' << mean << ',' << p95 << ','
-                  << 1'000'000'000.0 / mean << ',' << simulation.digest() << ',' << total.neighbor_candidates << ','
+                  << 1'000'000'000.0 / mean << ',' << simulation.digest() << ',' << occupied << ',' << cell_max
+                  << ',' << occupancy(world, cell).second << ',' << scavenges << ',' << total.neighbor_candidates << ','
                   << total.threat_candidates << ',' << total.forage_candidates << ',' << total.contact_candidates;
         for (auto value : total.nanoseconds) std::cout << ',' << value;
         std::cout << '\n';
