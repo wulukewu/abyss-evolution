@@ -177,12 +177,17 @@ Simulation::Simulation(std::uint32_t seed, Execution execution) : Simulation(see
 
 Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     : world_(std::move(world)), execution_(execution), respawn_random_(seed ^ 0x9e3779b9u) {
-    if (execution.backend != Backend::brute || execution.workers != 0 ||
+    if ((execution.backend != Backend::brute && execution.backend != Backend::grid) || execution.workers != 0 ||
         execution.population_limit < world_limit || execution.population_limit > 10000) {
         throw std::invalid_argument("Unsupported simulation execution configuration");
     }
     if (!is_finite(world_.size) || world_.size.x <= 0.0F || world_.size.y <= 0.0F) {
         throw std::invalid_argument("World dimensions must be finite and positive");
+    }
+    if (execution_.backend != Backend::brute) {
+        for (auto* grid : {&agents_grid_, &food_grid_, &carcass_grid_, &moved_grid_}) {
+            grid->configure(world_.size, execution_.cell_size);
+        }
     }
 
     std::ranges::sort(world_.agents, {}, &Agent::id);
@@ -276,9 +281,12 @@ void Simulation::update_food(TickProfile* profile) {
 
         std::size_t winner = next_agents_.size();
         double best_distance = std::numeric_limits<double>::infinity();
-        if (profile) profile->contact_candidates += next_agents_.size();
+        const auto nearby = candidates(execution_.backend == Backend::brute ? nullptr : &moved_grid_,
+                                       next_agents_.size(), food.position, 54.0, candidates_);
+        if (profile) profile->contact_candidates += nearby.count;
         // 依 ID 由小到大檢查；距離相等時保留先找到的個體。
-        for (std::size_t index = 0; index < next_agents_.size(); ++index) {
+        for (std::size_t i = 0; i < nearby.count; ++i) {
+            const auto index = nearby[i];
             const Agent& agent = next_agents_[index];
             const double distance = length_squared(agent.position - food.position);
             const double reach_bound = 1.15F * agent.body_size + Food::radius;
@@ -428,6 +436,14 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     }
     constexpr float dt = static_cast<float>(step_seconds);
     prepare.finish();
+    SteeringGrids grids;
+    if (execution_.backend != Backend::brute) {
+        PhaseTimer index(profile, Phase::index);
+        agents_grid_.rebuild(world_.agents);
+        food_grid_.rebuild(world_.food);
+        carcass_grid_.rebuild(world_.carcasses);
+        grids = {&agents_grid_, &food_grid_, &carcass_grid_};
+    }
     for (std::size_t index = 0; index < world_.agents.size(); ++index) {
         const Agent& current = world_.agents[index];
         const auto& parameters = species_parameters(current.species);
@@ -441,7 +457,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         PhaseTimer steer_time(profile, Phase::steering);
         if (current.id != leader_id_) {
             steering = autonomous_steering(world_, current, *controlled, colony_effects_, regroup_, ordered,
-                                            reservations_, neighbors_, profile);
+                                            reservations_, neighbors_, candidates_, grids, profile);
         } else if (boost && (!input.target || !is_finite(*input.target) ||
                              length_squared(*input.target - current.position) <= 7.0 * 7.0)) {
             steering.acceleration = player_steering(current, current.position + current.facing * 100.0F, speed_limit);
@@ -500,6 +516,12 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     {
         PhaseTimer combat(profile, Phase::combat);
         resolve_combat();
+    }
+    if (execution_.backend != Backend::brute) {
+        PhaseTimer index(profile, Phase::index);
+        // Index centers only. Both contact queries cover maximum size, including
+        // growth after eating plankton and between carcass bites.
+        moved_grid_.rebuild(next_agents_);
     }
     {
         PhaseTimer plankton(profile, Phase::plankton);
