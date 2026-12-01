@@ -24,7 +24,7 @@ void ThreadPool::stop() noexcept {
         stopped_ = true;
     }
     ready_.notify_all();
-    workers_.clear();
+    for (auto& worker : workers_) worker.join();
 }
 
 void ThreadPool::run(std::size_t count, Task task) {

@@ -66,6 +66,25 @@ void compare(Simulation& brute, Simulation& other) {
 }
 
 void full_equivalence() {
+    // The fish starts on the other side of the grid line and outside the corpse's
+    // exact contact range. Plankton must grow it before the corpse is checked.
+    const World growth{{384, 384},
+        {agent(1, {127.5F, 72}, Species::reef_swimmer, player_colony)},
+        {{{127.5F, 72}}}, false, {{9, hunter_colony, {147.5F, 72}, 3, 40}}};
+    auto without_food = growth;
+    without_food.food.clear();
+    Simulation no_growth(without_food);
+    no_growth.step();
+    require(no_growth.last_scavenges().empty(), "Without growth the corpse must be out of reach");
+    Simulation growth_reference(growth);
+    growth_reference.step();
+    require(growth_reference.last_scavenges().size() == 1, "Plankton growth must allow same-tick scavenging");
+    for (const auto execution : {Execution{Backend::grid}, Execution{Backend::parallel, 128, 4}}) {
+        Simulation run(growth, Simulation::default_seed, execution);
+        run.step();
+        compare(growth_reference, run);
+    }
+
     Agent leader = agent(1, {510, 415}, Species::reef_swimmer, player_colony);
     leader.health = 1;
     Agent prey = agent(4, {529, 415}, Species::hunter, hunter_colony);

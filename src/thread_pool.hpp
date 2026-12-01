@@ -36,7 +36,7 @@ private:
     std::size_t active_ = 0;
     std::size_t remaining_ = 0;
     bool stopped_ = false;
-    std::vector<std::jthread> workers_;
+    std::vector<std::thread> workers_;
 };
 
 }  // namespace abyss
