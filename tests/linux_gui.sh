@@ -10,9 +10,10 @@ mkdir -p "$output"
 trace="$output/$mode.log"
 args=(--trace)
 case "$mode" in
-    midnight|extinction) args+=("--demo=$mode") ;;
+    midnight|extinction|school|danger) args+=("--demo=$mode") ;;
+    school-bite) args+=(--demo=school) ;;
     combat|orders|commands) args+=(--demo=combat) ;;
-    normal|grow|explore|resize) ;;
+    normal|grow|explore|resize|fullscreen) ;;
     quick) args+=(--quick-start) ;;
     *) exit 2 ;;
 esac
@@ -57,9 +58,9 @@ await() {
     return 1
 }
 prey_position() {
-    local sample tick hp
+    local sample tick
     sample=$(grep '^prey ' "$trace" | tail -1)
-    read -r _ tick prey_x prey_y hp <<< "$sample"
+    read -r _ tick prey_x prey_y _ <<< "$sample"
 }
 frozen() {
     local count
@@ -78,7 +79,7 @@ if [[ $mode == resize || $mode == commands ]]; then
     width=740 height=540
     xdotool windowsize --sync "$window" "$width" "$height"
 fi
-if [[ $mode == normal || $mode == grow || $mode == explore || $mode == resize ]]; then
+if [[ $mode == normal || $mode == grow || $mode == explore || $mode == resize || $mode == fullscreen ]]; then
     await '^menu 5 tick=0 '
     sleep 0.25
     [[ $(grep -c '^state ' "$trace" || true) == 0 ]]
@@ -88,10 +89,31 @@ if [[ $mode == normal || $mode == grow || $mode == explore || $mode == resize ]]
         sleep 0.12
         if expect '^ui 11 '; then exit 1; fi
     fi
+    if [[ $mode == fullscreen ]]; then
+        click 187 428
+        expect '^ui 12 tick=0 '
+        read -r width height <<< "$(xdotool getwindowgeometry --shell "$window" |
+            awk -F= '/^WIDTH=/{w=$2} /^HEIGHT=/{print w, $2}')"
+        [[ $width -gt 960 && $height -gt 600 ]]
+        capture fullscreen-title
+        click 187 428
+        [[ $(grep -c '^ui 12 tick=0 ' "$trace") == 2 ]]
+        read -r width height <<< "$(xdotool getwindowgeometry --shell "$window" |
+            awk -F= '/^WIDTH=/{w=$2} /^HEIGHT=/{print w, $2}')"
+        [[ $width == 960 && $height == 600 ]]
+        click 187 428
+        read -r width height <<< "$(xdotool getwindowgeometry --shell "$window" |
+            awk -F= '/^WIDTH=/{w=$2} /^HEIGHT=/{print w, $2}')"
+    fi
     click 214 371
     await '^ui 11 tick=0 target=0 '
 fi
 move 480 300
+if [[ $mode == school || $mode == school-bite ]]; then
+    await '^menu 1 tick=0 '
+    key Escape
+    await '^ui 3 tick=0 '
+fi
 case "$mode" in
     normal)
         await '^state '
@@ -187,14 +209,14 @@ case "$mode" in
         if expect '^menu 5 '; then exit 1; fi
         key q
         ;;
-    resize)
+    resize|fullscreen)
         await '^state '
         click 78 237
         expect '^ui 1 .*target=0 breeding=0'
         click 205 237
         await '^menu 1 '
         frozen
-        capture resized-pause
+        if [[ $mode == resize ]]; then capture resized-pause; else capture fullscreen-pause; fi
         click 291 348
         expect '^ui 3 .*target=0'
         key q
@@ -221,11 +243,67 @@ case "$mode" in
         key q
         ;;
     extinction)
-        sleep 0.45
+        await '^death tick=1 agent=1 colony=1 cause=starvation'
+        await '^menu 3 tick=1 '
+        sleep 0.10
         capture game-over
         click 315 346
         expect '^ui 5 tick=0 target=0 breeding=1 points=0'
         capture extinction-restarted
+        key q
+        ;;
+    school)
+        await '^prey .*pursuing=0'
+        prey_position
+        move "$prey_x" "$prey_y"
+        sleep 0.07
+        capture school-hover
+        await '^state .*colony=1 .*target=0 intent=0 .*bite_status=0 .*energy=[012]\.'
+        if expect '^bite |^order attack '; then exit 1; fi
+        prey_position
+        click "$prey_x" "$prey_y"
+        await '^order attack target=90 '
+        await '^state .*target=90 intent=1 .*bite_status=5'
+        capture school-low-energy
+        await '^death .*agent=1 colony=1 cause=starvation'
+        if expect '^bite '; then exit 1; fi
+        key q
+        ;;
+    school-bite)
+        await '^prey .*pursuing=0'
+        prey_position
+        click "$prey_x" "$prey_y"
+        await '^order attack target=90 '
+        for ((step = 0; step < 50; ++step)); do
+            if expect '^bite .*attacker=1 victim=90 '; then break; fi
+            prey_position
+            # Lead the moving fish; aiming at its current center applies the normal braking zone.
+            move "$((prey_x + 95))" "$prey_y"
+            sleep 0.055
+        done
+        await '^bite .*attacker=1 victim=90 '
+        await '^state .*target=90 intent=1 .*bite_status=4'
+        capture school-cooldown
+        key f
+        await '^hitboxes=1$'
+        capture school-debug
+        key f
+        await '^hitboxes=0$'
+        sleep 0.35
+        awk '/^bite / { split($2, t, "="); if (last && t[2]-last < 31) exit 1; last=t[2] }' "$trace"
+        key q
+        ;;
+    danger)
+        await '^prey .*pursuing=1'
+        prey_position
+        move "$prey_x" "$prey_y"
+        sleep 0.10
+        capture danger-pursuit
+        await '^bite .*attacker=90 victim=1 '
+        await '^death .*agent=1 colony=1 cause=injuries'
+        await '^successor .*leader=2'
+        sleep 0.07
+        capture danger-succession
         key q
         ;;
     commands)
@@ -241,12 +319,17 @@ case "$mode" in
         await '^state .*target=0 intent=2'
         move 615 304
         xdotool mousedown 3
+        await '^order hold-regroup '
         click 60 201
         # Forage clears the latched command, not a still-held right gesture.
         expect '^ui 13 .*target=0'
         [[ $(grep '^state ' "$trace" | tail -1) == *"target=0 intent=2 "* ]]
         xdotool mouseup 3
-        await '^state .*target=0 intent=0 .*picking=0'
+        cleared_at=$(sed -nE 's/^ui 13 tick=([0-9]+) .*/\1/p' "$trace" | tail -1)
+        timeout 5 bash -c 'until awk -v tick="$2" \
+          '"'"'/^state / && /target=0 intent=0 / && /picking=0 / {
+            split($2, time, "="); if (time[2] > tick) found=1
+          } END {exit !found}'"'"' "$1"; do sleep 0.05; done' _ "$trace" "$cleared_at"
         [[ $(grep -c '^order attack ' "$trace") == 1 ]]
         capture commands-released
         key q
@@ -287,8 +370,7 @@ case "$mode" in
         else
             sleep 0.10
             capture combat-hunt
-            key f
-            capture combat-target
+            await '^state .*target=90 intent=1 .*bite_status=2'
             for ((step = 0; step < 90; ++step)); do
                 if expect '^meal .*source=90 '; then break; fi
                 prey_position
@@ -301,11 +383,21 @@ case "$mode" in
                 sleep 0.06
             done
             await '^meal .*source=90 '
+            expect '^death .*agent=90 .*cause=injuries'
             [[ $(sed -nE 's/^bite .*attacker=([1-5]) victim=90 .*/\1/p' "$trace" | sort -u | wc -l) -ge 2 ]]
             [[ $(sed -nE 's/^meal .*eater=([1-5]) source=90 .*/\1/p' "$trace" | sort -u | wc -l) -ge 2 ]] ||
                 timeout 5 bash -c 'until [[ $(sed -nE "s/^meal .*eater=([1-5]) source=90 .*/\1/p" "$1" | sort -u | wc -l) -ge 2 ]]; do sleep 0.1; done' _ "$trace"
             sleep 0.04
+            read -r _ _ remains_x remains_y _ <<< "$(grep '^remains ' "$trace" | tail -1)"
+            move "$remains_x" "$remains_y"
+            sleep 0.06
             capture combat-feeding
+            # A stationary cursor holds the leader at these remains; payout cannot outlast their budget.
+            timeout 7 bash -c 'until [[ $(grep -c "^meal .*source=90 " "$1") -ge 3 ]]; do sleep 0.08; done' _ "$trace"
+            sleep 0.10
+            awk '/^remains / { if (!initial) initial=$5; last=$5; next }
+                 /^meal / && /source=90 / { split($5, share, "="); paid+=share[2] }
+                 END { exit !(last < initial && paid <= 108 && paid > 28) }' "$trace"
             key q
         fi
         ;;
