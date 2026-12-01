@@ -73,8 +73,8 @@ int main(int argc, char** argv) try {
         return 2;
     }
     const auto backend = std::string_view(argv[1]);
-    const auto found = std::ranges::find(backend_names, backend);
-    if (found == backend_names.end()) throw std::invalid_argument("Unknown backend");
+    const auto found = parse_backend(backend);
+    if (!found) throw std::invalid_argument("Unknown backend");
     const std::string_view distribution = argv[2];
     if (distribution != "normal" && distribution != "uniform" && distribution != "clustered" &&
         distribution != "dense" && distribution != "carcasses") {
@@ -91,7 +91,7 @@ int main(int argc, char** argv) try {
     if ((argc == 11 && !profile) || ((count == 0) != (distribution == "normal"))) {
         throw std::invalid_argument("Only normal uses AGENTS=0; optional mode must be profile");
     }
-    const Execution execution{static_cast<Backend>(found - backend_names.begin()), cell, workers,
+    const Execution execution{*found, cell, workers,
                               std::max<std::size_t>(count, Simulation::world_limit)};
     std::vector<PlayerInput> inputs;
     for (unsigned i = 0; i < warm + ticks; ++i) {

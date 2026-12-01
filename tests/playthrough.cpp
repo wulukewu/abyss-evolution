@@ -6,6 +6,7 @@
 #include <cmath>
 #include <iostream>
 #include <set>
+#include <stdexcept>
 #include <string_view>
 
 namespace {
@@ -61,8 +62,17 @@ Vec2 avoid_predators(const World& world, const Agent& leader, Vec2 target) {
             std::clamp(leader.position.y + escape.y * 105.0F, 30.0F, world.size.y - 30.0F)};
 }
 
-bool run(std::uint32_t seed, float corridor) {
-    Simulation sim(seed);
+bool run(std::uint32_t seed, float corridor, Execution execution) {
+    Simulation sim(seed, execution);
+    std::optional<Simulation> oracle;
+    if (execution.backend != Backend::brute) oracle.emplace(seed);
+    const auto command = [&](auto apply) {
+        const bool accepted = apply(sim);
+        if (oracle && (apply(*oracle) != accepted || !sim.same_state(*oracle))) {
+            throw std::runtime_error("Backend command diverged at tick " + std::to_string(sim.tick()));
+        }
+        return accepted;
+    };
     if (sim.population() != 1 || !sim.leader()) {
         std::cerr << "Normal start must have one live leader\n";
         return false;
@@ -85,7 +95,7 @@ bool run(std::uint32_t seed, float corridor) {
     while (sim.tick() < limit && sim.leader()) {
         while (!sim.evolution_options().empty()) {
             const Upgrade choice = upgrades == 0 ? Upgrade::metabolism : Upgrade::depth_adaptation;
-            if (!sim.choose_upgrade(choice)) {
+            if (!command([&](Simulation& world) { return world.choose_upgrade(choice); })) {
                 std::cerr << "Scripted evolution was unavailable at tick " << sim.tick() << '\n';
                 return false;
             }
@@ -103,7 +113,7 @@ bool run(std::uint32_t seed, float corridor) {
                 stage = Stage::harvest;
                 phase_start = sim.tick();
             } else if (!sim.attack_target() || elapsed > 420) {
-                sim.clear_attack();
+                command([](Simulation& world) { world.clear_attack(); return true; });
                 prey_id = 0;
                 stage = Stage::nursery;
             }
@@ -116,9 +126,10 @@ bool run(std::uint32_t seed, float corridor) {
         }
         if (stage == Stage::nursery && sim.population() >= 5 && upgrades == 2) {
             if (cohort_eaters.size() >= 2 || sim.tick() > 2400) {
-                sim.set_reproduction_enabled(false);
+                command([](Simulation& world) { world.set_reproduction_enabled(false); return true; });
                 stage = Stage::gather;
-            } else if (const Agent* prey = nearest_prey(world, leader); prey && sim.order_attack(prey->id)) {
+            } else if (const Agent* prey = nearest_prey(world, leader);
+                       prey && command([&](Simulation& run) { return run.order_attack(prey->id); })) {
                 cohort_biters.clear();
                 cohort_eaters.clear();
                 prey_id = prey->id;
@@ -173,7 +184,16 @@ bool run(std::uint32_t seed, float corridor) {
             aim = escape;
         }
         const auto before = sim.tick();
-        sim.step(PlayerInput{aim, false, regroup});
+        const PlayerInput input{aim, false, regroup};
+        sim.step(input);
+        if (oracle) {
+            oracle->step(input);
+            if (!sim.same_state(*oracle)) {
+                std::cerr << "Backend state diverged at tick " << sim.tick() << " digest=" << sim.digest()
+                          << " brute=" << oracle->digest() << '\n';
+                return false;
+            }
+        }
         if (sim.tick() != before + 1) {
             std::cerr << "Simulation did not advance at tick " << before << '\n';
             return false;
@@ -231,13 +251,20 @@ bool parse(const char* value, T& out) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
     std::uint32_t seed = abyss::Simulation::default_seed;
     int corridor = 2100;
-    if (argc > 3 || (argc >= 2 && !parse(argv[1], seed)) ||
-        (argc == 3 && (!parse(argv[2], corridor) || corridor < 150 || corridor > 2250))) {
-        std::cerr << "Usage: abyss_playthrough [seed [corridor-X:150..2250]]\n";
+    const auto backend = argc >= 4 ? abyss::parse_backend(argv[3]) : std::optional{abyss::Backend::brute};
+    std::size_t workers = 0;
+    if (argc > 5 || (argc >= 2 && !parse(argv[1], seed)) || !backend ||
+        (argc >= 3 && (!parse(argv[2], corridor) || corridor < 150 || corridor > 2250)) ||
+        (argc == 5 && (!parse(argv[4], workers) || workers < 1 || workers > 64 ||
+                       backend != abyss::Backend::parallel))) {
+        std::cerr << "Usage: abyss_playthrough [seed [corridor-X [brute|grid|parallel [workers]]]]\n";
         return 2;
     }
-    return run(seed, static_cast<float>(corridor)) ? 0 : 1;
+    return run(seed, static_cast<float>(corridor), {*backend, 128.0F, workers}) ? 0 : 1;
+} catch (const std::exception& error) {
+    std::cerr << "abyss_playthrough: " << error.what() << '\n';
+    return 1;
 }

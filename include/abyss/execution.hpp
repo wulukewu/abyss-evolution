@@ -3,12 +3,19 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace abyss {
 
 enum class Backend { brute, grid, parallel };
 inline constexpr std::array<std::string_view, 3> backend_names{"brute", "grid", "parallel"};
+[[nodiscard]] constexpr std::optional<Backend> parse_backend(std::string_view name) noexcept {
+    for (std::size_t i = 0; i < backend_names.size(); ++i) {
+        if (backend_names[i] == name) return static_cast<Backend>(i);
+    }
+    return std::nullopt;
+}
 
 struct Execution {
     Backend backend = Backend::brute;
