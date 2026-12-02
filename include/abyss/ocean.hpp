@@ -9,7 +9,7 @@ struct ZoneParameters {
     const char* description;
     float top;
     float bottom;
-    float food_energy;
+    float food_satiety;
 };
 
 [[nodiscard]] const ZoneParameters& zone_parameters(Zone zone) noexcept;

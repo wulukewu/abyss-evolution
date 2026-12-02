@@ -21,14 +21,13 @@ struct Execution {
     Backend backend = Backend::brute;
     float cell_size = 128.0F;
     std::size_t workers = 0;
-    // Larger limits are explicit benchmark configurations; the game uses 100.
-    std::size_t population_limit = 100;
+    std::size_t population_limit = 1530;
 };
 
-enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, carcass, population, other,
+enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, population, other,
                    dispatch, count };
 inline constexpr std::array<std::string_view, static_cast<std::size_t>(Phase::count)> phase_names{
-    "index", "steering", "threat", "boids", "forage", "movement", "combat", "plankton", "carcass", "population", "other",
+    "index", "steering", "threat", "boids", "forage", "movement", "combat", "plankton", "population", "other",
     "dispatch"
 };
 

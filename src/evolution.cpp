@@ -1,74 +1,90 @@
 #include "abyss/simulation.hpp"
 
 #include <algorithm>
-#include <array>
 
 namespace abyss {
 namespace {
 
-constexpr std::array offers{
-    std::array{Upgrade::mobility, Upgrade::metabolism, Upgrade::perception},
-    std::array{Upgrade::reproduction, Upgrade::defense, Upgrade::depth_adaptation},
+constexpr std::array sizes{14.0F, 19.0F, 26.0F, 35.0F, 47.0F, 63.0F, 82.0F};
+constexpr std::array growth_goals{96.0F, 155.0F, 220.0F, 300.0F, 370.0F, 450.0F};
+constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
+                             Upgrade::tight_school, Upgrade::burst};
+constexpr std::array descriptions{
+    UpgradeInfo{"Swift Fins", "Your school swims 12% faster."},
+    UpgradeInfo{"Fertile", "Birth costs 20% less satiety."},
+    UpgradeInfo{"Glow Eyes", "See farther and find food from farther away."},
+    UpgradeInfo{"Tight School", "Nearby schoolmates deter more predators."},
+    UpgradeInfo{"Burst", "Sprint longer, more often and for less satiety."},
 };
-constexpr std::array upgrades{
-    UpgradeInfo{"Mobility", "Pursue or escape: +18% speed, +12% acceleration."},
-    UpgradeInfo{"Metabolism", "Travel farther: -28% basic energy use."},
-    UpgradeInfo{"Perception", "Forage and evade: +35% follower sensing."},
-    UpgradeInfo{"Reproduction", "Grow sooner: breed at 76, spend 30 energy."},
-    UpgradeInfo{"Defense", "Fight larger prey: take 25% less bite damage."},
-    UpgradeInfo{"Depth adaptation", "Stay deep longer: -55% depth-related energy use."},
-};
-constexpr EvolutionEffects wild_effects{};
 
 }  // namespace
 
 const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept {
-    return upgrades[static_cast<std::size_t>(upgrade)];
+    return descriptions[static_cast<std::size_t>(upgrade)];
+}
+
+float Simulation::growth_needed() const noexcept {
+    return level_ == max_level ? 0.0F : growth_goals[level_ - 1];
+}
+
+float Simulation::depth_cost(float depth) const noexcept {
+    return 1.0F + std::clamp(depth, 0.0F, 1.0F) * (4.5F / static_cast<float>(level_));
+}
+
+void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, float satiety) {
+    const float fraction = std::min(1.0F, size / (0.8F * body_size_));
+    const float gained = level_ == max_level ? 0.0F : size * fraction * fraction;
+    growth_ += gained;
+    world_.satiety = std::min(max_satiety, world_.satiety + satiety);
+    meals_.push_back({eater, prey, position, satiety, gained});
+}
+
+void Simulation::update_evolution() {
+    if (game_over() || level_ == max_level || growth_ < growth_needed()) return;
+    growth_ -= growth_needed();
+    ++level_;
+    body_size_ = sizes[level_ - 1];
+    for (auto& fish : world_.agents) {
+        if (fish.player()) fish.body_size = body_size_;
+    }
+    if (level_ == max_level) growth_ = 0;
+    auto remaining = upgrades;
+    for (std::size_t i = 0; i < offer_.size(); ++i) {
+        // Sample without replacement with a reproducible bounded draw.
+        const auto span = static_cast<std::uint32_t>(remaining.size() - i);
+        const auto threshold = (std::uint32_t{0} - span) % span;
+        std::uint32_t value;
+        do { value = static_cast<std::uint32_t>(random_()); } while (value < threshold);
+        std::swap(remaining[i], remaining[i + (value % span)]);
+        offer_[i] = remaining[i];
+    }
+    choosing_ = true;
+    progress_.record(Milestone::first_evolution);
 }
 
 std::span<const Upgrade> Simulation::evolution_options() const noexcept {
-    if (game_over() || evolution_tier_ >= offers.size() || evolution_points_ < evolution_cost) {
-        return {};
-    }
-    return offers[evolution_tier_];
+    return choosing_ ? std::span<const Upgrade>(offer_) : std::span<const Upgrade>{};
 }
 
-bool Simulation::evolution_complete() const noexcept {
-    return evolution_tier_ >= offers.size();
-}
-
-void Simulation::earn_evolution(std::size_t points) noexcept {
-    const auto remaining = (offers.size() - evolution_tier_) * evolution_cost;
-    evolution_points_ += std::min<std::uint64_t>(points, remaining - evolution_points_);
-}
-
-bool Simulation::choose_upgrade(Upgrade upgrade) noexcept {
-    const auto available = evolution_options();
-    if (std::ranges::find(available, upgrade) == available.end()) {
-        return false;
-    }
+bool Simulation::choose_upgrade(Upgrade upgrade) {
+    if (!choosing_ || std::ranges::find(offer_, upgrade) == offer_.end()) return false;
     switch (upgrade) {
-    case Upgrade::mobility:
-        colony_effects_.speed = 1.18F;
-        colony_effects_.acceleration = 1.12F;
-        break;
-    case Upgrade::metabolism: colony_effects_.metabolism = 0.72F; break;
-    case Upgrade::perception: colony_effects_.perception = 1.35F; break;
-    case Upgrade::reproduction:
-        colony_effects_.birth_threshold = 76.0F;
-        colony_effects_.birth_cost = 30.0F;
-        break;
-    case Upgrade::defense: colony_effects_.defense = 0.75F; break;
-    case Upgrade::depth_adaptation: colony_effects_.depth_stress = 0.45F; break;
+        case Upgrade::swift_fins: effects_.speed *= 1.12F; break;
+        case Upgrade::fertile: effects_.birth_cost *= 0.8F; break;
+        case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
+        case Upgrade::tight_school:
+            effects_.protection_radius *= 1.14F;
+            ++effects_.protection_bonus;
+            break;
+        case Upgrade::burst:
+            effects_.sprint_cost *= 0.82F;
+            effects_.sprint_duration += 5;
+            effects_.sprint_interval -= 7;
+            break;
     }
-    evolution_points_ -= evolution_cost;
-    ++evolution_tier_;
-    progress_.record(Milestone::first_evolution);
+    choosing_ = false;
+    update_evolution();
     return true;
-}
-
-const EvolutionEffects& Simulation::effects_for(const Agent& agent) const noexcept {
-    return agent.colony == player_colony ? colony_effects_ : wild_effects;
 }
 
 }  // namespace abyss

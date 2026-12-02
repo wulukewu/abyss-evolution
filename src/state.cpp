@@ -33,49 +33,38 @@ public:
 
 bool Simulation::same_state(const Simulation& other) const {
     return world_ == other.world_ && execution_.population_limit == other.execution_.population_limit &&
-        respawn_random_ == other.respawn_random_ && leader_id_ == other.leader_id_ &&
-        attack_target_ == other.attack_target_ && next_id_ == other.next_id_ &&
-        reproduce_ == other.reproduce_ && regroup_ == other.regroup_ && boost_ticks_ == other.boost_ticks_ &&
-        boost_cooldown_ == other.boost_cooldown_ && colony_effects_ == other.colony_effects_ &&
-        evolution_points_ == other.evolution_points_ && evolution_tier_ == other.evolution_tier_ &&
-        progress_ == other.progress_ && tick_ == other.tick_ &&
-        bites_ == other.bites_ && scavenges_ == other.scavenges_ && plankton_ == other.plankton_ &&
-        deaths_ == other.deaths_;
+        random_ == other.random_ && next_id_ == other.next_id_ && tick_ == other.tick_ &&
+        population_ == other.population_ && sprint_ticks_ == other.sprint_ticks_ &&
+        sprint_cooldown_ == other.sprint_cooldown_ && birth_cooldown_ == other.birth_cooldown_ &&
+        empty_ticks_ == other.empty_ticks_ && body_size_ == other.body_size_ && growth_ == other.growth_ &&
+        level_ == other.level_ && effects_ == other.effects_ && offer_ == other.offer_ &&
+        choosing_ == other.choosing_ && progress_ == other.progress_ &&
+        bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_;
 }
 
 std::uint64_t Simulation::digest() const {
     StateDigest out;
-    out.fields(world_.size, world_.replenish_npcs, execution_.population_limit, tick_, leader_id_, attack_target_,
-               next_id_, reproduce_, regroup_, boost_ticks_, boost_cooldown_, evolution_points_, evolution_tier_,
-               progress_.milestones, progress_.midnight_ticks, progress_.latest.has_value(),
-               progress_.latest.value_or(Milestone{}));
-    const auto& effects = colony_effects_;
-    out.fields(effects.speed, effects.acceleration, effects.metabolism, effects.perception, effects.defense,
-               effects.depth_stress, effects.birth_threshold, effects.birth_cost);
+    out.fields(world_.size, world_.replenish_npcs, world_.satiety, execution_.population_limit,
+        tick_, next_id_, population_, sprint_ticks_, sprint_cooldown_, birth_cooldown_, empty_ticks_,
+        body_size_, growth_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
+        progress_.latest.value_or(Milestone{}));
+    for (auto upgrade : offer_) out.add(upgrade);
+    out.fields(effects_.speed, effects_.birth_cost, effects_.perception, effects_.protection_radius,
+        effects_.protection_bonus, effects_.sprint_cost, effects_.sprint_duration, effects_.sprint_interval);
     out.add(world_.agents.size());
-    for (const Agent& agent : world_.agents) {
-        out.fields(agent.id, agent.species, agent.position, agent.velocity, agent.energy, agent.body_size,
-                   agent.facing, agent.food_eaten, agent.colony, agent.birth_cooldown, agent.bite_cooldown,
-                   agent.behavior, agent.health, agent.recovery_delay, agent.hurt_ticks, agent.bite_ticks,
-                   agent.bite_target, agent.retreat_ticks, agent.feed_cooldown, agent.fed_ticks,
-                   agent.food_target.has_value());
-        if (agent.food_target) out.fields(agent.food_target->slot, agent.food_target->generation);
+    for (const auto& fish : world_.agents) {
+        out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
+                   fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth);
     }
     out.add(world_.food.size());
-    for (const Food& food : world_.food) out.fields(food.position, food.cooldown_ticks, food.generation);
-    out.add(world_.carcasses.size());
-    for (const Carcass& food : world_.carcasses) {
-        out.fields(food.source, food.colony, food.position, food.radius, food.energy, food.ticks_left, food.rewarded);
-    }
+    for (const auto& food : world_.food) out.fields(food.position, food.cooldown_ticks);
     out.add(bites_.size());
-    for (const BiteEvent& event : bites_) out.fields(event.attacker, event.victim, event.damage, event.position);
-    out.add(scavenges_.size());
-    for (const ScavengeEvent& event : scavenges_) out.fields(event.eater, event.source, event.energy, event.position);
-    out.add(plankton_.size());
-    for (const auto& event : plankton_) out.fields(event.eater, event.energy, event.portions);
+    for (const auto& bite : bites_) out.fields(bite.attacker, bite.victim, bite.damage, bite.position, bite.lethal);
+    out.add(meals_.size());
+    for (const auto& meal : meals_) out.fields(meal.eater, meal.prey, meal.position, meal.satiety, meal.growth);
     out.add(deaths_.size());
-    for (const auto& event : deaths_) out.fields(event.agent, event.colony, event.position, event.cause);
-    auto random = respawn_random_;
+    for (const auto& death : deaths_) out.fields(death.agent, death.species, death.position, death.cause);
+    auto random = random_;
     for (std::size_t i = 0; i < std::mt19937::state_size; ++i) out.add(random());
     return out.hash;
 }

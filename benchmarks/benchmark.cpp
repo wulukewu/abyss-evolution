@@ -28,28 +28,16 @@ T number(std::string_view text, T low, T high) {
 
 World normal_fixture(unsigned count, std::uint32_t seed) {
     World world = Simulation(seed).world();
-    if (count < world.agents.size()) {
-        // Thin each school proportionally; retain the leader and both predator species.
-        const auto schools = static_cast<std::size_t>(
-            std::ranges::count(world.agents, Species::schooling_fish, &Agent::species));
-        const auto keep = count - (world.agents.size() - schools);
-        std::size_t school = 0;
-        std::erase_if(world.agents, [&](const Agent& agent) {
-            if (agent.species != Species::schooling_fish) return false;
-            const auto i = school++;
-            return (i * keep / schools) == (school * keep / schools);
-        });
-    } else {
-        const auto original = world.agents.size();
-        while (world.agents.size() < count) {
-            const auto i = world.agents.size() - original;
-            Agent copy = world.agents[1 + i % (original - 1)];
-            copy.id = world.agents.back().id + 1;
-            const auto offset = static_cast<float>(i / (original - 1) + 1);
-            copy.position.x = std::min(world.size.x, copy.position.x + 10.0F * offset);
-            world.agents.push_back(copy);
-        }
-    }
+    world.replenish_npcs = false;
+    constexpr std::size_t preserved = 4;  // Opening school and the single boss.
+    const std::size_t original_wild = world.agents.size() - preserved;
+    const std::size_t kept_wild = count - preserved;
+    std::size_t wild = 0;
+    std::erase_if(world.agents, [&](const Agent& agent) {
+        if (agent.player() || agent.species == Species::leviathan) return false;
+        const auto index = wild++;
+        return index * kept_wild / original_wild == wild * kept_wild / original_wild;
+    });
     return world;
 }
 
@@ -61,7 +49,7 @@ World fixture(std::string_view distribution, unsigned count, std::uint32_t seed)
     const auto point = [&]() -> Vec2 {
         const float x = sample();
         const float y = sample();
-        if (distribution == "dense" || distribution == "carcasses") return {1160 + 45*x, 670 + 45*y};
+        if (distribution == "dense") return {1160 + 45*x, 670 + 45*y};
         if (distribution == "clustered") {
             const float cx = sample() < 0.5F ? 620.0F : 1700.0F;
             const float cy = sample() < 0.5F ? 420.0F : 1150.0F;
@@ -70,20 +58,12 @@ World fixture(std::string_view distribution, unsigned count, std::uint32_t seed)
         return {20 + 2360*x, 20 + 1760*y};
     };
     for (unsigned i = 0; i < count; ++i) {
-        const auto species = i == 0 ? Species::reef_swimmer : Species::schooling_fish;
+        const auto species = i == 0 ? Species::player : Species::shoal;
         const auto& traits = species_parameters(species);
-        Agent agent{i + 1, species, point(), {}, i == 0 ? 92.0F : 42.0F, traits.initial_size};
-        agent.colony = i == 0 ? player_colony : schooling_colony;
-        world.agents.push_back(agent);
+        world.agents.push_back({i + 1, species, point(), {}, traits.size});
     }
     for (int i = 0; i < 235; ++i) {
-        // Keep plankton away from the carcass pile so it remains an active competitor.
-        world.food.push_back({distribution == "carcasses" ? Vec2{20 + 2360*sample(), 20 + 450*sample()} : point()});
-    }
-    if (distribution == "carcasses") {
-        for (unsigned i = 0; i < Simulation::carcass_limit; ++i) {
-            world.carcasses.push_back({count + i + 1, hunter_colony, point(), 12, 120});
-        }
+        world.food.push_back({point()});
     }
     return world;
 }
@@ -119,7 +99,7 @@ int main(int argc, char** argv) try {
     if (!found) throw std::invalid_argument("Unknown backend");
     const std::string_view distribution = argv[2];
     if (distribution != "normal" && distribution != "uniform" && distribution != "clustered" &&
-        distribution != "dense" && distribution != "carcasses") {
+        distribution != "dense") {
         throw std::invalid_argument("Unknown distribution");
     }
     const auto count = number<unsigned>(argv[3], 0, 10000);
@@ -139,12 +119,12 @@ int main(int argc, char** argv) try {
     std::vector<PlayerInput> inputs;
     for (unsigned i = 0; i < warm + ticks; ++i) {
         // A predetermined controller in both modes; no backend-dependent steering input.
-        inputs.push_back({Vec2{1050.0F + static_cast<float>((i * 7) % 270),
-                               380.0F + static_cast<float>((i * 3) % 185)}, false, i % 97 < 10});
+        inputs.push_back({Vec2{1200.0F + static_cast<float>((i * 7) % 270),
+                               400.0F + static_cast<float>((i * 3) % 110)}, i % 181 == 0});
     }
     std::cout << "backend,distribution,requested_agents,initial_agents,final_agents,world_w,world_h,food_slots,"
-                 "initial_carcasses,workers,cell_size,warmup_ticks,measured_ticks,trial,seed,mode,mean_ns,p95_ns,"
-                 "ticks_per_second,digest,occupied_cells,initial_max_cell,final_max_cell,scavenges,"
+                 "workers,cell_size,warmup_ticks,measured_ticks,trial,seed,mode,mean_ns,p95_ns,"
+                 "ticks_per_second,digest,occupied_cells,initial_max_cell,final_max_cell,meals,"
                  "neighbor_candidates,threat_candidates,forage_candidates,contact_candidates";
     for (auto phase : phase_names) std::cout << ',' << phase << "_ns";
     std::cout << '\n' << std::setprecision(10);
@@ -152,9 +132,8 @@ int main(int argc, char** argv) try {
         Simulation simulation = count ? Simulation(fixture(distribution, count, seed), seed, execution)
                                       : Simulation(seed, execution);
         const auto initial = simulation.world().agents.size();
-        const auto carcasses = simulation.world().carcasses.size();
         const auto [occupied, cell_max] = occupancy(simulation.world(), cell);
-        std::size_t scavenges = 0;
+        std::size_t meals = 0;
         TickProfile total;
         std::vector<double> elapsed;
         elapsed.reserve(ticks);
@@ -172,7 +151,7 @@ int main(int argc, char** argv) try {
                 simulation.step(inputs[i], profile ? &detail : nullptr);
                 const auto finish = Clock::now();
                 elapsed.push_back(std::chrono::duration<double, std::nano>(finish - start).count());
-                scavenges += simulation.last_scavenges().size();
+                meals += simulation.last_meals().size();
                 if (profile) accumulate(total, detail);
             }
             if (simulation.tick() != i + 1) {
@@ -187,11 +166,11 @@ int main(int argc, char** argv) try {
         const double p95 = elapsed[(95ULL*ticks + 99) / 100 - 1];
         const auto& world = simulation.world();
         std::cout << backend << ',' << distribution << ',' << count << ',' << initial << ',' << world.agents.size()
-                  << ',' << world.size.x << ',' << world.size.y << ',' << world.food.size() << ',' << carcasses
+                  << ',' << world.size.x << ',' << world.size.y << ',' << world.food.size()
                   << ',' << simulation.execution().workers << ',' << cell << ',' << warm << ',' << ticks << ',' << trial
                   << ',' << seed << ',' << (profile ? "profile" : "timing") << ',' << mean << ',' << p95 << ','
                   << 1'000'000'000.0 / mean << ',' << simulation.digest() << ',' << occupied << ',' << cell_max
-                  << ',' << occupancy(world, cell).second << ',' << scavenges << ',' << total.neighbor_candidates << ','
+                  << ',' << occupancy(world, cell).second << ',' << meals << ',' << total.neighbor_candidates << ','
                   << total.threat_candidates << ',' << total.forage_candidates << ',' << total.contact_candidates;
         for (auto value : total.nanoseconds) std::cout << ',' << value;
         std::cout << '\n';

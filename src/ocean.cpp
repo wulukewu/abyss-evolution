@@ -1,21 +1,39 @@
-#include "abyss/ocean.hpp"
+#include "abyss/simulation.hpp"
 
-#include <array>
-#include <cstddef>
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace abyss {
 namespace {
 
-constexpr float twilight_start = 0.38F;
-constexpr float midnight_start = 0.70F;
+constexpr float twilight_start = 0.30F;
+constexpr float midnight_start = 0.65F;
 constexpr std::array zones{
-    ZoneParameters{"Sunlight Zone", "Feed your colony. Slow down here to heal faster.",
-                   0.0F, twilight_start, 18.0F},
-    ZoneParameters{"Twilight Zone", "Follow richer food; avoid or hunt the predators.",
-                   twilight_start, midnight_start, 25.0F},
-    ZoneParameters{"Midnight Zone", "Share rich food and keep three fish well fed.",
-                   midnight_start, 1.0F, 38.0F},
+    ZoneParameters{"Sunlight Zone", "Feed and grow your school.", 0.0F, twilight_start, 13.0F},
+    ZoneParameters{"Twilight Zone", "Larger prey live deeper.", twilight_start, midnight_start, 18.0F},
+    ZoneParameters{"Midnight Zone", "Find the Leviathan near the seafloor.", midnight_start, 1.0F, 24.0F},
 };
+
+constexpr std::array species_table{
+    SpeciesParameters{"Your school", 14, 214, 610, 140, 0.10F, Zone::sunlight, Diet::peaceful, 0, 0},
+    SpeciesParameters{"Sunlight shoal", 9, 102, 310, 108, 0.16F, Zone::sunlight, Diet::peaceful, 825, 1008},
+    SpeciesParameters{"Shallow hunter", 23, 119, 345, 150, 0.21F, Zone::sunlight, Diet::hunter, 20, 26},
+    SpeciesParameters{"Lanternfish", 21, 110, 310, 122, 0.47F, Zone::twilight, Diet::peaceful, 105, 126},
+    SpeciesParameters{"Barracuda", 36, 127, 365, 170, 0.55F, Zone::twilight, Diet::hunter, 20, 28},
+    SpeciesParameters{"Angler", 48, 111, 440, 178, 0.73F, Zone::midnight, Diet::ambusher, 22, 28},
+    SpeciesParameters{"Gulper eel", 65, 121, 350, 190, 0.86F, Zone::midnight, Diet::hunter, 17, 22},
+    SpeciesParameters{"Leviathan", 110, 91, 250, 240, 0.955F, Zone::midnight, Diet::hunter, 0, 1},
+};
+constexpr std::array replenishable{Species::shoal, Species::shallow_hunter, Species::lanternfish,
+                                    Species::barracuda, Species::angler, Species::gulper};
+constexpr std::array bands{Zone::sunlight, Zone::twilight, Zone::midnight};
+constexpr Vec2 ocean_size{7200, 6000};
+
+float sample(std::mt19937& random) {
+    // Use the upper 24 bits, exactly representable in a float on supported toolchains.
+    return static_cast<float>(random() >> 8) * 0x1p-24F;
+}
 
 }  // namespace
 
@@ -24,10 +42,98 @@ const ZoneParameters& zone_parameters(Zone zone) noexcept {
 }
 
 Zone zone_at(float depth_fraction) noexcept {
-    if (depth_fraction < twilight_start) {
-        return Zone::sunlight;
-    }
+    if (depth_fraction < twilight_start) return Zone::sunlight;
     return depth_fraction < midnight_start ? Zone::twilight : Zone::midnight;
+}
+
+const SpeciesParameters& species_parameters(Species species) noexcept {
+    return species_table[static_cast<std::size_t>(species)];
+}
+
+Simulation::Simulation(std::uint32_t seed, Execution execution)
+    : Simulation(World{ocean_size, {{1, Species::player, {1180, 440}},
+                                   {2, Species::player, {1161, 457}},
+                                   {3, Species::player, {1161, 423}}},
+                       {}, true}, seed, execution) {
+    constexpr float tau = 6.28318530718F;
+    for (auto species : replenishable) {
+        const auto& parameters = species_parameters(species);
+        const std::size_t group = parameters.diet == Diet::peaceful ? 6 : 1;
+        for (std::size_t i = 0; i < parameters.maximum; i += group) {
+            const Vec2 center = sample_spawn(species);
+            const float direction = sample(random_) * tau;
+            for (std::size_t member = 0; member < group && i + member < parameters.maximum; ++member) {
+                const Vec2 offset{(sample(random_) - 0.5F) * 52.0F, (sample(random_) - 0.5F) * 44.0F};
+                add_wild(species, center + offset, direction);
+            }
+        }
+    }
+    const auto& boss = species_parameters(Species::leviathan);
+    add_wild(Species::leviathan, {ocean_size.x * 0.5F, ocean_size.y * boss.preferred_depth}, 0);
+    world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
+    constexpr std::array food_totals{325u, 475u, 565u};
+    for (std::size_t i = 0; i < bands.size(); ++i) {
+        while (world_.food.size() < food_totals[i]) world_.food.push_back({sample_in(bands[i])});
+    }
+    if (world_.agents.size() > execution_.population_limit) throw std::invalid_argument("Normal world exceeds limit");
+}
+
+Vec2 Simulation::sample_in(Zone zone) {
+    const auto& band = zone_parameters(zone);
+    return {world_.size.x * std::lerp(0.02F, 0.98F, sample(random_)),
+            world_.size.y * std::lerp(band.top, band.bottom, std::lerp(0.03F, 0.97F, sample(random_)))};
+}
+
+Vec2 Simulation::sample_spawn(Species species) {
+    const auto& parameters = species_parameters(species);
+    Vec2 position = sample_in(parameters.habitat);
+    position.y = std::lerp(position.y, world_.size.y * parameters.preferred_depth, 0.25F);
+    return position;
+}
+
+void Simulation::add_wild(Species species, Vec2 position, float direction) {
+    const auto& parameters = species_parameters(species);
+    const auto& band = zone_parameters(parameters.habitat);
+    position.x = std::clamp(position.x, 0.0F, world_.size.x);
+    position.y = std::clamp(position.y, world_.size.y * band.top, world_.size.y * (band.bottom - 0.001F));
+    const Vec2 heading{std::cos(direction), std::sin(direction)};
+    world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
+        heading * (parameters.speed * 0.45F), parameters.size, heading,
+        species == Species::leviathan ? 420.0F : 0.85F * parameters.size, 0, world_.depth_at(position)});
+}
+
+void Simulation::replenish_population() {
+    if (game_over()) return;
+    constexpr float tau = 6.28318530718F;
+    constexpr double clearance_squared = 275.0 * 275.0;
+    std::array<std::size_t, species_table.size()> counts{};
+    std::array<Vec2, player_limit> school{};
+    std::size_t players = 0;
+    for (const auto& fish : world_.agents) {
+        ++counts[static_cast<std::size_t>(fish.species)];
+        if (fish.player()) school[players++] = fish.position;
+    }
+    for (auto species : replenishable) {
+        const auto& parameters = species_parameters(species);
+        auto& count = counts[static_cast<std::size_t>(species)];
+        if (count >= parameters.minimum) continue;
+        const auto limit = std::min(parameters.maximum, count + std::max<std::size_t>(4, parameters.maximum / 12));
+        while (count < limit && world_.agents.size() < execution_.population_limit &&
+               next_id_ <= std::numeric_limits<AgentId>::max()) {
+            bool placed = false;
+            for (unsigned attempt = 0; attempt < 8; ++attempt) {
+                const Vec2 point = sample_spawn(species);
+                if (std::ranges::any_of(std::span(school).first(players), [&](Vec2 fish) {
+                        return length_squared(point - fish) < clearance_squared;
+                    })) continue;
+                add_wild(species, point, sample(random_) * tau);
+                ++count;
+                placed = true;
+                break;
+            }
+            if (!placed) break;
+        }
+    }
 }
 
 }  // namespace abyss
