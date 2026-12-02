@@ -98,15 +98,21 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         if (indexed) {
             agents_grid_.rebuild(world_.agents);
             food_grid_.rebuild(world_.food);
+        } else {
+            brute_x_.resize(world_.agents.size());
+            brute_y_.resize(world_.agents.size());
         }
         next_agents_.resize(world_.agents.size());
         player_indices_.clear();
-        wild_indices_.clear();
         max_size_ = 0.0F;
         for (std::size_t i = 0; i < world_.agents.size(); ++i) {
             const auto& fish = world_.agents[i];
             max_size_ = std::max(max_size_, fish.body_size);
-            (fish.player() ? player_indices_ : wild_indices_).push_back(i);
+            if (fish.player()) player_indices_.push_back(i);
+            if (!indexed) {
+                brute_x_[i] = fish.position.x;
+                brute_y_[i] = fish.position.y;
+            }
         }
     }
     std::array<Vec2, player_limit> slots{};
@@ -122,21 +128,24 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         }
         mean_slot = mean_slot * (1.0F / static_cast<float>(population_));
     }
-    for (std::size_t rank = 0; rank < player_indices_.size(); ++rank) {
-        const auto i = player_indices_[rank];
-        next_agents_[i] = move_agent(world_.agents[i], target, slots[rank] - mean_slot, scratch_, profile);
-    }
+    const auto move_range = [&](std::size_t begin, std::size_t end, WorkerScratch& local, TickProfile* detail) {
+        auto player_index = std::ranges::lower_bound(player_indices_, begin);
+        for (auto i = begin; i < end; ++i) {
+            Vec2 offset{};
+            if (player_index != player_indices_.end() && *player_index == i) {
+                offset = slots[static_cast<std::size_t>(player_index - player_indices_.begin())] - mean_slot;
+                ++player_index;
+            }
+            next_agents_[i] = move_agent(world_.agents[i], target, offset, local, detail);
+        }
+    };
     if (pool_) {
         {
             const PhaseTimer timer(profile, Phase::dispatch);
             for (auto& scratch : worker_scratch_) scratch.profile = {};
-            pool_->run(wild_indices_.size(), [&](std::size_t worker, std::size_t begin, std::size_t end) {
+            pool_->run(world_.agents.size(), [&](std::size_t worker, std::size_t begin, std::size_t end) {
                 auto& local = worker_scratch_[worker];
-                for (std::size_t slot = begin; slot < end; ++slot) {
-                    const auto i = wild_indices_[slot];
-                    next_agents_[i] = move_agent(world_.agents[i], target, {}, local,
-                                                 profile ? &local.profile : nullptr);
-                }
+                move_range(begin, end, local, profile ? &local.profile : nullptr);
             });
         }
         if (profile) {
@@ -150,9 +159,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             }
         }
     } else {
-        for (auto i : wild_indices_) {
-            next_agents_[i] = move_agent(world_.agents[i], target, {}, scratch_, profile);
-        }
+        move_range(0, world_.agents.size(), scratch_, profile);
     }
     resolve_combat(profile);
     update_food(profile);
