@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -121,6 +122,25 @@ void trace_state(const Simulation& run, const char* state) {
               << " y=" << center.y << std::endl;
 }
 
+void trace_hunter(const Simulation& run, Camera2D camera) {
+    const auto center = run.school_center();
+    const Agent* nearest = nullptr;
+    double distance = std::numeric_limits<double>::infinity();
+    for (const auto& fish : run.world().agents) {
+        if (fish.species != Species::shallow_hunter) continue;
+        const auto gap = length_squared(fish.position - center);
+        if (gap < distance) {
+            nearest = &fish;
+            distance = gap;
+        }
+    }
+    if (!nearest) return;
+    const auto point = GetWorldToScreen2D({nearest->position.x, nearest->position.y}, camera);
+    std::cout << "hunter tick=" << run.tick() << " id=" << nearest->id << " distance=" << std::sqrt(distance)
+              << " screen_x=" << point.x << " screen_y=" << point.y << " sated=" << nearest->sated_ticks
+              << " population=" << run.population() << std::endl;
+}
+
 void play(const Options& options) {
     GameWindow window;
     GameCanvas canvas;
@@ -220,6 +240,13 @@ void play(const Options& options) {
                         std::cout << "meal tick=" << run.tick() << " eater=" << meal.eater << " prey="
                                   << meal.prey << " growth=" << meal.growth << std::endl;
                     }
+                    for (const auto& bite : run.last_bites()) {
+                        if (bite.lethal) {
+                            std::cout << "predation tick=" << run.tick() << " hunter=" << bite.attacker
+                                      << " prey=" << bite.victim << " population=" << run.population() << std::endl;
+                        }
+                    }
+                    if (run.tick() % 12 == 0) trace_hunter(run, camera);
                     if (run.tick() % 60 == 0) trace_state(run, "playing");
                 }
                 if (run.game_over()) view.menu = Menu::extinct;
