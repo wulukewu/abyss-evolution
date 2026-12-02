@@ -1,7 +1,6 @@
-#include "steering.hpp"
-#include "profiling.hpp"
-
 #include "abyss/boids.hpp"
+
+#include "profiling.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,203 +9,187 @@
 namespace abyss {
 namespace {
 
-float wall_pressure(double position, double extent) noexcept {
-    const double margin = std::min(120.0, extent / 2.0);
-    const double near_wall = std::max(0.0, margin - position);
-    const double far_wall = std::max(0.0, margin - (extent - position));
-    return static_cast<float>((near_wall - far_wall) / margin);
+constexpr float dt = static_cast<float>(Simulation::step_seconds);
+
+Vec2 boundary_force(const World& world, Vec2 position) {
+    constexpr float margin = 90.0F;
+    const auto push = [](float coordinate, float maximum) {
+        return (std::max(0.0F, margin - coordinate) -
+                std::max(0.0F, coordinate - maximum + margin)) * 2.0F;
+    };
+    return {push(position.x, world.size.x), push(position.y, world.size.y)};
 }
 
-Vec2 swim_in_direction(const Agent& agent, Vec2 direction, float speed) noexcept {
-    return (normalized(direction) * speed - agent.velocity) * 5.0F;
-}
-
-Steering approach_prey(const Agent& agent, const Agent& prey, float max_speed, Vec2 separation) {
-    const Vec2 to_prey = prey.position - agent.position;
-    Vec2 outward = normalized(to_prey) * -1.0F;
-    if (outward == Vec2{}) {
-        outward = agent.facing * -1.0F;
+void move_axis(float& position, float& velocity, float limit) {
+    position += velocity * dt;
+    if (position < 0) {
+        position = 0;
+        velocity = std::max(0.0F, velocity);
+    } else if (position > limit) {
+        position = limit;
+        velocity = std::min(0.0F, velocity);
     }
-    const Vec2 tangent{-outward.y, outward.x};
-    const float lane = agent.id % 2 == 0 ? 1.0F : -1.0F;
-    const double distance = std::sqrt(length_squared(to_prey));
-    const bool reorienting = agent.bite_cooldown > 12 && distance < 105.0;
-    const float reach = agent.body_size * 1.02F + prey.body_size * 0.63F;
-    const Vec2 aim = prey.position + limited(prey.velocity * 0.15F, 21.0F)
-        + outward * (reach + (reorienting ? 23.0F : -3.0F))
-        + tangent * (lane * (reorienting ? 28.0F : (distance > 105.0 ? 32.0F : 0.0F)));
-    const Vec2 desired = limited((aim - agent.position) * 5.0F + prey.velocity * 0.88F, max_speed);
-    const Vec2 look = distance < 105.0 && !reorienting ? to_prey : Vec2{};
-    return {(desired - agent.velocity) * 5.0F + limited(separation, 1.0F) * 145.0F,
-            Behavior::hunt, prey.id, look};
+}
+
+Candidates brute_nearby(const std::vector<Agent>& agents, Vec2 center, float radius,
+                        std::vector<std::size_t>& scratch) {
+    scratch.clear();
+    const Agent* const start = agents.data();
+    const Agent* const end = start + agents.size();
+    for (const Agent* fish = start; fish != end; ++fish) {
+        const float dx = fish->position.x - center.x;
+        if (dx < -radius || dx > radius) continue;
+        const float dy = fish->position.y - center.y;
+        if (dy >= -radius && dy <= radius) scratch.push_back(static_cast<std::size_t>(fish - start));
+    }
+    return {scratch, scratch.size()};
 }
 
 }  // namespace
 
-Vec2 player_steering(const Agent& player, Vec2 target, float speed_limit) noexcept {
-    constexpr double dead_zone = 7.0;
-    constexpr double slowdown_distance = 85.0;
-    const Vec2 offset = is_finite(target) ? target - player.position : Vec2{};
-    const double distance = std::sqrt(length_squared(offset));
-    const auto speed_fraction = static_cast<float>(
-        std::clamp((distance - dead_zone) / (slowdown_distance - dead_zone), 0.0, 1.0));
-    const Vec2 desired = normalized(offset) * (speed_limit * speed_fraction);
-    return (desired - player.velocity) * 6.0F;
-}
-
-Steering autonomous_steering(const World& world, const Agent& agent, const Agent& leader,
-                              const EvolutionEffects& colony_effects, bool regroup, const Agent* ordered,
-                              std::span<const unsigned> reservations, std::vector<std::size_t>& neighbors,
-                              std::vector<std::size_t>& scratch, SteeringGrids grids, TickProfile* profile) {
+Agent Simulation::move_agent(const Agent& agent, Vec2 target, WorkerScratch& scratch,
+                             TickProfile* profile) const {
+    const PhaseTimer steering_timer(profile, Phase::steering);
     const auto& parameters = species_parameters(agent.species);
-    const bool in_colony = agent.colony == player_colony;
-    const bool falling_in = in_colony && regroup;
-    const float max_speed = parameters.max_speed * (in_colony ? colony_effects.speed : 1.0F);
-    const float radius = parameters.perception_radius * (in_colony ? colony_effects.perception : 1.0F);
-    const double radius_squared = static_cast<double>(radius) * radius;
-    const Agent* threat = nullptr;
+    const bool player = agent.player();
+    const float speed = parameters.speed * (player ? effects_.speed * (sprinting() ? 1.65F : 1.0F) : 1.0F);
+    const float radius = parameters.perception * (player ? effects_.perception : 1.0F);
+    const bool indexed = execution_.backend != Backend::brute;
+    const auto nearby = indexed ? agents_grid_.query(agent.position, radius, scratch.candidates)
+                               : brute_nearby(world_.agents, agent.position, radius, scratch.candidates);
+    const auto inspected = indexed ? nearby.count : world_.agents.size();
+    Agent moved = agent;
+    moved.pursuit = 0;
+    Vec2 desired{};
     const Agent* prey = nullptr;
-    double threat_distance = radius_squared;
-    double prey_distance = radius_squared;
-    Vec2 separation{};
-    std::uint32_t retreat_left = in_colony && ordered && agent.retreat_ticks != 0 ? agent.retreat_ticks - 1 : 0;
-    PhaseTimer threat_time(profile, Phase::threat);
-    const auto nearby = candidates(grids.agents, world.agents.size(), agent.position, std::max(radius, 42.0F), scratch);
-    if (profile) profile->threat_candidates += nearby.count;
-    for (std::size_t i = 0; i < nearby.count; ++i) {
-        const Agent& other = world.agents[nearby[i]];
-        const double distance = length_squared(other.position - agent.position);
-        const bool wounded_by_colony = other.species == Species::reef_swimmer &&
-            other.bite_target == agent.id && agent.health < max_health(agent) * 0.42F;
-        if (distance < threat_distance && (wounded_by_colony ||
-            (other.species != Species::reef_swimmer && other.body_size >= agent.body_size * 0.80F)) &&
-            can_bite(other, agent) &&
-            (!in_colony || !ordered || (other.id != ordered->id && distance < 115.0 * 115.0))) {
-            threat = &other;
-            threat_distance = distance;
-        }
-        if (distance < prey_distance && agent.species != Species::reef_swimmer && can_bite(agent, other)) {
-            prey = &other;
-            prey_distance = distance;
-        }
-        if (in_colony && ordered && other.id != agent.id && other.colony == agent.colony && distance < 42.0 * 42.0) {
-            const Vec2 away = distance == 0.0 ? Vec2{agent.id < other.id ? -1.0F : 1.0F, 0.0F}
-                                             : normalized(agent.position - other.position);
-            separation = separation + away * (1.0F - static_cast<float>(std::sqrt(distance) / 42.0));
-        }
-    }
-    threat_time.finish();
-    // 逃生是獨立的優先分支，避免凝聚、食物或跟隨力抵銷逃離方向。
-    if (threat) {
-        const Vec2 away = threat_distance == 0.0 ? agent.facing : agent.position - threat->position;
-        return {swim_in_direction(agent, away, max_speed), Behavior::flee, 0, {}, in_colony && ordered ? 45u : 0u};
-    }
-    if (in_colony && ordered && can_bite(agent, *ordered)) {
-        const bool critical = agent.health < max_health(agent) * 0.34F || agent.energy < 16.0F;
-        if (critical || agent.retreat_ticks != 0) {
-            // 低能量時可改找食物；重傷者至少先離開交戰距離。
-            const Vec2 away = agent.position - ordered->position;
-            retreat_left = critical ? 75u : retreat_left;
-            if (length_squared(away) < 150.0 * 150.0) {
-                return {swim_in_direction(agent, away == Vec2{} ? agent.facing : away, max_speed),
-                        Behavior::flee, 0, {}, retreat_left};
-            }
-        } else {
-            return approach_prey(agent, *ordered, max_speed, separation);
-        }
-    }
-    if (prey && !falling_in && agent.bite_cooldown == 0 && (agent.energy < 94.0F || agent.hurt_ticks != 0)) {
-        return {swim_in_direction(agent, prey->position - agent.position, max_speed), Behavior::hunt, prey->id};
-    }
+    const Agent* threat = nullptr;
+    double prey_distance = static_cast<double>(radius) * radius;
+    double threat_distance = 95.0 * 95.0;
+    unsigned fewest_guards = std::numeric_limits<unsigned>::max();
 
-    PhaseTimer boids_time(profile, Phase::boids);
-    if (profile) profile->neighbor_candidates += nearby.count;
-    find_neighbors(world.agents, agent, radius, nearby, neighbors);
-    const BoidsForces forces = boids_forces(world.agents, agent, neighbors, parameters.separation_radius);
-    boids_time.finish();
-    const Vec2 cruise = (agent.facing * parameters.cruise_speed - agent.velocity) * (falling_in ? 0.35F : 1.5F);
-    const Vec2 walls{wall_pressure(agent.position.x, world.size.x),
-                     wall_pressure(agent.position.y, world.size.y)};
-    Vec2 along_wall{-walls.y, walls.x};
-    if (along_wall.x * agent.facing.x + along_wall.y * agent.facing.y < 0.0F) {
-        along_wall = along_wall * -1.0F;
-    }
-    const float depth_offset = parameters.preferred_depth - world.depth_at(agent.position);
-    const float depth_excess = std::max(0.0F, std::abs(depth_offset) - parameters.depth_tolerance);
-    const Vec2 preference{0.0F, in_colony ? 0.0F : std::copysign(depth_excess * 625.0F, depth_offset)};
-    const Vec2 school = cruise + forces.separation * 230.0F + forces.alignment * 1.25F
-        + limited(forces.cohesion, 90.0F) * (falling_in ? 1.85F : 1.30F)
-        + (walls + along_wall * 0.65F) * 250.0F + preference;
-
-    const Vec2 toward_leader = leader.position - agent.position;
-    const double leader_distance = std::sqrt(length_squared(toward_leader));
-    if (falling_in) {
-        const float moving_away = leader_distance > 148.0 ? static_cast<float>(
-            (leader.velocity.x * toward_leader.x + leader.velocity.y * toward_leader.y) / leader_distance) : 0.0F;
-        const float effort = agent.energy > 20.0F && moving_away > 190.0F
-            ? static_cast<float>(std::clamp((leader_distance - 148.0) / 112.0, 0.0, 1.0)) : 0.0F;
-        const auto pace = static_cast<float>(std::clamp((leader_distance - 34.0) / 58.0, 0.0, 1.0));
-        const Vec2 meeting = toward_leader + limited(leader.velocity * (0.24F * effort), 48.0F);
-        return {school + swim_in_direction(agent, meeting, max_speed * pace * (1.0F + 0.22F * effort)) * 1.55F,
-                Behavior::regroup, 0, {}, 0, std::nullopt, effort};
-    }
-    if (in_colony && leader_distance > 240.0) {
-        return {school + swim_in_direction(agent, toward_leader, max_speed), Behavior::follow, 0, {}, retreat_left};
-    }
-    if (agent.energy < 96.0F) {
-        PhaseTimer forage_time(profile, Phase::forage);
-        std::optional<FoodTarget> food_target;
-        std::optional<Vec2> forage_position;
-        const double hunger = 1.0 - agent.energy / Simulation::max_energy;
-        const double reach_squared = radius_squared * (in_colony ? 2.25 + hunger : 1.0);
-        double priority = std::numeric_limits<double>::infinity();
-        const double reach = std::sqrt(reach_squared);
-        const auto food_candidates = candidates(grids.food, world.food.size(), agent.position, reach, scratch);
-        if (profile) profile->forage_candidates += food_candidates.count;
-        for (std::size_t i = 0; i < food_candidates.count; ++i) {
-            const auto slot = food_candidates[i];
-            const Food& food = world.food[slot];
-            const double distance = length_squared(food.position - agent.position);
-            if (!food.active() || distance > reach_squared ||
-                (in_colony && length_squared(food.position - leader.position) > 285.0 * 285.0)) {
-                continue;
-            }
-            const FoodTarget key{slot, food.generation};
-            const bool previous = agent.food_target == key;
-            const double score = distance * (previous ? 0.85 : 1.0) +
-                (in_colony ? reservations[slot] * (14500.0 - hunger * 4000.0) : 0.0);
-            if (score < priority) {
-                priority = score;
-                food_target = key;
-                forage_position = food.position;
-            }
-        }
-        const bool redirect_sated_member = in_colony && agent.energy >= 65.0F &&
-                                          agent.feed_cooldown > 10 && forage_position.has_value();
-        if (agent.energy < 94.0F && !redirect_sated_member) {
-            const auto carcass_candidates = candidates(grids.carcasses, world.carcasses.size(), agent.position, reach, scratch);
-            if (profile) profile->forage_candidates += carcass_candidates.count;
-            for (std::size_t i = 0; i < carcass_candidates.count; ++i) {
-                const auto& carcass = world.carcasses[carcass_candidates[i]];
-                const double distance = length_squared(carcass.position - agent.position);
-                if (can_scavenge(agent, carcass) && distance < reach_squared &&
-                    (!in_colony || length_squared(carcass.position - leader.position) <= 285.0 * 285.0) &&
-                    distance * 0.53 < priority) {
-                    priority = distance * 0.53;
-                    food_target.reset();
-                    forage_position = carcass.position;
+    if (player) {
+        const PhaseTimer timer(profile, Phase::forage);
+        // The cursor remains authoritative; automatic foraging only pulls near it.
+        const float forage = 66.0F * effects_.perception;
+        if (length_squared(target - agent.position) < static_cast<double>(forage * 2) * (forage * 2)) {
+            prey_distance = static_cast<double>(forage) * forage;
+            for (std::size_t i = 0; i < nearby.count; ++i) {
+                const auto& other = world_.agents[nearby[i]];
+                if (other.player()) continue;
+                const double distance = length_squared(other.position - agent.position);
+                if (distance < prey_distance && length_squared(other.position - target) < forage * forage &&
+                    food_relation(agent.body_size, other.body_size) != FoodRelation::danger) {
+                    prey = &other;
+                    prey_distance = distance;
                 }
             }
+            std::vector<std::size_t>& food_indices = scratch.neighbors;
+            const auto food = candidates(indexed ? &food_grid_ : nullptr, world_.food.size(),
+                                         agent.position, forage, food_indices);
+            if (profile) profile->forage_candidates += inspected + food.count;
+            const Food* best_food = nullptr;
+            for (std::size_t i = 0; i < food.count; ++i) {
+                const auto& slot = world_.food[food[i]];
+                if (!slot.active()) continue;
+                const double distance = length_squared(slot.position - agent.position);
+                if (distance < prey_distance && length_squared(slot.position - target) < forage * forage) {
+                    best_food = &slot;
+                    prey_distance = distance;
+                }
+            }
+            if (best_food) target = best_food->position;
+            else if (prey) {
+                // Aim through the front surface so a moving prey cannot sit in the mouth's blind spot.
+                target = prey->position + prey->velocity * 0.12F;
+            }
         }
-        if (forage_position) {
-            return {school + swim_in_direction(agent, *forage_position - agent.position, max_speed * 0.8F),
-                    Behavior::forage, 0, {}, retreat_left, food_target};
+        desired = limited((target - agent.position) * 5.0F, speed);
+    } else {
+        const PhaseTimer timer(profile, Phase::threat);
+        if (profile) profile->threat_candidates += inspected;
+        const bool can_hunt = parameters.diet != Diet::peaceful;
+        const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.65F : radius;
+        prey_distance = static_cast<double>(pursuit_radius) * pursuit_radius;
+        for (std::size_t i = 0; i < nearby.count; ++i) {
+            const auto& other = world_.agents[nearby[i]];
+            if (other.species == agent.species || other.species == Species::leviathan) continue;
+            const float dx = other.position.x - agent.position.x;
+            if (std::abs(dx) >= radius) continue;
+            const double distance = length_squared(other.position - agent.position);
+            if (distance < threat_distance && other.body_size > agent.body_size * 1.25F &&
+                (other.player() || species_parameters(other.species).diet != Diet::peaceful)) {
+                threat = &other;
+                threat_distance = distance;
+            }
+            if (!can_hunt || distance >= static_cast<double>(pursuit_radius) * pursuit_radius) continue;
+            if (other.player()) {
+                if (other.body_size >= agent.body_size) continue;
+                const float guard_radius = (45.0F + other.body_size * 2.4F) * effects_.protection_radius;
+                unsigned guards = 0;
+                for (auto index : player_indices_) {
+                    const auto& ally = world_.agents[index];
+                    if (ally.id != other.id &&
+                        length_squared(ally.position - other.position) <= guard_radius * guard_radius) ++guards;
+                }
+                const auto needed = 2u + static_cast<unsigned>(
+                    std::min(7.0F, agent.body_size / other.body_size));
+                if (guards + effects_.protection_bonus >= needed) continue;
+                if (guards < fewest_guards || (guards == fewest_guards && distance < prey_distance)) {
+                    prey = &other;
+                    prey_distance = distance;
+                    fewest_guards = guards;
+                }
+            } else if (fewest_guards == std::numeric_limits<unsigned>::max() && distance < prey_distance &&
+                       agent.species != Species::leviathan &&
+                       food_relation(agent.body_size, other.body_size) != FoodRelation::danger) {
+                prey = &other;
+                prey_distance = distance;
+            }
+        }
+        if (threat) {
+            Vec2 away = normalized(agent.position - threat->position);
+            if (away == Vec2{}) away = agent.facing * -1.0F;
+            desired = away * speed;
+        } else if (prey) {
+            moved.pursuit = prey->id;
+            desired = normalized(prey->position + prey->velocity * 0.12F - agent.position) * speed;
+        } else {
+            // Stable per-ID drift gives schools a heading without worker RNG.
+            const float drift = static_cast<float>(static_cast<int>(agent.id % 13) - 6) * 0.07F;
+            const float depth = agent.patrol_depth >= 0 ? agent.patrol_depth : parameters.preferred_depth;
+            const float vertical = std::clamp(
+                (world_.size.y * depth - agent.position.y) * 0.14F, -85.0F, 85.0F);
+            const float horizontal = agent.facing.x >= 0 ? 1.0F : -1.0F;
+            const float cruise = parameters.diet == Diet::ambusher ? 0.18F : 0.52F;
+            desired = {horizontal * speed * cruise, vertical + drift * speed};
+            if (agent.species == Species::leviathan) {
+                const Vec2 lair{world_.size.x * 0.5F, world_.size.y * parameters.preferred_depth};
+                desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
+            }
         }
     }
-    if (in_colony) {
-        return {school + limited(toward_leader, 100.0F) * 2.0F, Behavior::follow, 0, {}, retreat_left};
+
+    if (player || parameters.diet == Diet::peaceful) {
+        const PhaseTimer timer(profile, Phase::boids);
+        if (profile) profile->neighbor_candidates += inspected;
+        const float separation = player ? 14.0F + agent.body_size * 0.65F : agent.body_size * 2.3F;
+        find_neighbors(world_.agents, agent, radius, nearby, scratch.neighbors);
+        const auto forces = boids_forces(world_.agents, agent, scratch.neighbors, separation);
+        desired = desired + forces.separation * (player ? 46.0F : 56.0F)
+            + forces.alignment * 0.12F + limited(forces.cohesion * 0.55F, 34.0F);
     }
-    return {school, Behavior::wander};
+    const PhaseTimer timer(profile, Phase::movement);
+    if (!player) desired = desired + boundary_force(world_, agent.position);
+    desired = limited(desired, speed);
+    moved.velocity = limited(agent.velocity + limited(desired - agent.velocity,
+        parameters.acceleration * dt * (player && sprinting() ? 1.6F : 1.0F)), speed);
+    if (length_squared(moved.velocity) > 0.25) moved.facing = normalized(moved.velocity);
+    move_axis(moved.position.x, moved.velocity.x, world_.size.x);
+    move_axis(moved.position.y, moved.velocity.y, world_.size.y);
+    if (agent.species == Species::leviathan) {
+        moved.position.y = std::max(moved.position.y, world_.size.y * 0.90F);
+    }
+    return moved;
 }
 
 }  // namespace abyss

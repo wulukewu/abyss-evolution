@@ -27,25 +27,26 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_tests PRIVATE abyss_core)
     add_executable(abyss_playthrough tests/playthrough.cpp)
     target_link_libraries(abyss_playthrough PRIVATE abyss_core)
-    foreach(test_case IN ITEMS simulation_tick vector_math seeded_sampling world_bounds player_movement
-                               brute_force_neighbors boids_separation boids_alignment boids_cohesion schooling_tick
-                               feeding_growth feeding_contention food_regeneration long_running_world
-                               colony_lifecycle leader_succession ocean_zones hunting_and_fleeing predation_contention
-                               shared_evolution colony_controls deep_survival bite_geometry cooperative_combat
-                               shared_resources forage_reservations interaction_feedback)
+    foreach(test_case IN ITEMS simulation_tick vector_math world_bounds player_movement
+                                brute_force_neighbors boids_forces schooling_tick foraging_tether
+                                feeding_contention food_regeneration exact_ratios cooperative_combat
+                                swallow_contention wild_food_chain lethal_predation predator_deterrence
+                                sprint_satiety ordered_starvation automatic_birth birth_cap growth_and_size
+                                growth_diminishes trait_effects ocean_zones wildlife_replenishment
+                                victory_and_continuation long_running_world bite_geometry)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
     endforeach()
     add_test(NAME seeded_world COMMAND abyss_tests seeded_world)
     set_tests_properties(seeded_world PROPERTIES LABELS replay)
     add_test(NAME normal_playthrough COMMAND abyss_playthrough)
-    add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73 1550)
+    add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73)
     set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES LABELS playthrough)
     foreach(backend IN ITEMS grid parallel)
-        add_test(NAME normal_playthrough_${backend} COMMAND abyss_playthrough 20261130 2100 ${backend})
-        add_test(NAME alternate_playthrough_${backend} COMMAND abyss_playthrough 73 1550 ${backend})
+        add_test(NAME normal_playthrough_${backend} COMMAND abyss_playthrough 20261130 ${backend})
+        add_test(NAME alternate_playthrough_${backend} COMMAND abyss_playthrough 73 ${backend})
         set_tests_properties(normal_playthrough_${backend} alternate_playthrough_${backend}
-            PROPERTIES LABELS playthrough TIMEOUT 180)
+            PROPERTIES LABELS playthrough TIMEOUT 900)
     endforeach()
     foreach(test_case IN ITEMS grid equivalence pool)
         add_test(NAME optimization_${test_case} COMMAND abyss_optimization_tests ${test_case})

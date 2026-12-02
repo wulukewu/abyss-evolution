@@ -19,7 +19,8 @@ void find_neighbors(std::span<const Agent> agents, const Agent& subject, float r
     for (std::size_t i = 0; i < available.count; ++i) {
         const auto index = available[i];
         const Agent& candidate = agents[index];
-        if (candidate.id != subject.id && candidate.species == subject.species && candidate.colony == subject.colony &&
+        const float dx = candidate.position.x - subject.position.x;
+        if (std::abs(dx) <= radius && candidate.id != subject.id && candidate.species == subject.species &&
             length_squared(candidate.position - subject.position) <= radius_squared) {
             neighbors.push_back(index);
         }
@@ -44,7 +45,7 @@ BoidsForces boids_forces(std::span<const Agent> agents, const Agent& subject,
 
         const double distance_squared = length_squared(offset);
         if (distance_squared < separation_squared) {
-            // 重疊時讓同一對個體往相反方向分離，不依賴更新順序或隨機數。
+            // Coincident agents separate in opposite directions without drawing RNG.
             const Vec2 away = distance_squared == 0.0
                 ? Vec2{subject.id < other.id ? -1.0F : 1.0F, 0.0F}
                 : normalized(offset) * -1.0F;

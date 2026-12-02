@@ -4,31 +4,20 @@
 #include "abyss/geometry.hpp"
 #include "abyss/ocean.hpp"
 #include "abyss/spatial_grid.hpp"
-#include "abyss/vec2.hpp"
 
-#include <cstddef>
-#include <cstdint>
+#include <array>
 #include <memory>
-#include <optional>
 #include <random>
-#include <span>
-#include <vector>
 
 namespace abyss {
 
 class ThreadPool;
-
 using AgentId = std::uint32_t;
-using ColonyId = std::uint32_t;
-inline constexpr ColonyId player_colony = 1;
-inline constexpr ColonyId schooling_colony = 2;
-inline constexpr ColonyId hunter_colony = 3;
-inline constexpr ColonyId apex_colony = 4;
 
-enum class Species { reef_swimmer, schooling_fish, hunter, apex_predator };
-enum class Behavior { wander, forage, hunt, flee, follow, regroup };
-enum class ColonyIntent { forage, attack, regroup };
-enum class Upgrade { mobility, metabolism, perception, reproduction, defense, depth_adaptation };
+enum class Species { player, shoal, shallow_hunter, lanternfish, barracuda, angler, gulper, leviathan };
+enum class Diet { peaceful, hunter, ambusher };
+enum class FoodRelation { swallow, swarm, danger };
+enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
 
 struct UpgradeInfo {
     const char* name;
@@ -37,66 +26,46 @@ struct UpgradeInfo {
 
 struct EvolutionEffects {
     float speed = 1.0F;
-    float acceleration = 1.0F;
-    float metabolism = 1.0F;
+    float birth_cost = 18.0F;
     float perception = 1.0F;
-    float defense = 1.0F;
-    float depth_stress = 1.0F;
-    float birth_threshold = 86.0F;
-    float birth_cost = 36.0F;
+    float protection_radius = 1.0F;
+    unsigned protection_bonus = 0;
+    float sprint_cost = 8.0F;
+    unsigned sprint_duration = 24;
+    unsigned sprint_interval = 90;
     bool operator==(const EvolutionEffects&) const = default;
 };
 
-[[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
-
 struct SpeciesParameters {
-    float max_speed;
-    float max_acceleration;
-    float initial_energy;
-    float initial_size;
-    float max_body_size;
-    float metabolism_per_second;
-    float cruise_speed = 0.0F;
-    float perception_radius = 0.0F;
-    float separation_radius = 0.0F;
-    float preferred_depth = 0.0F;
-    float depth_tolerance = 1.0F;
-    float depth_resistance = 1.0F;
+    const char* name;
+    float size;
+    float speed;
+    float acceleration;
+    float perception;
+    float preferred_depth;
+    Zone habitat;
+    Diet diet;
+    std::size_t minimum;
+    std::size_t maximum;
 };
 
+[[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
-[[nodiscard]] float depth_stress(Species species, float depth_fraction) noexcept;
-
-struct FoodTarget {
-    std::size_t slot;
-    std::uint64_t generation;
-    bool operator==(const FoodTarget&) const = default;
-};
+[[nodiscard]] FoodRelation food_relation(float attacker_size, float victim_size) noexcept;
 
 struct Agent {
     AgentId id;
     Species species;
     Vec2 position;
-    Vec2 velocity;
-    float energy;
-    float body_size;
+    Vec2 velocity{};
+    float body_size = 14.0F;
     Vec2 facing{1.0F, 0.0F};
-    std::uint64_t food_eaten = 0;
-    ColonyId colony = schooling_colony;
-    std::uint32_t birth_cooldown = 0;
-    std::uint32_t bite_cooldown = 0;
-    Behavior behavior = Behavior::wander;
-    float health = -1.0F;
-    std::uint32_t recovery_delay = 0;
-    std::uint32_t hurt_ticks = 0;
-    std::uint32_t bite_ticks = 0;
-    AgentId bite_target = 0;
-    std::uint32_t retreat_ticks = 0;
-    std::uint32_t feed_cooldown = 0;
-    std::uint32_t fed_ticks = 0;
-    std::optional<FoodTarget> food_target = std::nullopt;
+    std::optional<float> wild_health{};
+    AgentId pursuit = 0;
+    float patrol_depth = -1.0F;
+
+    [[nodiscard]] bool player() const noexcept { return species == Species::player; }
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
-    [[nodiscard]] bool alive() const noexcept { return energy > 0.0F && health > 0.0F; }
     bool operator==(const Agent&) const = default;
 };
 
@@ -104,101 +73,61 @@ struct BiteEvent {
     AgentId attacker;
     AgentId victim;
     float damage;
-    Vec2 position{};
+    Vec2 position;
+    bool lethal;
     bool operator==(const BiteEvent&) const = default;
 };
 
-enum class BiteStatus { no_target, unavailable, approach, ready, cooldown, low_energy };
-
-struct ScavengeEvent {
+struct MealEvent {
     AgentId eater;
-    AgentId source;
-    float energy;
-    Vec2 position{};
-    bool operator==(const ScavengeEvent&) const = default;
+    AgentId prey;  // Zero for plankton.
+    Vec2 position;
+    float satiety;
+    float growth;
+    bool operator==(const MealEvent&) const = default;
 };
 
-struct PlanktonEvent {
-    AgentId eater;
-    float energy;
-    std::size_t portions;
-    bool operator==(const PlanktonEvent&) const = default;
-};
-
-enum class DeathCause { injuries, starvation };
+enum class DeathCause { predation, starvation };
 struct DeathEvent {
     AgentId agent;
-    ColonyId colony;
+    Species species;
     Vec2 position;
     DeathCause cause;
     bool operator==(const DeathEvent&) const = default;
 };
 
-[[nodiscard]] float max_health(const Agent& agent) noexcept;
-[[nodiscard]] bool can_bite(const Agent& attacker, const Agent& victim) noexcept;
-
 struct Food {
     static constexpr float radius = 4.0F;
-    static constexpr float growth_gain = 1.6F;
-    static constexpr std::uint32_t respawn_ticks = 240;
-
+    static constexpr unsigned respawn_ticks = 7 * 60;
     Vec2 position;
-    std::uint32_t cooldown_ticks = 0;
-    std::uint64_t generation = 1;
-
+    unsigned cooldown_ticks = 0;
     [[nodiscard]] bool active() const noexcept { return cooldown_ticks == 0; }
     bool operator==(const Food&) const = default;
 };
-
-struct Carcass {
-    static constexpr float max_radius = 15.0F;
-    static constexpr float max_share = 14.0F;
-    static constexpr std::uint32_t lifetime = 12 * 60;
-    AgentId source;
-    ColonyId colony;
-    Vec2 position;
-    float radius;
-    float energy;
-    std::uint32_t ticks_left = lifetime;
-    bool rewarded = false;
-    bool operator==(const Carcass&) const = default;
-};
-
-[[nodiscard]] bool can_scavenge(const Agent& agent, const Carcass& carcass) noexcept;
-enum class ScavengeStatus { unavailable, approach, ready, cooldown, full };
-[[nodiscard]] ScavengeStatus scavenge_status(const Agent& agent, const Carcass& carcass) noexcept;
 
 struct World {
     Vec2 size;
     std::vector<Agent> agents;
     std::vector<Food> food{};
     bool replenish_npcs = false;
-    std::vector<Carcass> carcasses{};
+    float satiety = 64.0F;
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
-    [[nodiscard]] bool valid_food_target(FoodTarget target) const noexcept;
     bool operator==(const World&) const = default;
 };
 
 struct PlayerInput {
     std::optional<Vec2> target;
-    bool boost = false;
-    bool regroup = false;
+    bool sprint = false;
 };
 
 enum class Milestone : unsigned {
-    first_birth = 1u << 0,
-    established_colony = 1u << 1,
-    twilight = 1u << 2,
-    first_evolution = 1u << 3,
-    midnight = 1u << 4,
-    deep_survival = 1u << 5,
+    first_birth = 1u << 0, twilight = 1u << 1, first_evolution = 1u << 2,
+    midnight = 1u << 3, first_swarm = 1u << 4, victory = 1u << 5,
 };
 
 struct Progress {
     unsigned milestones = 0;
-    std::uint32_t midnight_ticks = 0;
     std::optional<Milestone> latest;
-
     [[nodiscard]] bool reached(Milestone milestone) const noexcept;
     void record(Milestone milestone) noexcept;
     bool operator==(const Progress&) const = default;
@@ -210,14 +139,13 @@ class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
     static constexpr std::uint32_t default_seed = 20261130u;
-    static constexpr float max_energy = 100.0F;
-    static constexpr std::size_t player_limit = 12;
-    static constexpr std::size_t world_limit = 100;
-    static constexpr std::size_t carcass_limit = 48;
-    static constexpr std::uint64_t evolution_cost = 4;
-    static constexpr std::size_t survival_population = 3;
-    static constexpr float survival_energy = 26.0F;
-    static constexpr std::uint32_t survival_ticks = 12 * 60;
+    static constexpr float max_satiety = 100.0F;
+    static constexpr std::size_t player_limit = 30;
+    static constexpr std::size_t world_limit = 1530;
+    static constexpr unsigned starvation_interval = 180;
+    static constexpr unsigned birth_interval = 120;
+    static constexpr unsigned replenishment_interval = 180;
+    static constexpr unsigned max_level = 7;
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
@@ -227,95 +155,80 @@ public:
     Simulation(const Simulation&) = delete;
     Simulation& operator=(const Simulation&) = delete;
 
-    void step(std::optional<Vec2> player_target = std::nullopt);
-    void step(const PlayerInput& input, TickProfile* profile = nullptr);
+    void step(const PlayerInput& input = {}, TickProfile* profile = nullptr);
     [[nodiscard]] const Execution& execution() const noexcept { return execution_; }
     [[nodiscard]] bool same_state(const Simulation& other) const;
     [[nodiscard]] std::uint64_t digest() const;
-    [[nodiscard]] std::uint64_t tick() const noexcept;
-    [[nodiscard]] const World& world() const noexcept;
-    [[nodiscard]] const Agent* leader() const noexcept;
+    [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
+    [[nodiscard]] const World& world() const noexcept { return world_; }
     [[nodiscard]] const Agent* find_agent(AgentId id) const noexcept;
-    [[nodiscard]] std::size_t population() const noexcept;
-    [[nodiscard]] bool game_over() const noexcept { return leader_id_ == 0; }
-    [[nodiscard]] bool reproduction_enabled() const noexcept { return reproduce_; }
-    void set_reproduction_enabled(bool enabled) noexcept { reproduce_ = enabled; }
-    [[nodiscard]] std::uint64_t evolution_points() const noexcept { return evolution_points_; }
-    [[nodiscard]] bool evolution_complete() const noexcept;
+    [[nodiscard]] std::size_t population() const noexcept { return population_; }
+    [[nodiscard]] Vec2 school_center() const noexcept;
+    [[nodiscard]] bool game_over() const noexcept { return population_ == 0; }
+    [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
+    [[nodiscard]] bool sprinting() const noexcept { return sprint_ticks_ != 0; }
+    [[nodiscard]] float satiety() const noexcept { return world_.satiety; }
+    [[nodiscard]] float growth() const noexcept { return growth_; }
+    [[nodiscard]] unsigned level() const noexcept { return level_; }
+    [[nodiscard]] float body_size() const noexcept { return body_size_; }
+    [[nodiscard]] float growth_needed() const noexcept;
+    [[nodiscard]] float depth_cost(float depth) const noexcept;
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
-    [[nodiscard]] bool choose_upgrade(Upgrade upgrade) noexcept;
-    [[nodiscard]] const EvolutionEffects& effects_for(const Agent& agent) const noexcept;
-    [[nodiscard]] bool regrouping() const noexcept { return regroup_; }
-    [[nodiscard]] bool boosting() const noexcept { return boost_ticks_ != 0; }
+    [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
+    [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
-    [[nodiscard]] const std::vector<ScavengeEvent>& last_scavenges() const noexcept { return scavenges_; }
-    [[nodiscard]] const std::vector<PlanktonEvent>& last_plankton() const noexcept { return plankton_; }
+    [[nodiscard]] const std::vector<MealEvent>& last_meals() const noexcept { return meals_; }
     [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
-    [[nodiscard]] AgentId attack_target() const noexcept { return attack_target_; }
-    [[nodiscard]] ColonyIntent colony_intent() const noexcept;
-    [[nodiscard]] bool order_attack(AgentId target) noexcept;
-    [[nodiscard]] bool can_order_attack(AgentId target) const noexcept;
-    [[nodiscard]] BiteStatus hunt_status() const noexcept;
-    [[nodiscard]] std::uint32_t maximum_bite_cooldown(const Agent& agent) const noexcept;
-    void clear_attack() noexcept { attack_target_ = 0; }
-    void clear_player_commands() noexcept {
-        clear_attack();
-        regroup_ = false;
-        boost_ticks_ = 0;
-    }
 
 private:
-    [[nodiscard]] static float resource_search_radius(float resource_radius) noexcept;
     struct WorkerScratch {
-        std::vector<std::size_t> neighbors;
         std::vector<std::size_t> candidates;
+        std::vector<std::size_t> neighbors;
         TickProfile profile;
     };
-    struct FoodAward {
-        std::size_t bites = 0;
-        float energy = 0.0F;
-    };
-    void resolve_combat();
-    void recover_health() noexcept;
-    void update_carcasses(TickProfile* profile);
-    void earn_evolution(std::size_t points) noexcept;
+    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, WorkerScratch& scratch,
+                                   TickProfile* profile) const;
+    void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);
+    void eat(AgentId eater, AgentId prey, Vec2 position, float size, float satiety);
     void update_population();
     void replenish_population();
-    void update_leader() noexcept;
+    void update_evolution();
     void update_progress() noexcept;
+    [[nodiscard]] Vec2 sample_in(Zone zone);
+    [[nodiscard]] Vec2 sample_spawn(Species species);
+    void add_wild(Species species, Vec2 position, float direction);
 
     World world_;
     Execution execution_;
     std::vector<Agent> next_agents_;
-    std::vector<std::size_t> neighbors_;
-    std::vector<std::size_t> candidates_;
+    std::vector<std::size_t> player_indices_;
     std::vector<std::size_t> wild_indices_;
+    WorkerScratch scratch_;
     std::vector<WorkerScratch> worker_scratch_;
     std::unique_ptr<ThreadPool> pool_;
     SpatialGrid agents_grid_;
     SpatialGrid food_grid_;
-    SpatialGrid carcass_grid_;
-    SpatialGrid moved_grid_;
-    std::vector<FoodAward> food_awards_;
-    std::vector<BiteEvent> bites_;
+    float max_size_ = 0.0F;
     std::vector<float> damage_;
-    std::vector<unsigned> reservations_;
-    std::vector<ScavengeEvent> scavenges_;
-    std::vector<PlanktonEvent> plankton_;
+    std::vector<AgentId> kill_credit_;
+    std::vector<BiteEvent> bites_;
+    std::vector<MealEvent> meals_;
     std::vector<DeathEvent> deaths_;
-    std::mt19937 respawn_random_;
-    AgentId leader_id_ = 0;
-    AgentId attack_target_ = 0;
+    std::mt19937 random_;
     std::uint64_t next_id_ = 1;
-    bool reproduce_ = true;
-    bool regroup_ = false;
-    std::uint32_t boost_ticks_ = 0;
-    std::uint32_t boost_cooldown_ = 0;
-    EvolutionEffects colony_effects_;
-    std::uint64_t evolution_points_ = 0;
-    std::size_t evolution_tier_ = 0;
+    std::size_t population_ = 0;
+    unsigned sprint_ticks_ = 0;
+    unsigned sprint_cooldown_ = 0;
+    unsigned birth_cooldown_ = 0;
+    unsigned empty_ticks_ = 0;
+    float body_size_ = 14.0F;
+    float growth_ = 0.0F;
+    unsigned level_ = 1;
+    EvolutionEffects effects_;
+    std::array<Upgrade, 3> offer_{};
+    bool choosing_ = false;
     Progress progress_;
     std::uint64_t tick_ = 0;
 };
