@@ -31,10 +31,14 @@ void Simulation::resolve_combat(TickProfile* profile) {
     for (std::size_t i = 0; i < previous.size(); ++i) {
         const auto& from = previous[i];
         auto& to = next_agents_[i];
-        const auto attempt = [&](std::size_t j) {
+        const auto attempt = [&](std::size_t j, bool sting = false) {
             const auto& victim = previous[j];
-            if (kill_credit_[j] != 0 || !mouth_contact(from.pose(), to.pose(),
-                    victim.pose(), next_agents_[j].pose())) return false;
+            if (kill_credit_[j] != 0) return false;
+            if (sting) {
+                const auto body = fish_geometry(next_agents_[j].pose());
+                const float reach = body.body_radius + 0.58F * from.body_size;
+                if (body_distance_squared(to.position, body) > reach * reach) return false;
+            } else if (!mouth_contact(from.pose(), to.pose(), victim.pose(), next_agents_[j].pose())) return false;
             const auto relation = food_relation(from.body_size, victim.body_size);
             const bool instant = victim.player() || relation == FoodRelation::swallow;
             const bool counter = from.player() && victim.body_size > from.body_size &&
@@ -68,6 +72,10 @@ void Simulation::resolve_combat(TickProfile* profile) {
                 const auto offset = victim.position - from.position;
                 if (!victim.player() && length_squared(offset) <= reach * reach &&
                     food_relation(from.body_size, victim.body_size) != FoodRelation::danger && attempt(j)) break;
+            }
+        } else if (species_parameters(from.species).diet == Diet::stinger && from.sated_ticks == 0) {
+            for (auto j : player_indices_) {
+                if (previous[j].body_size < from.body_size && attempt(j, true)) break;
             }
         } else if (to.pursuit != 0) {
             const auto victim = std::ranges::lower_bound(previous, to.pursuit, {}, &Agent::id);

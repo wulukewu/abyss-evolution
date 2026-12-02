@@ -14,8 +14,10 @@ namespace abyss {
 class ThreadPool;
 using AgentId = std::uint32_t;
 
-enum class Species { player, shoal, shallow_hunter, lanternfish, barracuda, angler, gulper, leviathan };
-enum class Diet { peaceful, hunter, ambusher };
+enum class Species { player, shoal, shrimp, puffer, shallow_hunter, lanternfish, jellyfish,
+                     squid, barracuda, angler, gulper, octopus, leviathan, count };
+enum class Diet { peaceful, hunter, ambusher, stinger, pouncer };
+enum class Schooling { none, shoal, swarm };
 enum class FoodRelation { swallow, swarm, danger };
 enum class Motion { cruise, hunting_player, fleeing };
 enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
@@ -47,6 +49,7 @@ struct SpeciesParameters {
     Diet diet;
     std::size_t minimum;
     std::size_t maximum;
+    Schooling schooling = Schooling::none;
 };
 
 [[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
@@ -145,7 +148,7 @@ public:
     static constexpr std::uint32_t default_seed = 20261130u;
     static constexpr float max_satiety = 100.0F;
     static constexpr std::size_t player_limit = 30;
-    static constexpr std::size_t world_limit = 1530;
+    static constexpr std::size_t world_limit = 6530;
     static constexpr unsigned starvation_interval = 180;
     static constexpr unsigned birth_interval = 120;
     static constexpr unsigned replenishment_interval = 180;

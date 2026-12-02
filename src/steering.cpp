@@ -135,7 +135,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     } else {
         const PhaseTimer timer(profile, Phase::threat);
         if (profile) profile->threat_candidates += inspected;
-        const bool can_hunt = parameters.diet != Diet::peaceful;
+        const bool can_hunt = parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
         const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.65F : radius;
         prey_distance = static_cast<double>(pursuit_radius) * pursuit_radius;
         for (std::size_t i = 0; i < nearby.count; ++i) {
@@ -183,6 +183,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         } else if (prey) {
             moved.pursuit = prey->id;
             if (prey->player()) moved.motion = Motion::hunting_player;
+            if (parameters.diet == Diet::pouncer && prey_distance < 95.0 * 95.0) speed *= 1.75F;
             desired = normalized(prey->position + prey->velocity * 0.12F - agent.position) * speed;
         } else {
             // Stable per-ID drift gives schools a heading without worker RNG.
@@ -191,8 +192,13 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
             const float vertical = std::clamp(
                 (world_.size.y * depth - agent.position.y) * 0.14F, -85.0F, 85.0F);
             const float horizontal = agent.facing.x >= 0 ? 1.0F : -1.0F;
-            const float cruise = parameters.diet == Diet::ambusher ? 0.18F : 0.52F;
+            const float cruise = parameters.diet == Diet::stinger || parameters.diet == Diet::pouncer ? 0.32F : 0.52F;
             desired = {horizontal * speed * cruise, vertical + drift * speed};
+            if (parameters.schooling == Schooling::swarm) {
+                const float jitter = (static_cast<int>((tick_ / 20 + agent.id) % 11) - 5) * 3.0F;
+                desired.y += jitter;
+            }
+            if (parameters.diet == Diet::ambusher) desired = {};
             if (agent.species == Species::leviathan) {
                 const Vec2 lair{world_.size.x * 0.5F, world_.size.y * parameters.preferred_depth};
                 desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
@@ -200,10 +206,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         }
     }
 
-    if (player || parameters.diet == Diet::peaceful) {
+    if (player || parameters.schooling != Schooling::none) {
         const PhaseTimer timer(profile, Phase::boids);
         if (profile) profile->neighbor_candidates += inspected;
-        const float separation = player ? 31.0F + agent.body_size * 1.24F : agent.body_size * 2.3F;
+        const float separation = player ? 31.0F + agent.body_size * 1.24F :
+            agent.body_size * (parameters.schooling == Schooling::swarm ? 1.2F : 2.3F);
         find_neighbors(world_.agents, agent, radius, nearby, scratch.neighbors);
         const auto forces = boids_forces(world_.agents, agent, scratch.neighbors, separation);
         desired = desired + forces.separation * (player ? 106.0F : moved.motion == Motion::fleeing ? 95.0F : 56.0F);
