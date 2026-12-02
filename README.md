@@ -2,14 +2,14 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 7A 已實作整群生存玩法，作者原生 Mac 驗收待完成。** [Phase 7 規格與驗證](docs/PHASE_7.md)記錄規則、無圖形回歸與效能。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)及 [Phase 6 交付資料](docs/delivery/README.md)保留原型歷史紀錄。
+**目前進度：Phase 7B 已擴大世界、改寫掠食行為並加入衝刺體力，修訂後的原生 Mac 試玩待完成。** [Phase 7 規格與驗證](docs/PHASE_7.md#7b-驗證紀錄)記錄規則、無圖形回歸與效能。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)及 [Phase 6 交付資料](docs/delivery/README.md)保留原型歷史紀錄。
 
 ## 怎麼玩
 
-- 按 **Start game**。**移動滑鼠**讓整群魚跟著游，靠近游標會減速並自動覓食。按 **Space** 讓全群短暫衝刺，會扣除共用飽食度。
-- 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚一口吞掉；**超過 80%、未達 160%** 的魚要合力咬；**160% 以上**咬不動。游在一起可以嚇阻較大的掠食者；掠食者吃掉一隻魚後會游開，約三秒不再攻擊。開局前 45 秒，掠食者會避開出生點一帶。
+- 按 **Start game**。**移動滑鼠**讓整群魚跟著游，靠近游標會減速並自動覓食；資訊卡上的滑鼠也能游動。**按住 Space** 消耗衝刺體力，基礎約 2.5 秒用完；放開後約 5 秒回滿，衝刺不扣飽食度。
+- 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚可吞、會逃跑；**超過 80%、未達 160%** 的魚要合力咬；**160% 以上**咬不動。較大的掠食者會追擊並變紅；魚群會反咬靠近且體型允許的掠食者。掠食者吃掉一隻魚後會離開約三秒，開局前 12 秒避開出生點一帶。
 - 共用飽食度能靠攝食補滿，充足時自動繁殖（上限 30 隻）；耗盡後會逐隻餓死。深海和大型魚群消耗更快。太小的食物仍能補充飽食度，但提供的成長較少。
-- 升級會放大整群魚並減輕深度消耗。**點演化卡或按 1／2／3** 選一項可疊加的特質。**目標：** 潛入午夜帶底部，合力吃掉深淵巨獸（Leviathan）；勝利後可以繼續遊玩，整群滅絕則結束。
+- 升級會放大整群魚、解鎖可吞的物種並減輕深度消耗。選卡列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）；勝利後可以繼續遊玩，整群滅絕則結束。
 - **Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
 
 可調整視窗大小或從主選單切換全螢幕。`--quick-start` 跳過主選單，`--seed=73` 指定正式開局種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。`--dev-info` 可在啟動時開啟開發者資訊。重開保留後端、工作者及種子；`--help` 顯示參數。
@@ -29,7 +29,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **45 項測試**：31 個功能案例、1 個同平台重播、3 個最佳化案例、6 個正式通關案例、4 個天真玩家生存案例（每個跑 5 個種子）。Grid、Parallel 通關逐刻對照 Brute 的完整提交狀態。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **43 項測試**：33 個功能案例、1 個同平台重播、3 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
 
 ```sh
 cmake --preset headless-release
@@ -53,7 +53,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-預期 CTest 45/45。實玩請驗證離線啟動、Retina、縮放、全螢幕、整群跟隨、衝刺、攝食與演化，以及暫停、重開及結局畫面。原生 Mac 驗收仍待作者實跑。
+預期 CTest 43/43。實玩請驗證離線啟動、Retina、縮放、全螢幕、整群跟隨、衝刺、攝食與演化，以及暫停、重開及結局畫面。7B 的原生 Mac 驗收仍待作者實跑。
 
 ## Ubuntu：選擇性建置圖形版
 
@@ -74,8 +74,8 @@ ctest --preset desktop-debug --output-on-failure
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
 - `src/{main,renderer,ui,feedback}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋及繪製。
-- `tests/simulation_test.cpp`：31 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線及四組天真玩家策略。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出與掠食者遭遇。
-- `benchmarks/`：[Phase 7A 正式開局壓力測試](docs/PHASE_7.md#7a-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
+- `tests/simulation_test.cpp`：33 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線及四組天真玩家策略。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透。
+- `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
 完整的早期設計討論另見 [專案筆記](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)（可能需要私人儲存庫權限）。
