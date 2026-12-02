@@ -215,8 +215,7 @@ void play(const Options& options) {
         if (view.menu == Menu::playing) {
             PlayerInput input;
             input.sprint = IsKeyDown(KEY_SPACE);
-            if (inside && !over_hud(view.mouse, view.developer_info) &&
-                !layout(view.menu, run).hovered(view.mouse)) {
+            if (inside && !layout(view.menu, run).hovered(view.mouse)) {
                 const auto point = GetScreenToWorld2D(view.mouse, camera);
                 input.target = Vec2{point.x, point.y};
             }

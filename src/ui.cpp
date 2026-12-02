@@ -51,13 +51,6 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     return result;
 }
 
-bool over_hud(Vector2 mouse, bool developer_info) noexcept {
-    return CheckCollisionPointRec(mouse, school_panel) || CheckCollisionPointRec(mouse, depth_panel) ||
-           (developer_info && CheckCollisionPointRec(mouse, developer_panel)) ||
-           CheckCollisionPointRec(mouse, {24, canvas_height - 48.0F,
-                                           static_cast<float>(MeasureText(controls_text, 16) + 28), 29});
-}
-
 void draw_buttons(const UiLayout& layout, Vector2 mouse) {
     const auto* hovered = layout.hovered(mouse);
     for (std::size_t index = 0; index < layout.count; ++index) {
