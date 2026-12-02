@@ -58,3 +58,8 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 - OpenCode 的 AI 助手協助 Desktop Release、桌面展示場景與驗證、Linux 參考錄影、實作追溯、架構圖和 CSV 圖表。作品原始資料與運行結果為圖表來源，未以 AI 製造數值。作者提出課程題目、完成提案、執行早期原生 Mac 試玩／測試、提供流程及體驗回饋並決定階段驗收與交付範圍；最新原生驗收與正式錄影仍由作者確認。
 - [演算法與實作分工](delivery/PROPOSAL.md)：Reynolds 的群游規則及 Nystrom 的空間分割是設計參考；網格建置、標準 C++ 工作池、移動、碰撞與資源裁決都是本專案程式。固定版 raylib 提供窗口、輸入、繪圖、內建字型及平台整合，不提供模擬規則；遊戲沒有新音訊、圖片或字型素材。
 - 研究 SVG 由 Python 標準函式庫生成；架構圖提供可編輯 [Mermaid](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)（MIT）來源。Linux 參考影片使用 FFmpeg `n9.0.2` 家族的 X11 擷取與 libx264。這些文件、測試與錄影工具均不是遊戲執行期依賴。
+
+## Phase 7A 核心規則
+
+- 作者提出原型問題並與 OpenCode 規劃新版玩法。OpenCode 的 AI 助手依定案實作模擬、桌面接線、測試與 Linux 驗證；作者原生 macOS 試玩及專題驗收待完成。
+- 群游、網格、工作池及繪圖沿用既有專案與上述引用。7A 未新增外部函式庫、字型、圖片或音效。

@@ -20,38 +20,27 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 ## 核心資料與更新順序
 
-`Vec2` 自行實作向量運算，以 `double` 計算長度平方。`World` 持有個體結構陣列（array of structures, AoS）、食物槽、屍體池與世界尺寸。個體有穩定 ID、物種、族群、姿態、HP、能量、體型和冷卻。`Simulation` 以 ID 排序的陣列查找領頭與狩獵對象。`Simulation(seed)` 建立完整生態，`Simulation(World, seed)` 可注入測試世界；只有明確啟用的世界會補充野生動物。
+`Vec2` 自行實作向量運算，以 `double` 計算長度平方。`World` 持有個體結構陣列（array of structures, AoS）、浮游食物槽、世界尺寸及共享飽食度。個體有穩定 ID、物種、姿態與體型，僅野生魚有 HP。`Simulation(seed)` 建立正式生態，`Simulation(World, seed)` 可注入測試世界；只有明確啟用的世界會補充野生魚。
 
 每次 `Simulation::step()` 固定推進 1/60 秒：
 
-1. 取 `PlayerInput`（游向、加速、集結）與狩獵 ID。以當前姿態及食物為唯讀資料，領頭手動操控；跟隨魚依威脅、狩獵、集結或覓食決定方向，群游使用各後端的候選搜尋。食物保留由上一刻有效的 `(slot, generation)` 開始，按 ID 逐一移除舊保留並加入新保留。這是確定性的意圖分配，接觸競爭不受保留影響。移動、扣代謝／加速成本及冷卻都寫入下一刻陣列；`parallel` 的工作者僅處理野生魚的這個階段。
-2. `combat.cpp` 以兩個姿態的相對運動判定每隻攻擊者至多一個有效咬擊，操作者按 ID 檢查，先扣各自咬擊能量及設定冷卻，再一次套用所有 HP 傷害。代謝後已飢餓歸零者不參與；被本批咬死者仍可留下原本有效的咬擊。`geometry.cpp` 在朝向固定時將相對線段與固定膠囊比較；有旋轉時補查首末姿態，區間內以最短轉角的八段嘴部弦線與各段中點的獵物朝向近似。區間內急轉擦邊仍可能有誤差，沒有實體推擠。
-3. `update_food()` 依移動後、成長前的活體接觸分配浮游食物，再結算能量、成長與 EP。食物再生時提高世代，下一刻才可取食。`resources.cpp` 先處理既有屍體的期限及有限份額，再按新死亡的 ID 建立屍體，因此新屍體下一刻才可吃。屍體 ID 永不轉移給其他魚；屍體池滿時略過新屍體。有效咬擊沒有直接能量獎勵。
-4. 存活者恢復 HP；移除死亡個體，存活父母按 ID 繁殖，最後才補充野生族群。新生／補充使用單調增加的 ID，本刻不再參加移動、咬擊或繁殖。
-5. 交換陣列，必要時由存活同族最低 ID 接管、清除舊領頭加速，退出失效狩獵，再更新里程碑與連續深海存活刻數。`world()`／`leader()` 是當前唯讀視圖；跨刻只保留 ID，不能快取指標或索引。
+1. 取 `PlayerInput` 的群體目標點與衝刺，並扣除飽食度。以當前姿態及食物為唯讀資料計算游向；暴力搜尋掃全陣列，網格只替換候選來源，鄰居仍以原索引順序處理。`parallel` 的工作者只讀快照、只寫自己的野生魚下一刻欄位。
+2. 工作池同步後，`combat.cpp` 依攻擊者 ID，在前後姿態快照上判定每條魚至多一口。`geometry.cpp` 沿用膠囊和嘴圓相對掃掠，轉向時檢查兩端和八段內部近似；沒有實體推擠。死亡在批次完成後移除，因此當刻被吃的魚仍可咬。每個獵物依穩定順序只發放一次。
+3. 只讓移動後存活的己方魚競爭浮游食物槽。最小中心距離、同距最小 ID 得食；再生當刻不能吃。移除死亡個體，再結算自動繁殖與野生補充，最後更新等級與里程碑。新生只參與次刻模擬；跨刻只保留 ID，不快取指標或索引。
 
-`evolution.cpp` 提供固定兩輪選單；有待選選項或已滅絕時，核心拒絕推進 `step()`。升級效果只存一份，`effects_for()` 按族群決定是否套用。`progress.cpp` 集中紀錄里程碑、資格及勝利後的持續遊玩。
-
-`ui.cpp` 以共用矩形繪製並命中按鈕；`main.cpp` 先處理選單，再使用畫面顯示的相機將游標反推為世界座標（`GetScreenToWorld2D`）。局部選魚以身體膠囊加 4 個畫面像素的容差判斷，重疊時按最近中心及 ID 選一隻。游標在介面時以領頭所在位置作減速目標；失焦立即暫停並清除狩獵、集結與加速。每幀最多補算 8 步，暫停或演化不累積欠步。`renderer.cpp` 使用相同幾何繪製；`feedback.cpp` 在每個實際推進的刻收集事件，渲染幀只讀文字提示及其剩餘時間。`--demo` 僅由桌面程式顯式啟動；重開回正式開局並保留執行設定。C++ 呼叫未指定後端時保留 `brute`；桌面程式明確選用 `grid`。開發者資訊的計時包住一次 `step()`，在資訊關閉時不讀取該時鐘；實驗使用獨立無圖形程式。
+待選演化特質或族群滅絕時，核心不推進 `step()`；打倒巨獸後可繼續。`main.cpp` 用畫面相機反推游標的世界座標，游標落在介面或畫布外時以群中心為預設目標。視窗失焦暫停、每幀最多補算 8 步、選單開啟時停止累積。重開保留執行設定；核心預設 Brute，桌面預設 Grid。詳細規則與數字見 [7A 驗證紀錄](PHASE_7.md#7a-驗證紀錄)。
 
 ## Linux 真實滑鼠驗證
 
-先依 [Ubuntu 圖形建置](../README.md#ubuntu選擇性建置圖形版) 建好 `desktop-debug`。需要 `xvfb`（含 `xvfb-run`）、`xauth`、`xdotool`、`x11-apps`（`xwd`）與 `x11-utils`（`xwininfo`）。在儲存庫根目錄執行；腳本只在隔離 X11 畫面操作，將真實畫面和 `--trace` 記錄寫至指定目錄：
+先依 [Ubuntu 圖形建置](../README.md#ubuntu選擇性建置圖形版) 建好 `desktop-debug`。需要 `xvfb`（含 `xvfb-run`）、`xauth`、`xdotool`；有 `xwd` 時另存暫停畫面。從儲存庫根目錄執行：
 
 ```sh
-out=$(mktemp -d)
-for mode in normal grow explore resize fullscreen midnight extinction combat school school-bite danger orders commands quick demo-mode; do
-  xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
-    bash tests/linux_gui.sh "$PWD/build/desktop-debug/abyss" "$out" "$mode" ||
-    { rc=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$rc" >&2; exit "$rc"; }
-done
+mkdir -p build/desktop-debug/gui
+xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
+  bash tests/linux_gui.sh build/desktop-debug/abyss build/desktop-debug/gui normal
 ```
 
-`grow` 從正式世界出生、繁殖及點第一張演化卡，並核對同刻至少兩個不同的有效食物保留；`explore` 在正式世界實際連續穿越三帶。`resize` 測 740×540 視窗、留黑區及縮放後點擊，`fullscreen` 測進出無邊框全螢幕及操作。`commands` 測縮放下的命令列及右鍵優先；`school`、`danger`、`combat` 分別重現群游魚／缺能、被追擊／受傷死後接管、合作擊殺／分食。可追加 `--backend=brute --seed=73` 執行另一正式種子，或 `--backend=parallel --workers=4` 走同一桌面入口。正式通關回歸仍各用兩個既有種子跑全部三後端。
-
-`demo-mode` 驗證明示啟用、鍵鼠換場、暫停、真實出生與演化、清除舊目標和回饋、後端設定保留；`normal` 另外核對 F2 不會誤開場景選單。快速場景只在桌面建立，無圖形入口不讀旗標或按鍵。
-
-用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、定期狀態、咬擊、浮游攝食、分食、死亡原因與接管。正式開局測試會依浮游食物的畫布座標移動滑鼠。按鈕 ID 可對照 `src/ui.hpp`；狩獵狀態可對照 `include/abyss/simulation.hpp` 的 `BiteStatus`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
+腳本從主選單開局，移動滑鼠吃浮游生物，再按 Esc 暫停和 Q 退出。`normal.log` 記錄餐食及暫停前後的刻數；可追加 `--backend=parallel --workers=4` 驗證相同桌面入口。完整通關使用無圖形 `abyss_playthrough`，不需要 Xvfb。Phase 6 的展示與腳本應在原型提交重現。
 
 ## Linux 無圖形消毒器（Sanitizers）
 
@@ -83,14 +72,14 @@ ctest --test-dir build/headless-tsan --no-tests=error -L '^optimization$' --outp
 
 | 類型 | 入口 | 保證與限制 |
 |---|---|---|
-| 確定性功能測試 | `ctest --preset headless-debug -L '^functional$'` | 明確的接觸、事件裁決、繁殖、演化等測試配置；`seeded_sampling` 另鎖定正式世界與再生流的一組座標哨點。 |
-| 同平台重播（replay regression） | `ctest --preset headless-debug -L '^replay$'` | 同一執行檔、種子、固定刻與操作序列，提交的世界、里程碑與 EP 每刻必須精確相同。 |
-| 正式開局通關回歸 | `ctest --preset headless-debug -L '^playthrough$'` | `20261130 / X=2100` 和 `73 / X=1550` 各跑三後端。保留出生、繁殖、兩次演化、實際狩獵與分食、午夜帶目標及再存活 120 刻。最佳化後端另在每個操作與模擬刻對照同執行檔的 `brute`。 |
+| 確定性功能測試 | `ctest --preset headless-debug -L '^functional$'` | 接觸幾何、體型門檻、咬擊與進食裁決、全群控制、繁殖、演化、生態與勝利等測試。 |
+| 同平台重播（replay regression） | `ctest --preset headless-debug -L '^replay$'` | 同一執行檔、種子、固定刻與操作序列，完整狀態每刻必須相同。 |
+| 正式開局通關回歸 | `ctest --preset headless-debug -L '^playthrough$'` | `20261130` 和 `73` 各跑三後端。升滿級、吃掉巨獸後繼續存活 240 刻；最佳化後端在每次選擇與模擬刻對照同執行檔的 Brute。 |
 | 最佳化正確性 | `ctest --preset headless-debug -L '^optimization$'` | 精確比對完整提交狀態與亂數流；測格線、邊界、重疊、動態索引、分布、診斷模式及 1／2／4／8 個工作者，含池的空批次、不均等量與失敗後續跑。 |
-| 探索性種子／策略 | `./build/headless-release/abyss_playthrough <seed> <corridor-x>` | 探索難度及策略敏感性，記錄勝利、逾時與滅絕；負面結果保留為觀測，探索樣本不納入預期通關的 CTest。 |
+| 探索性種子／策略 | `./build/headless-release/abyss_playthrough <seed> [backend [workers]]` | 記錄勝利、逾時與滅絕；探索樣本不納入預期通關的 CTest。 |
 
-GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。`std::mt19937`、分布類型、種子與抽樣順序不變。不同標準函式庫未受標準保證會永遠採用相同浮點映射，各平台的三角函式與完整逐刻狀態也可能不同；通關回歸驗遊戲結果，同工具鏈的未來最佳化對照仍須保留明確的事件與提交順序。實驗過程見 [Phase 4A](PHASE_4A.md)。
+GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。7A 沿用 `std::mt19937`，自行轉換到所需的浮點區間與演化候選範圍。各平台的三角函式與完整逐刻狀態可能不同；通關回歸驗遊戲結果，精確逐刻比較限同一建置。歷史實驗見 [Phase 4A](PHASE_4A.md)。
 
 ## Performance
 
-[Phase 4 實驗](PERFORMANCE.md) 收錄同一台 VM 的 Release 實測、暖機與固定刻數、各次 trial、重現腳本、分析與環境限制。測量時避免同 VM 進行其他重型建置；用跨平台 CI、Debug 和消毒器驗證正確性，不將其耗時放入效能資料。若另做原生 Mac 效能實驗，請保留獨立環境與結果。
+[Phase 7A](PHASE_7.md#7a-驗證紀錄)收錄新版正式開局；[Phase 4 實驗](PERFORMANCE.md)與腳本是舊規則的歷史基準，請使用其記載的提交重現。效能資料只使用 Release，Debug、CI 與消毒器用於正確性驗證。若另做原生 Mac 效能實驗，請保留獨立環境與結果。
