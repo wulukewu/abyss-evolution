@@ -444,12 +444,12 @@ void trait_effects() {
 }
 
 void ocean_zones() {
-    require(zone_at(0) == Zone::sunlight && zone_at(std::nextafter(0.30F, 0.0F)) == Zone::sunlight &&
-        zone_at(0.30F) == Zone::twilight && zone_at(std::nextafter(0.65F, 0.0F)) == Zone::twilight &&
-        zone_at(0.65F) == Zone::midnight && zone_at(1) == Zone::midnight, "Depth boundaries");
+    require(zone_at(0) == Zone::sunlight && zone_at(std::nextafter(0.25F, 0.0F)) == Zone::sunlight &&
+        zone_at(0.25F) == Zone::twilight && zone_at(std::nextafter(0.60F, 0.0F)) == Zone::twilight &&
+        zone_at(0.60F) == Zone::midnight && zone_at(1) == Zone::midnight, "Depth boundaries");
     Simulation run(73);
-    require(run.world().size == Vec2{7200, 6000}, "Formal ocean dimensions");
-    std::array<unsigned, 8> counts{};
+    require(run.world().size == Vec2{20000, 16000}, "Formal ocean dimensions");
+    std::array<unsigned, static_cast<std::size_t>(Species::count)> counts{};
     for (const auto& agent : run.world().agents) {
         const auto& parameters = species_parameters(agent.species);
         ++counts[static_cast<std::size_t>(agent.species)];
@@ -457,10 +457,11 @@ void ocean_zones() {
             parameters.habitat, "Initial species size and habitat");
     }
     for (std::size_t i = 1; i < counts.size(); ++i) {
-        require(counts[i] == species_parameters(static_cast<Species>(i)).maximum, "All seven species present");
+        require(counts[i] == species_parameters(static_cast<Species>(i)).maximum, "All twelve wild species present");
     }
     const auto wild = run.world().agents.size() - run.population();
-    require(wild >= 1000 && wild <= 1500 && counts[7] == 1, "Formal population and unique boss");
+    require(wild >= 5900 && wild <= 6200 && counts[static_cast<std::size_t>(Species::leviathan)] == 1,
+            "Formal population and unique boss");
 }
 
 void wildlife_replenishment() {
@@ -469,7 +470,7 @@ void wildlife_replenishment() {
     advance(run, Simulation::replenishment_interval - 1);
     require(run.world().agents.size() == 1, "Replenishment is periodic");
     run.step();
-    std::array<std::size_t, 8> counts{};
+    std::array<std::size_t, static_cast<std::size_t>(Species::count)> counts{};
     for (const auto& agent : run.world().agents) {
         if (agent.player()) continue;
         ++counts[static_cast<std::size_t>(agent.species)];
@@ -478,7 +479,7 @@ void wildlife_replenishment() {
             zone_at(run.world().depth_at(agent.position)) == species_parameters(agent.species).habitat,
             "Replenishment respects clearance and habitat and never spawns the boss");
     }
-    for (std::size_t i = 1; i < 7; ++i) {
+    for (std::size_t i = 1; i < static_cast<std::size_t>(Species::leviathan); ++i) {
         require(counts[i] > 0 && counts[i] <= species_parameters(static_cast<Species>(i)).maximum,
             "Every eligible depleted species replenishes within its cap");
     }

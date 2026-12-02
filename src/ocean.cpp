@@ -7,8 +7,8 @@
 namespace abyss {
 namespace {
 
-constexpr float twilight_start = 0.30F;
-constexpr float midnight_start = 0.65F;
+constexpr float twilight_start = 0.25F;
+constexpr float midnight_start = 0.60F;
 constexpr std::array zones{
     ZoneParameters{"Sunlight Zone", "Feed and grow your school.", 0.0F, twilight_start, 13.0F},
     ZoneParameters{"Twilight Zone", "Larger prey live deeper.", twilight_start, midnight_start, 18.0F},
@@ -17,18 +17,25 @@ constexpr std::array zones{
 
 constexpr std::array species_table{
     SpeciesParameters{"Your school", 14, 214, 610, 140, 0.10F, Zone::sunlight, Diet::peaceful, 0, 0},
-    SpeciesParameters{"Sunlight shoal", 9, 102, 310, 108, 0.16F, Zone::sunlight, Diet::peaceful, 825, 1008},
-    SpeciesParameters{"Shallow hunter", 23, 119, 345, 150, 0.21F, Zone::sunlight, Diet::hunter, 20, 26},
-    SpeciesParameters{"Lanternfish", 21, 110, 310, 122, 0.47F, Zone::twilight, Diet::peaceful, 105, 126},
-    SpeciesParameters{"Barracuda", 36, 127, 365, 170, 0.55F, Zone::twilight, Diet::hunter, 20, 28},
-    SpeciesParameters{"Angler", 48, 111, 440, 178, 0.73F, Zone::midnight, Diet::ambusher, 22, 28},
-    SpeciesParameters{"Gulper eel", 65, 121, 350, 190, 0.86F, Zone::midnight, Diet::hunter, 17, 22},
+    SpeciesParameters{"Sunlight shoal", 9, 102, 310, 108, 0.13F, Zone::sunlight, Diet::peaceful, 3250, 4000, Schooling::shoal},
+    SpeciesParameters{"Shrimp", 4, 56, 265, 78, 0.13F, Zone::sunlight, Diet::peaceful, 790, 1000, Schooling::swarm},
+    SpeciesParameters{"Puffer", 15, 62, 130, 100, 0.17F, Zone::sunlight, Diet::peaceful, 135, 170},
+    SpeciesParameters{"Shallow hunter", 23, 135, 345, 165, 0.17F, Zone::sunlight, Diet::hunter, 85, 110},
+    SpeciesParameters{"Lanternfish", 20, 110, 310, 122, 0.38F, Zone::twilight, Diet::peaceful, 340, 420, Schooling::shoal},
+    SpeciesParameters{"Jellyfish", 30, 39, 90, 115, 0.43F, Zone::twilight, Diet::stinger, 70, 90},
+    SpeciesParameters{"Squid", 34, 96, 420, 150, 0.42F, Zone::twilight, Diet::pouncer, 55, 70},
+    SpeciesParameters{"Barracuda", 42, 149, 365, 182, 0.49F, Zone::twilight, Diet::hunter, 54, 70},
+    SpeciesParameters{"Angler", 49, 129, 440, 178, 0.69F, Zone::midnight, Diet::ambusher, 31, 40},
+    SpeciesParameters{"Gulper eel", 61, 141, 350, 190, 0.83F, Zone::midnight, Diet::hunter, 31, 40},
+    SpeciesParameters{"Deep octopus", 65, 148, 460, 200, 0.87F, Zone::midnight, Diet::ambusher, 26, 35},
     SpeciesParameters{"Leviathan", 110, 91, 250, 240, 0.955F, Zone::midnight, Diet::hunter, 0, 1},
 };
-constexpr std::array replenishable{Species::shoal, Species::shallow_hunter, Species::lanternfish,
-                                    Species::barracuda, Species::angler, Species::gulper};
+static_assert(species_table.size() == static_cast<std::size_t>(Species::count));
+constexpr std::array replenishable{Species::shoal, Species::shrimp, Species::puffer, Species::shallow_hunter,
+    Species::lanternfish, Species::jellyfish, Species::squid, Species::barracuda, Species::angler,
+    Species::gulper, Species::octopus};
 constexpr std::array bands{Zone::sunlight, Zone::twilight, Zone::midnight};
-constexpr Vec2 ocean_size{7200, 6000};
+constexpr Vec2 ocean_size{20000, 16000};
 constexpr Vec2 nursery{1170, 440};
 
 bool near_nursery(const World& world, Species species, Vec2 position, float clearance) {
@@ -66,7 +73,8 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
     constexpr float tau = 6.28318530718F;
     for (auto species : replenishable) {
         const auto& parameters = species_parameters(species);
-        const std::size_t group = parameters.diet == Diet::peaceful ? 6 : 1;
+        const std::size_t group = parameters.schooling == Schooling::swarm ? 10 :
+                                  parameters.schooling == Schooling::shoal ? 6 : 1;
         for (std::size_t i = 0; i < parameters.maximum; i += group) {
             Vec2 center = sample_spawn(species);
             while (near_nursery(world_, species, center, nursery_radius + 40.0F)) {
@@ -82,7 +90,7 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
     const auto& boss = species_parameters(Species::leviathan);
     add_wild(Species::leviathan, {ocean_size.x * 0.5F, ocean_size.y * boss.preferred_depth}, 0);
     world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
-    constexpr std::array food_totals{325u, 475u, 565u};
+    constexpr std::array food_totals{1600u, 2350u, 2800u};
     for (std::size_t i = 0; i < bands.size(); ++i) {
         while (world_.food.size() < food_totals[i]) world_.food.push_back({sample_in(bands[i])});
     }

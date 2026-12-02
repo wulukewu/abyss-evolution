@@ -21,7 +21,7 @@ struct Execution {
     Backend backend = Backend::brute;
     float cell_size = 128.0F;
     std::size_t workers = 0;
-    std::size_t population_limit = 1530;
+    std::size_t population_limit = 6530;
 };
 
 enum class Phase { index, steering, threat, boids, forage, movement, combat, plankton, population, other,
