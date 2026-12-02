@@ -365,6 +365,10 @@ void growth_and_size() {
     run.step();
     require(run.level() == 2 && run.growth() > 0 && run.body_size() > 14 && run.population() == 3,
         "Threshold raises the level, keeps overflow and includes a same-tick newborn");
+    require(run.newly_edible(Species::puffer) && !run.newly_edible(Species::shoal) &&
+            run.relation_to(Species::leviathan) == FoodRelation::danger &&
+            run.relation_to(Species::shallow_hunter) == FoodRelation::swarm,
+            "Level two unlocks puffer and still distinguishes swarm prey and danger");
     invariants(run);
     require(run.depth_cost(0.95F) < deep && run.depth_cost(0.95F) > run.depth_cost(0.05F),
         "Level reduces the depth surcharge; deep water costs more");
