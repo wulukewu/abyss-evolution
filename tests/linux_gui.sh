@@ -33,18 +33,21 @@ sleep 0.2
 xdotool keyup Return
 await '^state=start tick=0 '
 if [[ $mode == roam ]]; then
-    # Use camera telemetry to follow a fixed shallow route with actual mouse input.
+    # Follow a shallow patrol, including one deliberate encounter after the opening protection.
     reached=0
     for ((attempt = 0; attempt < 750; ++attempt)); do
         if read -r tick x y <<< "$(awk '
             /^hunter / {
                 split($2,t,"="); split($9,x,"="); split($10,y,"="); split($11,z,"=")
+                split($5,hx,"="); split($6,hy,"=")
             }
+            /^player_eaten / { met_predator=1 }
             END {
                 if (!t[2]) exit
                 destination = int(t[2] / 430) % 2 ? 740 : 2170
                 px = 480 + (destination - x[2]) * z[2]
                 py = 300 + (440 - y[2]) * z[2]
+                if (t[2] >= 960 && t[2] < 2400 && !met_predator) { px = hx[2]; py = hy[2] }
                 printf "%d %d %d\n", t[2], px < 20 ? 20 : (px > 940 ? 940 : px),
                        py < 20 ? 20 : (py > 530 ? 530 : py)
             }
@@ -71,11 +74,12 @@ if [[ $mode == roam ]]; then
         /^player_eaten / { split($2,loss,"="); if (loss[2] + 0 <= 3600) ++eaten; print }
         /^state=playing / {
             split($2,t,"="); split($3,p,"="); split($6,x,"="); split($7,y,"=")
+            if (y[2] + 0 > max_y) max_y=y[2] + 0
             if (t[2] + 0 == start) { start_x=x[2]; start_y=y[2]; print }
             if (t[2] + 0 == end) { end_x=x[2]; end_y=y[2]; alive=p[2]; print }
         }
         /^state=(start|exit) / { print }
-        END { exit !(eaten > 0 && alive > 0 && start_x - end_x > 25 && start_y - end_y > 15) }
+        END { exit !(eaten > 0 && alive > 0 && max_y < 4000 && start_x - end_x > 25 && start_y - end_y > 15) }
     ' "$trace"
     echo "Shallow roaming, predation, and HUD passthrough: PASS (exit 0)"
     exit 0
