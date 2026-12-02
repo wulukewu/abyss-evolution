@@ -138,7 +138,8 @@ void trace_hunter(const Simulation& run, Camera2D camera) {
     const auto point = GetWorldToScreen2D({nearest->position.x, nearest->position.y}, camera);
     std::cout << "hunter tick=" << run.tick() << " id=" << nearest->id << " distance=" << std::sqrt(distance)
               << " screen_x=" << point.x << " screen_y=" << point.y << " sated=" << nearest->sated_ticks
-              << " population=" << run.population() << std::endl;
+              << " population=" << run.population() << " camera_x=" << camera.target.x
+              << " camera_y=" << camera.target.y << " zoom=" << camera.zoom << std::endl;
 }
 
 void play(const Options& options) {
