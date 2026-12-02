@@ -50,13 +50,13 @@ std::uint64_t Simulation::digest() const {
         body_size_, growth_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
     for (auto upgrade : offer_) out.add(upgrade);
-    out.fields(effects_.speed, effects_.birth_cost, effects_.perception, effects_.protection_radius,
-        effects_.protection_bonus, effects_.sprint_cost, effects_.sprint_duration, effects_.sprint_interval);
+    out.fields(effects_.speed, effects_.birth_cost, effects_.perception, effects_.counter_damage,
+        effects_.sprint_cost, effects_.sprint_duration, effects_.sprint_interval);
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
                    fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth,
-                   fish.sated_ticks, fish.meal_position);
+                   fish.sated_ticks, fish.meal_position, fish.motion);
     }
     out.add(world_.food.size());
     for (const auto& food : world_.food) out.fields(food.position, food.cooldown_ticks);

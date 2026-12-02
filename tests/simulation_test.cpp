@@ -237,7 +237,8 @@ void predator_deterrence() {
     world.agents.erase(world.agents.begin() + 4);
     Simulation grouped(world);
     grouped.step({Vec2{305, 200}});
-    require(grouped.find_agent(20)->pursuit == 0, "Group deters hunter");
+    require(grouped.find_agent(20)->pursuit != 0 && grouped.find_agent(20)->motion == Motion::hunting_player,
+            "Hunter still pursues a grouped school");
 }
 
 void predator_digestion() {
@@ -426,10 +427,7 @@ void trait_effects() {
                 case Upgrade::swift_fins: expected.speed *= 1.12F; break;
                 case Upgrade::fertile: expected.birth_cost *= 0.8F; break;
                 case Upgrade::glow_eyes: expected.perception *= 1.20F; break;
-                case Upgrade::tight_school:
-                    expected.protection_radius *= 1.14F;
-                    ++expected.protection_bonus;
-                    break;
+                case Upgrade::tight_school: expected.counter_damage *= 1.30F; break;
                 case Upgrade::burst:
                     expected.sprint_cost *= 0.82F;
                     expected.sprint_duration += 5;

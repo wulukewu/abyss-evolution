@@ -13,7 +13,7 @@ constexpr std::array descriptions{
     UpgradeInfo{"Swift Fins", "Your school swims 12% faster."},
     UpgradeInfo{"Fertile", "Birth costs 20% less satiety."},
     UpgradeInfo{"Glow Eyes", "See farther and find food from farther away."},
-    UpgradeInfo{"Tight School", "Nearby schoolmates deter more predators."},
+    UpgradeInfo{"Tight School", "Bites against larger predators deal 30% more damage."},
     UpgradeInfo{"Burst", "Sprint longer, more often and for less satiety."},
 };
 
@@ -72,10 +72,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) {
         case Upgrade::swift_fins: effects_.speed *= 1.12F; break;
         case Upgrade::fertile: effects_.birth_cost *= 0.8F; break;
         case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
-        case Upgrade::tight_school:
-            effects_.protection_radius *= 1.14F;
-            ++effects_.protection_bonus;
-            break;
+        case Upgrade::tight_school: effects_.counter_damage *= 1.30F; break;
         case Upgrade::burst:
             effects_.sprint_cost *= 0.82F;
             effects_.sprint_duration += 5;
