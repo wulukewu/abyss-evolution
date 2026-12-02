@@ -52,6 +52,8 @@ if(BUILD_TESTING)
         add_test(NAME optimization_${test_case} COMMAND abyss_optimization_tests ${test_case})
         set_tests_properties(optimization_${test_case} PROPERTIES LABELS optimization TIMEOUT 180)
     endforeach()
+    # Sanitizers run the exact full-population brute comparison too.
+    set_tests_properties(optimization_equivalence PROPERTIES TIMEOUT 900)
 endif()
 
 if(ABYSS_BUILD_GAME)
