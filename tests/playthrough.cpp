@@ -35,7 +35,8 @@ void novice(std::string_view strategy) {
                 const float angle = static_cast<float>(tick) * 0.006F;
                 target = start + Vec2{160 * std::cos(angle), 120 * std::sin(angle)};
             } else if (strategy == "patrol") {
-                target.x += (tick / 430) % 2 == 0 ? 1000 : -430;
+                const bool outbound = (tick / 430) % 2 == 0;
+                target = start + (outbound ? Vec2{1000, 470} : Vec2{-430, 80});
             } else if (strategy == "dive") {
                 // Enter Twilight and return on a fixed schedule, without reading predators or food.
                 target.y = tick < 1500 ? run.world().size.y * 0.27F : start.y;
