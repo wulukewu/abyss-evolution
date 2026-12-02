@@ -227,8 +227,8 @@ void lethal_predation() {
     require(run.tick() == 1, "Extinction freezes the run");
 }
 
-void predator_deterrence() {
-    const auto hunter = fish(20, {330, 200}, Species::shallow_hunter);
+void predator_targeting() {
+    const auto hunter = fish(20, {355, 200}, Species::shallow_hunter);
     auto world = fixture({fish(1, {300, 200}), fish(2, {290, 218}), fish(3, {285, 184}),
         fish(4, {275, 205}), fish(5, {445, 200}), hunter});
     Simulation isolated(world);
@@ -239,6 +239,23 @@ void predator_deterrence() {
     grouped.step({Vec2{305, 200}});
     require(grouped.find_agent(20)->pursuit != 0 && grouped.find_agent(20)->motion == Motion::hunting_player,
             "Hunter still pursues a grouped school");
+}
+
+void wild_responses() {
+    Simulation fleeing(fixture({fish(1, {300, 200}), fish(2, {365, 200}, Species::shoal)}));
+    fleeing.step({Vec2{300, 200}});
+    require(fleeing.find_agent(2)->motion == Motion::fleeing && fleeing.find_agent(2)->velocity.x > 0,
+        "Swallowable fish visibly flee from a nearby school");
+
+    Simulation sting(fixture({fish(1, {300, 200}), fish(2, {312, 200}, Species::jellyfish)}));
+    sting.step();
+    require(sting.game_over() && sting.last_deaths()[0].cause == DeathCause::predation &&
+            sting.find_agent(2)->pursuit == 0 && sting.find_agent(2)->sated_ticks == Simulation::predator_rest,
+        "Larger jellyfish stings on contact without pursuing");
+
+    Simulation counter(fixture({fish(1, {300, 200}), fish(2, {351, 200}, Species::shallow_hunter, 19)}));
+    counter.step({Vec2{100, 200}});
+    require(counter.find_agent(1)->velocity.x > 0, "School countersteers toward a nearby yellow predator");
 }
 
 void predator_digestion() {
@@ -584,7 +601,8 @@ constexpr std::array tests{
     Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios},
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
-    Test{"predator_deterrence", predator_deterrence}, Test{"sprint_stamina", sprint_stamina},
+    Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
+    Test{"sprint_stamina", sprint_stamina},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"ordered_starvation", ordered_starvation}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},

@@ -62,6 +62,16 @@ void compare(Simulation& brute, Simulation& other) {
 }
 
 void full_equivalence() {
+    // A grid cell may include a fish outside the short shrimp perception range.
+    const World fringe{{900, 900}, {agent(1, {300, 386}, Species::player),
+        agent(2, {300, 300}, Species::shrimp)}};
+    Simulation fringe_brute(fringe);
+    Simulation fringe_grid(fringe, Simulation::default_seed, {Backend::grid, 256});
+    fringe_brute.step();
+    fringe_grid.step();
+    compare(fringe_brute, fringe_grid);
+    require(fringe_grid.find_agent(2)->motion != Motion::fleeing, "Reject threats beyond species perception");
+
     // Overlap across a grid line, simultaneous bites, regeneration and pause.
     Agent prey = agent(7, {146, 125}, Species::lanternfish);
     prey.body_size = 15;

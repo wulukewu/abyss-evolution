@@ -38,17 +38,21 @@ Candidates brute_nearby(std::span<const float> x, std::span<const float> y, Vec2
     // Still exhaustive: scan both coordinates of every fish. Dense arrays let the
     // compiler vectorize the box check; read back matches in the original ID order.
     mask.resize(x.size());
-    for (std::size_t i = 0; i < x.size(); ++i) {
-        const float dx = x[i] - center.x;
-        const float dy = y[i] - center.y;
-        mask[i] = (dx >= -radius) & (dx <= radius) & (dy >= -radius) & (dy <= radius);
+    const auto count = x.size();
+    const auto* xs = x.data();
+    const auto* ys = y.data();
+    auto* flags = mask.data();
+    for (std::size_t i = 0; i < count; ++i) {
+        const float dx = xs[i] - center.x;
+        const float dy = ys[i] - center.y;
+        flags[i] = (dx >= -radius) & (dx <= radius) & (dy >= -radius) & (dy <= radius);
     }
     scratch.clear();
     constexpr auto block = sizeof(std::uint64_t);
     std::size_t i = 0;
     for (; i + block <= mask.size(); i += block) {
         std::uint64_t lanes;
-        std::memcpy(&lanes, mask.data() + i, block);
+        std::memcpy(&lanes, flags + i, block);
         if (lanes == 0) continue;
         for (std::size_t lane = 0; lane < block; ++lane) {
             if (mask[i + lane]) scratch.push_back(i + lane);
@@ -78,7 +82,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     const Agent* prey = nullptr;
     const Agent* threat = nullptr;
     double prey_distance = static_cast<double>(radius) * radius;
-    double threat_distance = 95.0 * 95.0;
+    const float threat_radius = std::min(95.0F, radius);
+    double threat_distance = static_cast<double>(threat_radius) * threat_radius;
     unsigned fewest_guards = std::numeric_limits<unsigned>::max();
 
     if (player) {

@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.22)
 project(AbyssEvolution LANGUAGES CXX)
 
 option(ABYSS_BUILD_GAME "Build the raylib desktop application" OFF)
+option(ABYSS_SANITIZER_PREFIX "Use a fixed prefix for the full-ocean sanitizer playthrough checks" OFF)
+if(ABYSS_SANITIZER_PREFIX AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR NOT CMAKE_CXX_FLAGS MATCHES "-fsanitize="))
+    message(FATAL_ERROR "ABYSS_SANITIZER_PREFIX is for sanitizer builds only")
+endif()
 set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Threads REQUIRED)
 
@@ -30,7 +34,7 @@ if(BUILD_TESTING)
     foreach(test_case IN ITEMS simulation_tick vector_math world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
-                                swallow_contention wild_food_chain lethal_predation predator_deterrence
+                                swallow_contention wild_food_chain lethal_predation predator_targeting wild_responses
                                 predator_digestion opening_nursery
                                 sprint_stamina ordered_starvation automatic_birth birth_cap growth_and_size
                                 growth_diminishes school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
@@ -40,15 +44,14 @@ if(BUILD_TESTING)
     endforeach()
     add_test(NAME seeded_world COMMAND abyss_tests seeded_world)
     set_tests_properties(seeded_world PROPERTIES LABELS replay)
-    add_test(NAME normal_playthrough COMMAND abyss_playthrough)
-    add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73)
+    set(playthrough_prefix 0)
+    if(ABYSS_SANITIZER_PREFIX)
+        set(playthrough_prefix 1200)
+    endif()
+    # Run the three backends in lockstep so they share one exact brute oracle per seed.
+    add_test(NAME normal_playthrough COMMAND abyss_playthrough 20261130 all 4 ${playthrough_prefix})
+    add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73 all 4 ${playthrough_prefix})
     set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES LABELS playthrough TIMEOUT 3600)
-    foreach(backend IN ITEMS grid parallel)
-        add_test(NAME normal_playthrough_${backend} COMMAND abyss_playthrough 20261130 ${backend})
-        add_test(NAME alternate_playthrough_${backend} COMMAND abyss_playthrough 73 ${backend})
-        set_tests_properties(normal_playthrough_${backend} alternate_playthrough_${backend}
-            PROPERTIES LABELS playthrough TIMEOUT 3600)
-    endforeach()
     foreach(strategy IN ITEMS still circle patrol dive)
         add_test(NAME novice_${strategy} COMMAND abyss_playthrough --novice ${strategy})
         set_tests_properties(novice_${strategy} PROPERTIES LABELS novice TIMEOUT 1200)

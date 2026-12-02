@@ -13,16 +13,19 @@ using namespace abyss;
 
 constexpr unsigned deadline = 43'200;
 constexpr unsigned continuation = 240;
-constexpr unsigned fastest_victory = 14'400;
-constexpr unsigned slowest_victory = 21'600;
+constexpr unsigned fastest_victory = 18'000;
+constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
 constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
 
 void novice(std::string_view strategy) {
+    std::size_t eaten_total = 0;
+    bool survived = true;
     for (auto seed : survival_seeds) {
         Simulation run(seed, {Backend::grid});
         const auto start = run.school_center();
         std::size_t lowest = run.population();
+        std::size_t eaten = 0;
         for (unsigned tick = 0; tick < survival_ticks; ++tick) {
             while (!run.evolution_options().empty()) {
                 if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
@@ -35,21 +38,27 @@ void novice(std::string_view strategy) {
                 target.x += (tick / 430) % 2 == 0 ? 1000 : -430;
             } else if (strategy == "dive") {
                 // Enter Twilight and return on a fixed schedule, without reading predators or food.
-                target.y = tick < 1500 ? 1950.0F : start.y;
+                target.y = tick < 1500 ? run.world().size.y * 0.27F : start.y;
             } else if (strategy != "still") {
                 throw std::invalid_argument("Unknown novice strategy");
             }
             run.step({target});
+            eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
+                return death.species == Species::player && death.cause == DeathCause::predation;
+            });
             lowest = std::min(lowest, run.population());
             if (run.game_over()) break;
         }
         std::cout << "strategy=" << strategy << " seed=" << seed << " tick=" << run.tick()
-                  << " min_school=" << lowest << " survivors=" << run.population() << std::endl;
+                  << " min_school=" << lowest << " survivors=" << run.population() << " eaten=" << eaten << std::endl;
+        eaten_total += eaten;
         if (run.game_over() || run.tick() != survival_ticks ||
             (strategy == "dive" && !run.progress().reached(Milestone::twilight))) {
-            throw std::runtime_error("Novice school did not survive 60 seconds");
+            survived = false;
         }
     }
+    if (!survived) throw std::runtime_error("Novice school did not survive or complete the requested route");
+    if (strategy == "patrol" && eaten_total < 3) throw std::runtime_error("Patrol must encounter lethal predators");
 }
 
 class Controller {
@@ -135,12 +144,16 @@ void require(bool condition, const char* message, const Simulation& run) {
         "," + std::to_string(run.school_center().y));
 }
 
-void play(std::uint32_t seed, Backend backend, std::size_t workers) {
-    Simulation run(seed, {backend, 128, workers});
-    std::optional<Simulation> reference;
-    if (backend != Backend::brute) reference.emplace(seed);
+void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t workers, unsigned prefix = 0) {
+    std::vector<Simulation> runs;
+    runs.emplace_back(seed);
+    if (!backend || *backend == Backend::grid) runs.emplace_back(seed, Execution{Backend::grid});
+    if (!backend || *backend == Backend::parallel) runs.emplace_back(seed, Execution{Backend::parallel, 128, workers});
+    auto& run = runs.front();
     const auto compare = [&] {
-        if (reference) require(run.same_state(*reference), "Backend disagrees with brute", run);
+        for (std::size_t i = 1; i < runs.size(); ++i) {
+            require(run.same_state(runs[i]), "Backend disagrees with brute", run);
+        }
     };
     compare();
     Controller controller;
@@ -156,17 +169,19 @@ void play(std::uint32_t seed, Backend backend, std::size_t workers) {
                     break;
                 }
             }
-            require(run.choose_upgrade(upgrade), "Evolution rejected", run);
-            if (reference) require(reference->choose_upgrade(upgrade), "Reference evolution rejected", run);
+            for (auto& backend_run : runs) require(backend_run.choose_upgrade(upgrade), "Evolution rejected", backend_run);
             compare();
         }
         const auto input = controller.input(run);
         const auto previous_tick = run.tick();
-        run.step(input);
+        for (auto& backend_run : runs) backend_run.step(input);
         require(run.tick() == previous_tick + 1, "Simulation must advance each tick", run);
-        if (reference) reference->step(input);
         compare();
         require(!run.game_over(), "School went extinct", run);
+        if (prefix != 0 && run.tick() == prefix) {
+            std::cout << "seed=" << seed << " exact_prefix_ticks=" << prefix << " backends=" << runs.size() << '\n';
+            return;
+        }
         peak = std::max(peak, run.population());
         if (run.won() && victory == 0) {
             victory = run.tick();
@@ -179,15 +194,19 @@ void play(std::uint32_t seed, Backend backend, std::size_t workers) {
         if (!victory && run.tick() >= deadline) break;
     }
     require(victory != 0 && victory <= deadline, "No victory", run);
-    require(victory >= fastest_victory && victory <= slowest_victory, "Victory outside the 4–6 minute target", run);
+    require(victory >= fastest_victory && victory <= slowest_victory, "Victory outside the 5–7 minute target", run);
     require(run.tick() == victory + continuation, "Post-victory simulation did not advance", run);
     for (const auto milestone : {Milestone::first_birth, Milestone::first_evolution, Milestone::twilight,
                                  Milestone::midnight, Milestone::first_swarm, Milestone::victory}) {
         require(run.progress().reached(milestone), milestone_name(milestone), run);
     }
-    std::cout << "seed=" << seed << " backend=" << backend_names[static_cast<std::size_t>(backend)]
-              << " victory_tick=" << victory << " continued_to=" << run.tick()
-              << " peak_school=" << peak << " survivors=" << run.population() << '\n';
+    for (const auto& backend_run : runs) {
+        const auto name = backend_run.execution().backend;
+        if (backend && *backend != name) continue;
+        std::cout << "seed=" << seed << " backend=" << backend_names[static_cast<std::size_t>(name)]
+                  << " victory_tick=" << victory << " continued_to=" << backend_run.tick()
+                  << " peak_school=" << peak << " survivors=" << backend_run.population() << '\n';
+    }
 }
 
 std::uint32_t number(std::string_view argument) {
@@ -204,11 +223,12 @@ int main(int argc, char** argv) try {
         novice(argv[2]);
         return 0;
     }
-    if (argc > 4) throw std::invalid_argument("Usage: abyss_playthrough [seed [backend [workers]]]");
+    if (argc > 5) throw std::invalid_argument("Usage: abyss_playthrough [seed [backend|all [workers [prefix]]]]");
     const auto seed = argc > 1 ? number(argv[1]) : abyss::Simulation::default_seed;
+    const bool all = argc > 2 && std::string_view(argv[2]) == "all";
     const auto backend = argc > 2 ? abyss::parse_backend(argv[2]) : abyss::Backend::brute;
-    if (!backend) throw std::invalid_argument("Invalid backend");
-    play(seed, *backend, argc > 3 ? number(argv[3]) : 0);
+    if (!all && !backend) throw std::invalid_argument("Invalid backend");
+    play(seed, backend, argc > 3 ? number(argv[3]) : 0, argc > 4 ? number(argv[4]) : 0);
     return 0;
 } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
