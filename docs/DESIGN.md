@@ -1,6 +1,6 @@
 # Design specification
 
-Derived from the submitted proposal and approved discussion recorded in ai-memory. Phase 3.1 below records the current playable rules; Phase 2 is historical. Numeric values remain provisional.
+Derived from the submitted proposal and approved discussion recorded in ai-memory. **Phase 7 redesign (2026-12-02) supersedes the gameplay rules below; see [PHASE_7](PHASE_7.md).** Phase 3.1/5 sections record the pre-redesign prototype at `fc607af`; Phase 2 is historical. Numeric values remain provisional.
 
 ## Phase 3.1 核心玩法
 
