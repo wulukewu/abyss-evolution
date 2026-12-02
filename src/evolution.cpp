@@ -27,6 +27,15 @@ float Simulation::growth_needed() const noexcept {
     return level_ == max_level ? 0.0F : growth_goals[level_ - 1];
 }
 
+FoodRelation Simulation::relation_to(Species species) const noexcept {
+    return food_relation(body_size_, species_parameters(species).size);
+}
+
+bool Simulation::newly_edible(Species species) const noexcept {
+    return level_ > 1 && relation_to(species) == FoodRelation::swallow &&
+        food_relation(sizes[level_ - 2], species_parameters(species).size) != FoodRelation::swallow;
+}
+
 float Simulation::depth_cost(float depth) const noexcept {
     return 1.0F + std::clamp(depth, 0.0F, 1.0F) * (4.5F / static_cast<float>(level_));
 }

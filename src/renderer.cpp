@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace abyss {
 namespace {
@@ -180,12 +181,35 @@ void draw_run_overlay(const char* title, const char* message) {
     DrawText(message, 245, 296, 17, caption);
 }
 
-void draw_evolution() {
+void draw_evolution(const Simulation& run) {
     DrawRectangle(0, 0, canvas_width, canvas_height, Color{3, 10, 19, 195});
-    DrawRectangle(183, 132, 594, 340, panel);
-    DrawRectangle(183, 132, 594, 4, player_color);
-    DrawText("School evolution", 211, 153, 30, text);
-    DrawText("Choose one trait for your whole school.", 212, 191, 17, caption);
+    DrawRectangle(183, 89, 594, 383, panel);
+    DrawRectangle(183, 89, 594, 4, player_color);
+    DrawText(TextFormat("Level %u - School evolution", run.level()), 211, 102, 26, text);
+    int y = 137;
+    const auto list = [&](const char* prefix, auto matches) {
+        std::string line = prefix;
+        bool first = true;
+        for (unsigned i = 1; i < static_cast<unsigned>(Species::count); ++i) {
+            const auto species = static_cast<Species>(i);
+            if (!matches(species)) continue;
+            const auto name = species_parameters(species).name;
+            const auto extended = line + (first ? " " : ", ") + name;
+            if (MeasureText(extended.c_str(), 14) > 538) {
+                DrawText(line.c_str(), 212, y, 14, caption);
+                y += 17;
+                line = name;
+            } else {
+                line = extended;
+            }
+            first = false;
+        }
+        if (first) line += " None";
+        DrawText(line.c_str(), 212, y, 14, caption);
+        y += 17;
+    };
+    list("Now you can eat:", [&](Species species) { return run.newly_edible(species); });
+    list("Still dangerous:", [&](Species species) { return run.relation_to(species) == FoodRelation::danger; });
 }
 
 void draw_title() {
@@ -260,7 +284,7 @@ void draw_frame(const Simulation& run, Camera2D camera, const ViewState& state,
     }
     switch (state.menu) {
     case Menu::title: draw_title(); break;
-    case Menu::evolution: draw_evolution(); break;
+    case Menu::evolution: draw_evolution(run); break;
     case Menu::paused: draw_run_overlay("Paused", "Esc to resume."); break;
     case Menu::restart: draw_run_overlay("Restart?", "Your current school will be lost."); break;
     case Menu::victory: draw_run_overlay("Victory", "You ate the Leviathan. Keep exploring."); break;

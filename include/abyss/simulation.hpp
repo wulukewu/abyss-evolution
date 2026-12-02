@@ -182,6 +182,8 @@ public:
     [[nodiscard]] unsigned level() const noexcept { return level_; }
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     [[nodiscard]] float growth_needed() const noexcept;
+    [[nodiscard]] FoodRelation relation_to(Species species) const noexcept;
+    [[nodiscard]] bool newly_edible(Species species) const noexcept;
     [[nodiscard]] float depth_cost(float depth) const noexcept;
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
