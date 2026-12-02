@@ -7,7 +7,7 @@
 ## 怎麼玩
 
 - 按 **Start game**。**移動滑鼠**讓整群魚跟著游，靠近游標會減速並自動覓食。按 **Space** 讓全群短暫衝刺，會扣除共用飽食度。
-- 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚一口吞掉；**超過 80%、未達 160%** 的魚要合力咬；**160% 以上**咬不動。被較大的掠食者咬到會損失一隻魚，游在一起可以嚇阻掠食者。
+- 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚一口吞掉；**超過 80%、未達 160%** 的魚要合力咬；**160% 以上**咬不動。游在一起可以嚇阻較大的掠食者；掠食者吃掉一隻魚後會游開，約三秒不再攻擊。開局前 45 秒，掠食者會避開出生點一帶。
 - 共用飽食度能靠攝食補滿，充足時自動繁殖（上限 30 隻）；耗盡後會逐隻餓死。深海和大型魚群消耗更快。太小的食物仍能補充飽食度，但提供的成長較少。
 - 升級會放大整群魚並減輕深度消耗。**點演化卡或按 1／2／3** 選一項可疊加的特質。**目標：** 潛入午夜帶底部，合力吃掉深淵巨獸（Leviathan）；勝利後可以繼續遊玩，整群滅絕則結束。
 - **Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
@@ -29,7 +29,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **38 項測試**：28 個功能案例、1 個同平台重播、3 個最佳化案例及 6 個正式通關案例；Grid、Parallel 對照 Brute 的完整提交狀態。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **45 項測試**：31 個功能案例、1 個同平台重播、3 個最佳化案例、6 個正式通關案例、4 個天真玩家生存案例（每個跑 5 個種子）。Grid、Parallel 通關逐刻對照 Brute 的完整提交狀態。
 
 ```sh
 cmake --preset headless-release
@@ -53,7 +53,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-預期 CTest 38/38。實玩請驗證離線啟動、Retina、縮放、全螢幕、整群跟隨、衝刺、攝食與演化，以及暫停、重開及結局畫面。原生 Mac 驗收仍待作者實跑。
+預期 CTest 45/45。實玩請驗證離線啟動、Retina、縮放、全螢幕、整群跟隨、衝刺、攝食與演化，以及暫停、重開及結局畫面。原生 Mac 驗收仍待作者實跑。
 
 ## Ubuntu：選擇性建置圖形版
 
@@ -74,7 +74,7 @@ ctest --preset desktop-debug --output-on-failure
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
 - `src/{main,renderer,ui,feedback}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋及繪製。
-- `tests/simulation_test.cpp`：28 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條正式開局通關回歸，最佳化後端逐刻與暴力版本對照。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停與退出。
+- `tests/simulation_test.cpp`：31 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線及四組天真玩家策略。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出與掠食者遭遇。
 - `benchmarks/`：[Phase 7A 正式開局壓力測試](docs/PHASE_7.md#7a-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
