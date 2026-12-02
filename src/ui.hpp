@@ -31,7 +31,6 @@ struct UiLayout {
 };
 
 [[nodiscard]] UiLayout layout(Menu menu, const Simulation& simulation);
-[[nodiscard]] bool over_hud(Vector2 mouse, bool developer_info) noexcept;
 void draw_buttons(const UiLayout& layout, Vector2 mouse);
 
 }  // namespace abyss
