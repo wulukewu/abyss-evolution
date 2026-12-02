@@ -52,3 +52,9 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 - Phase 5.1 的捕食提示與事件回饋由 OpenCode 中的 AI 助手協助實作及驗證，沿用 raylib 基元與內建字型。[FFmpeg](https://ffmpeg.org/legal.html)（使用含 libx264 的 GPL 建置）僅用於轉換 Linux X11 截圖與錄製驗證影片，不隨遊戲發行。沒有加入音訊或素材。
 
 - 2026-12-02：作者同意先進入 Phase 6，保留後續玩法改善；ChatGPT 協助審查 Phase 5／5.1 核心程式、事件證據、Phase 5 CSV 摘要與 CI。未提供最新個人 Mac 驗收日誌，不記為通過。課程 AI 使用規範仍由作者確認。
+
+## Phase 6A–6C 交付準備
+
+- OpenCode 的 AI 助手協助 Desktop Release、桌面展示場景與驗證、Linux 參考錄影、實作追溯、架構圖和 CSV 圖表。作品原始資料與運行結果為圖表來源，未以 AI 製造數值。作者提出課程題目、完成提案、執行早期原生 Mac 試玩／測試、提供流程及體驗回饋並決定階段驗收與交付範圍；最新原生驗收與正式錄影仍由作者確認。
+- [演算法與實作分工](delivery/PROPOSAL.md)：Reynolds 的群游規則及 Nystrom 的空間分割是設計參考；網格建置、標準 C++ 工作池、移動、碰撞與資源裁決都是本專案程式。固定版 raylib 提供窗口、輸入、繪圖、內建字型及平台整合，不提供模擬規則；遊戲沒有新音訊、圖片或字型素材。
+- 研究 SVG 由 Python 標準函式庫生成；架構圖提供可編輯 [Mermaid](https://github.com/mermaid-js/mermaid/blob/develop/LICENSE)（MIT）來源。Linux 參考影片使用 FFmpeg `n9.0.2` 家族的 X11 擷取與 libx264。這些文件、測試與錄影工具均不是遊戲執行期依賴。

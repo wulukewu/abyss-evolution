@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 5／5.1 已接受為 PASS_WITH_LIMITS，進入 Phase 6 交付準備；剩餘手感與介面改善、最新個人 Mac 驗證留待後續。** 見 [畫面、事件與驗證](docs/PHASE_5_1.md)。循序均勻網格（uniform grid）仍是桌面預設；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。Phase 4 的[效能實驗](docs/PERFORMANCE.md)是歷史基準。
+**目前進度：Phase 6A–6C 交付候選版，待作者原生 Mac 驗收。** [交付資料](docs/delivery/README.md)收錄離線指令、三分鐘展示、架構與研究證據。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)是歷史基準。
 
 ## 怎麼玩
 
@@ -14,6 +14,8 @@
 - **目標：** 帶著族群進入午夜帶，讓領頭在內至少 3 隻成員各有至少 26 能量，連續維持 12 秒。深水消耗較多能量，可退回淺海補給。達成後可繼續探索；領頭死亡時由存活同伴接手，整族滅絕後可點 **Restart**（或按 **R**）回到正常開局。
 
 可調整視窗大小或從主選單切換全螢幕。`--quick-start` 跳過主選單，`--seed=73` 指定正式生態的種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。**F3** 切換開發者資訊，`--dev-info` 可在啟動時開啟。重開保留後端、工作者及正式開局種子；Demo 可直接啟動。`--help` 顯示參數。
+
+展示入口：`./build/desktop-release/abyss --demo-mode`。**F2** 開場景選單，點卡或按 **1–8** 載入，**Esc** 返回。此模式全程標明 DEMO；場景及快捷鍵見[展示流程](docs/delivery/DEMO.md)。
 
 ## Ubuntu：無圖形建置與測試
 
@@ -40,47 +42,19 @@ ctest --preset headless-release --output-on-failure
 
 ## Apple Silicon macOS：原生建置與試玩
 
-在登入桌面的**原生 arm64** 終端機上操作。第一次使用且尚未安裝 Apple 命令列工具時，先執行 `xcode-select --install`。已安裝 Homebrew 的話，可用 `brew install cmake ninja` 補齊工具。從乾淨工作目錄檢出 Phase 5 PR，確認印出的 SHA 與要驗收的提交一致：
+從乾淨的工作目錄檢出待驗的 Phase 6 PR 提交，在已登入桌面的**原生 arm64** 終端機執行。首次需要 `xcode-select --install` 和 `brew install cmake ninja`，詳見[候選版清單](docs/delivery/RELEASE_CANDIDATE.md)。
 
 ```sh
-(
-  set -e
-  test "$(uname -m)" = arm64
-  git fetch origin feature/phase-5-gameplay-polish
-  sha=$(git rev-parse FETCH_HEAD)
-  git switch --detach "$sha"
-  test "$(git rev-parse HEAD)" = "$sha"
-  git rev-parse HEAD
-  sw_vers
-  xcode-select -p
-  c++ --version
-  cmake --version
-  ninja --version
-  cmake --preset desktop-debug -B build/macos-phase5
-  cmake --build build/macos-phase5 --parallel 4
-  file build/macos-phase5/abyss | grep -F arm64
-  ctest --test-dir build/macos-phase5 --no-tests=error --output-on-failure
-)
+test "$(uname -m)" = arm64
+git rev-parse HEAD
+cmake --preset desktop-release
+cmake --build --preset desktop-release --parallel 4
+file build/desktop-release/abyss | grep -F arm64
+ctest --preset desktop-release --no-tests=error --output-on-failure
+./build/desktop-release/abyss --demo-mode
 ```
 
-預期 CTest 37/37。可用 `ctest --test-dir build/macos-phase5 --no-tests=error -L 'playthrough|optimization' -V` 保留逐案紀錄（共 9 項）。
-
-以 `./build/macos-phase5/abyss` 啟動。先縮小視窗，再從主選單進入及退出全螢幕，檢查 Retina 上的按鈕與魚都能點準，留黑區不接受操作。開始後用 **F3**（或 **Fn+F3**）核對 `grid / 0 workers`，再關閉疊層試玩。
-
-1. 正常開局沿右側金點攝食，確認體型、EP 與族群增加。點 **Breeding**、用 **Space** 加速，左鍵點水面不得加速。演化選單出現時先等數秒確認魚群與能量停住，再點一張卡片，確認只選到一次。
-2. 領頭正在游動時，把游標從水域移到左上操作面板：領頭應減速，不會轉向追游標。點 **Pause／Resume**，確認魚群、能量與深海計時均停住；在暫停選單點 **Restart**，先點 **Cancel**，再確認重開回到單魚與零 EP。帶著族群穿越暮光、午夜兩個邊界，觀察逃生、右鍵集結與放開後的覓食。
-3. `combat`：先點紫色大魚，確認遠處只顯示接近。游近觀察隊友受擊、多隻魚咬中、咬後冷卻與目標 HP 下降；獵物死後游向屍體，查看餘量遞減。再開一次，依序試 **Attack → Regroup → Forage**、從水域按右鍵並滑過介面，以及切換到另一個視窗；清除後狩獵目標不應復原。
-4. `school`：按 **Resume** 開始，將游標指向群游魚，「Does not bite you」區別可狩獵與會攻擊。起始能量很低，等能量低於 3 再選魚，可看到「Not enough energy to bite」；留意飢餓結局。`danger`：觀察獵魚的紅箭頭、領頭受傷死亡和同伴接管。兩者可重開命令多看一次。
-5. `midnight`：原領頭死亡後，三隻存活魚接手。依序點 **Metabolism**、**Depth adaptation**，讓游標留在領頭附近並按住右鍵約 12 秒；確認達成後仍可游動。`extinction`：點 **Restart** 從 Game Over 回到單魚、零 EP。演示場景會顯示 `DEMO`；另核對 **Q** 與視窗關閉各以 `0` 結束。
-
-```sh
-./build/macos-phase5/abyss --backend=brute --demo=midnight --dev-info
-./build/macos-phase5/abyss --backend=parallel --workers=4 --demo=extinction --dev-info
-./build/macos-phase5/abyss --demo=combat --trace
-./build/macos-phase5/abyss --demo=school --trace
-./build/macos-phase5/abyss --demo=danger --trace
-./build/macos-phase5/abyss --seed=73
-```
+預期 CTest 37/37。此後依[人工驗收清單](docs/delivery/RELEASE_CANDIDATE.md#作者原生-mac-人工驗收pending)重跑離線啟動、Retina、縮放、全螢幕及實際狩獵、演化與接管。CI 的原生編譯不等於作者完成操作。
 
 ## Ubuntu：選擇性建置圖形版
 
@@ -95,6 +69,7 @@ ctest --preset desktop-debug --output-on-failure
 ```
 
 執行視窗需有支援 OpenGL 的 X11 工作階段；純伺服器環境請用無圖形版。兩平台的圖形版皆在首次設定時下載固定版本的 raylib；建置完成後，啟動程式不需連網。
+正式展示改用 `desktop-release`，同樣有 configure、build 和 test preset。沒有執行期資料檔需要搬移；解包及離線試跑見[候選版](docs/delivery/RELEASE_CANDIDATE.md)。
 
 ## 專案結構與文件
 

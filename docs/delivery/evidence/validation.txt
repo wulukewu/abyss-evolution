@@ -1,0 +1,70 @@
+Phase 6A–6C — Linux evidence, Ubuntu 24.04 x86_64, GCC 13.3.0.
+Desktop: Xvfb 1200×800, Mesa llvmpipe, no container network.
+Commands and configuration: ../RELEASE_CANDIDATE.md.
+
+CTest summaries:
+Headless Debug:   100% tests passed, 0 tests failed out of 37
+Headless Release: 100% tests passed, 0 tests failed out of 37
+Desktop Debug:    100% tests passed, 0 tests failed out of 37
+Desktop Release:  100% tests passed, 0 tests failed out of 37
+ASan + UBSan:     100% tests passed, 0 tests failed out of 37
+TSan optimization suite: 100% tests passed, 0 tests failed out of 3
+
+Release routes (brute/grid/parallel each; Grid/Parallel also compare each tick to Brute):
+20261130 / 2100: upgrades=2 longest_midnight_streak=720/720 victory_tick=2794 continued_ticks=120
+73 / 1550:      upgrades=2 longest_midnight_streak=720/720 victory_tick=2310 continued_ticks=120
+
+Xvfb, Desktop Release with default Grid:
+normal: PASS
+grow: PASS
+explore: PASS
+resize: PASS
+fullscreen: PASS
+midnight: PASS
+extinction: PASS
+combat: PASS
+school: PASS
+school-bite: PASS
+danger: PASS
+orders: PASS
+commands: PASS
+quick: PASS
+demo-mode: PASS
+Additional actual runs:
+demo-mode (--backend=brute --seed=73): PASS
+demo-mode (--backend=parallel --workers=4): PASS
+commands (Desktop Debug, Xvfb -dpi 192): PASS
+
+Parallel Desktop Release, scene switching sample (excerpt):
+run backend=parallel workers=4
+scene combat tick=0 colony=5 points=0 target=0 intent=0 survival=0 cues=0
+order attack target=90 tick=22 zoom=0.913634
+bite tick=41 attacker=1 victim=90 damage=21.75
+bite tick=41 attacker=90 victim=1 damage=48.6
+run backend=parallel workers=4
+scene colony tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0
+run backend=parallel workers=4
+scene evolution tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0
+plankton_eat tick=1 eater=1 portions=4 energy=24.04
+ui 9 tick=1 target=0 breeding=1 points=0
+run backend=parallel workers=4
+scene midnight tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0
+successor tick=1 leader=2
+run backend=parallel workers=4
+scene extinction tick=0 colony=1 points=0 target=0 intent=0 survival=0 cues=0
+run backend=parallel workers=4
+scene normal tick=0 colony=1 points=0 target=0 intent=0 survival=0 cues=0
+developer_info=1
+
+Offline standalone soak, one Release process switching the normal scene eight times:
+cycle=1 elapsed=15s tick=903 threads=23 rss_kib=127476
+cycle=2 elapsed=31s tick=917 threads=23 rss_kib=127616
+cycle=3 elapsed=46s tick=918 threads=23 rss_kib=127620
+cycle=4 elapsed=62s tick=915 threads=23 rss_kib=127624
+cycle=5 elapsed=77s tick=919 threads=23 rss_kib=127628
+cycle=6 elapsed=93s tick=918 threads=23 rss_kib=127628
+cycle=7 elapsed=108s tick=920 threads=23 rss_kib=127628
+cycle=8 elapsed=124s tick=917 threads=23 rss_kib=127632
+INFO: FBO: [ID 1] Unloaded framebuffer from VRAM (GPU)
+INFO: Window closed successfully
+Offline standalone desktop soak: PASS; 124 seconds; eight replacements

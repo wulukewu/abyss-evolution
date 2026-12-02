@@ -12,7 +12,8 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 | 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
 | 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | ACCEPTED — PASS_WITH_LIMITS; owner authorizes proceeding, remaining polish deferred; latest personal Mac checks pending |
-| 6 | Delivery | Release candidate, offline native demo, recording, citations, 5–7 slides, 4–8 page IEEE report, reproducible benchmark evidence | NEXT |
+| 6A–6C | Delivery preparation | Desktop Release, offline runtime, opt-in demo and recording reference, editable architecture/benchmark evidence | IMPLEMENTED — awaiting owner review and native Mac acceptance |
+| 6 onward | Final course submission | Author recording, 5–7 slides, 4–8 page IEEE report, delivery decision | PENDING |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
@@ -157,6 +158,10 @@ Phase 5.1 基底 `984aa3e`。已修正嘴部接觸漏判，改善狩獵、分食
 ## Course demo requirements (L10 p.6)
 
 5–7 slides; 5 minutes presentation + 3 minutes demo + 2 minutes Q&A. Slides cover project goal, flowchart, namespaces/classes and key functions. Play the game for two minutes, record the demo, provide test-accelerating backdoor keys (in this game, explicit local demo/debug controls, e.g. grant evolution points, spawn a colony, change depth; visibly label them and do not mix with normal progression or benchmarks). Ensure debug tools cannot contaminate benchmark fixtures. L10 p.7 lists Chun-Chen Wu as ninth in presentation order. Date discrepancy above is unresolved; check announcement.
+
+### Phase 6A–6C 交付候選版
+
+從 `16e0794` 開始；`f84deda` 提供 Release 與原生建置檢查，`b73df41` 提供明示場景切換與桌面回歸。[離線驗證、指令及人工驗收](delivery/RELEASE_CANDIDATE.md) · [三分鐘流程、錄影與備援](delivery/DEMO.md) · [架構、提案追溯、正確性及效能圖表](delivery/README.md)。Linux 無圖形與桌面 Debug／Release、ASan／UBSan 各 37/37；TSan 3/3；桌面 18 組，另有 124 秒獨立無網路執行。原生 Mac 個人試玩及錄影為 **PENDING**，正式簡報、報告及發布決策留給作者。
 
 ## Gate report template
 
