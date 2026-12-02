@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace abyss {
@@ -32,17 +33,28 @@ void move_axis(float& position, float& velocity, float limit) {
     }
 }
 
-Candidates brute_nearby(const std::vector<Agent>& agents, Vec2 center, float radius,
-                        std::vector<std::size_t>& scratch) {
-    scratch.clear();
-    const Agent* const start = agents.data();
-    const Agent* const end = start + agents.size();
-    for (const Agent* fish = start; fish != end; ++fish) {
-        const float dx = fish->position.x - center.x;
-        if (dx < -radius || dx > radius) continue;
-        const float dy = fish->position.y - center.y;
-        if (dy >= -radius && dy <= radius) scratch.push_back(static_cast<std::size_t>(fish - start));
+Candidates brute_nearby(std::span<const float> x, std::span<const float> y, Vec2 center, float radius,
+                        std::vector<std::uint8_t>& mask, std::vector<std::size_t>& scratch) {
+    // Still exhaustive: scan both coordinates of every fish. Dense arrays let the
+    // compiler vectorize the box check; read back matches in the original ID order.
+    mask.resize(x.size());
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const float dx = x[i] - center.x;
+        const float dy = y[i] - center.y;
+        mask[i] = (dx >= -radius) & (dx <= radius) & (dy >= -radius) & (dy <= radius);
     }
+    scratch.clear();
+    constexpr auto block = sizeof(std::uint64_t);
+    std::size_t i = 0;
+    for (; i + block <= mask.size(); i += block) {
+        std::uint64_t lanes;
+        std::memcpy(&lanes, mask.data() + i, block);
+        if (lanes == 0) continue;
+        for (std::size_t lane = 0; lane < block; ++lane) {
+            if (mask[i + lane]) scratch.push_back(i + lane);
+        }
+    }
+    for (; i < mask.size(); ++i) if (mask[i]) scratch.push_back(i);
     return {scratch, scratch.size()};
 }
 
@@ -57,7 +69,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     const float radius = parameters.perception * (player ? effects_.perception : 1.0F);
     const bool indexed = execution_.backend != Backend::brute;
     const auto nearby = indexed ? agents_grid_.query(agent.position, radius, scratch.candidates)
-                               : brute_nearby(world_.agents, agent.position, radius, scratch.candidates);
+        : brute_nearby(brute_x_, brute_y_, agent.position, radius, scratch.broad_mask, scratch.candidates);
     const auto inspected = indexed ? nearby.count : world_.agents.size();
     Agent moved = agent;
     moved.pursuit = 0;

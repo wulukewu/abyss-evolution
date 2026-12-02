@@ -9,17 +9,25 @@ namespace abyss {
 
 void Simulation::update_food(TickProfile* profile) {
     const PhaseTimer timer(profile, Phase::plankton);
-    // Plankton belongs to the player resource loop; wild predators eat other fish.
-    // The player population is small, so scan only its existing stable index list.
+    Vec2 low = world_.size;
+    Vec2 high{};
+    for (auto i : player_indices_) {
+        const auto point = next_agents_[i].position;
+        low = {std::min(low.x, point.x), std::min(low.y, point.y)};
+        high = {std::max(high.x, point.x), std::max(high.y, point.y)};
+    }
+    const float reach = body_extent_fraction * body_size_ + Food::radius;
+    // Conservative box check retains slot order, including simultaneous claims.
+    const float padding = reach + 1.0F;
     for (auto& food : world_.food) {
-        const auto zone = zone_at(world_.depth_at(food.position));
         if (!food.active()) {
-            if (--food.cooldown_ticks == 0) food.position = sample_in(zone);
+            if (--food.cooldown_ticks == 0) food.position = sample_in(zone_at(world_.depth_at(food.position)));
             continue;
         }
+        if (food.position.x < low.x - padding || food.position.x > high.x + padding ||
+            food.position.y < low.y - padding || food.position.y > high.y + padding) continue;
         std::size_t winner = next_agents_.size();
         double nearest = std::numeric_limits<double>::infinity();
-        const float reach = body_extent_fraction * body_size_ + Food::radius;
         for (const auto i : player_indices_) {
             if (kill_credit_[i] != 0) continue;
             if (profile) ++profile->contact_candidates;
@@ -35,6 +43,7 @@ void Simulation::update_food(TickProfile* profile) {
             }
         }
         if (winner == next_agents_.size()) continue;
+        const auto zone = zone_at(world_.depth_at(food.position));
         eat(next_agents_[winner].id, 0, food.position, 8.0F, zone_parameters(zone).food_satiety);
         food.cooldown_ticks = Food::respawn_ticks;
     }

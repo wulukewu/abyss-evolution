@@ -197,6 +197,7 @@ private:
     struct WorkerScratch {
         std::vector<std::size_t> candidates;
         std::vector<std::size_t> neighbors;
+        std::vector<std::uint8_t> broad_mask;
         TickProfile profile;
     };
     [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, WorkerScratch& scratch,
@@ -216,7 +217,8 @@ private:
     Execution execution_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> player_indices_;
-    std::vector<std::size_t> wild_indices_;
+    std::vector<float> brute_x_;
+    std::vector<float> brute_y_;
     WorkerScratch scratch_;
     std::vector<WorkerScratch> worker_scratch_;
     std::unique_ptr<ThreadPool> pool_;
