@@ -34,8 +34,8 @@ public:
 bool Simulation::same_state(const Simulation& other) const {
     return world_ == other.world_ && execution_.population_limit == other.execution_.population_limit &&
         random_ == other.random_ && next_id_ == other.next_id_ && tick_ == other.tick_ &&
-        population_ == other.population_ && sprint_ticks_ == other.sprint_ticks_ &&
-        sprint_cooldown_ == other.sprint_cooldown_ && birth_cooldown_ == other.birth_cooldown_ &&
+        population_ == other.population_ && stamina_ == other.stamina_ &&
+        sprint_active_ == other.sprint_active_ && birth_cooldown_ == other.birth_cooldown_ &&
         empty_ticks_ == other.empty_ticks_ && body_size_ == other.body_size_ && growth_ == other.growth_ &&
         level_ == other.level_ && effects_ == other.effects_ && offer_ == other.offer_ &&
         choosing_ == other.choosing_ && progress_ == other.progress_ &&
@@ -46,12 +46,12 @@ std::uint64_t Simulation::digest() const {
     StateDigest out;
     out.fields(world_.size, world_.replenish_npcs, world_.satiety, world_.nursery.has_value(),
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
-        tick_, next_id_, population_, sprint_ticks_, sprint_cooldown_, birth_cooldown_, empty_ticks_,
+        tick_, next_id_, population_, stamina_, sprint_active_, birth_cooldown_, empty_ticks_,
         body_size_, growth_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
     for (auto upgrade : offer_) out.add(upgrade);
     out.fields(effects_.speed, effects_.birth_cost, effects_.perception, effects_.counter_damage,
-        effects_.sprint_cost, effects_.sprint_duration, effects_.sprint_interval);
+        effects_.sprint_capacity);
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,

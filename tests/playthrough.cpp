@@ -119,7 +119,8 @@ public:
         }
         const Vec2 destination = target_.value_or(Vec2{world.size.x * 0.5F,
                                                        world.size.y * (band.top + band.bottom) * 0.5F});
-        return {destination, run.satiety() > 80 && length_squared(destination - center) > 430.0 * 430.0};
+        return {destination, (run.sprinting() || run.stamina() > 180) &&
+            length_squared(destination - center) > 430.0 * 430.0};
     }
 
 private:

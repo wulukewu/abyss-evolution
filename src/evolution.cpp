@@ -14,7 +14,7 @@ constexpr std::array descriptions{
     UpgradeInfo{"Fertile", "Birth costs 20% less satiety."},
     UpgradeInfo{"Glow Eyes", "See farther and find food from farther away."},
     UpgradeInfo{"Tight School", "Bites against larger predators deal 30% more damage."},
-    UpgradeInfo{"Burst", "Sprint longer, more often and for less satiety."},
+    UpgradeInfo{"Burst", "Adds 0.5 seconds of sprint capacity."},
 };
 
 }  // namespace
@@ -73,11 +73,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) {
         case Upgrade::fertile: effects_.birth_cost *= 0.8F; break;
         case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
         case Upgrade::tight_school: effects_.counter_damage *= 1.30F; break;
-        case Upgrade::burst:
-            effects_.sprint_cost *= 0.82F;
-            effects_.sprint_duration += 5;
-            effects_.sprint_interval -= 7;
-            break;
+        case Upgrade::burst: effects_.sprint_capacity += 60; break;
     }
     choosing_ = false;
     update_evolution();

@@ -290,26 +290,29 @@ void opening_nursery() {
     }
 }
 
-void sprint_satiety() {
+void sprint_stamina() {
     Simulation normal(fixture()), sprint(fixture());
     const PlayerInput swim{Vec2{810, 200}};
     auto fast = swim;
     fast.sprint = true;
     normal.step(swim);
     sprint.step(fast);
-    near(normal.satiety() - sprint.satiety(), 8.0, "Sprint spends satiety once");
-    require(sprint.sprinting(), "Sprint active");
+    near(normal.satiety(), sprint.satiety(), "Sprint does not spend satiety");
+    require(sprint.sprinting() && sprint.stamina() == 298, "Sprint spends stamina immediately");
     advance(normal, 19, swim);
     advance(sprint, 19, fast);
     require(sprint.school_center().x > normal.school_center().x + 10, "Sprint increases speed");
-    near(normal.satiety() - sprint.satiety(), 8.0, "Repeat input does not bypass cooldown");
-    advance(sprint, 5, fast);
-    require(!sprint.sprinting(), "Sprint expires");
-    auto hungry = fixture();
-    hungry.satiety = 6;
-    Simulation no_sprint(hungry);
-    no_sprint.step(fast);
-    require(!no_sprint.sprinting() && no_sprint.satiety() > 5, "Insufficient satiety prevents sprint");
+    advance(sprint, 130, fast);
+    require(sprint.sprinting() && sprint.stamina() == 0, "Full sprint lasts 150 ticks");
+    advance(sprint, 60, fast);
+    require(!sprint.sprinting() && sprint.stamina() == 0, "Held input does not recharge");
+    advance(sprint, 35, swim);
+    sprint.step(fast);
+    require(!sprint.sprinting() && sprint.stamina() == 35, "Cannot restart below threshold");
+    advance(sprint, 265, swim);
+    require(sprint.stamina() == 300, "Released input fully recharges after 300 ticks");
+    sprint.step(fast);
+    require(sprint.sprinting(), "Can restart at sufficient stamina");
 }
 
 void ordered_starvation() {
@@ -449,11 +452,7 @@ void trait_effects() {
                 case Upgrade::fertile: expected.birth_cost *= 0.8F; break;
                 case Upgrade::glow_eyes: expected.perception *= 1.20F; break;
                 case Upgrade::tight_school: expected.counter_damage *= 1.30F; break;
-                case Upgrade::burst:
-                    expected.sprint_cost *= 0.82F;
-                    expected.sprint_duration += 5;
-                    expected.sprint_interval -= 7;
-                    break;
+                case Upgrade::burst: expected.sprint_capacity += 60; break;
             }
             require(run.choose_upgrade(trait) && run.effects() == expected, "Trait applies cumulatively");
             ++seen[static_cast<std::size_t>(trait)];
@@ -581,7 +580,7 @@ constexpr std::array tests{
     Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios},
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
-    Test{"predator_deterrence", predator_deterrence}, Test{"sprint_satiety", sprint_satiety},
+    Test{"predator_deterrence", predator_deterrence}, Test{"sprint_stamina", sprint_stamina},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"ordered_starvation", ordered_starvation}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
