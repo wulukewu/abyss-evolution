@@ -32,6 +32,14 @@
       "cacheVariables": {
         "ABYSS_BUILD_GAME": "ON"
       }
+    },
+    {
+      "name": "desktop-release",
+      "displayName": "Desktop Release",
+      "inherits": "desktop-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
     }
   ],
   "buildPresets": [
@@ -46,6 +54,10 @@
     {
       "name": "desktop-debug",
       "configurePreset": "desktop-debug"
+    },
+    {
+      "name": "desktop-release",
+      "configurePreset": "desktop-release"
     }
   ],
   "testPresets": [
@@ -64,6 +76,11 @@
       "name": "desktop-debug",
       "inherits": "headless-debug",
       "configurePreset": "desktop-debug"
+    },
+    {
+      "name": "desktop-release",
+      "inherits": "headless-debug",
+      "configurePreset": "desktop-release"
     }
   ]
 }
