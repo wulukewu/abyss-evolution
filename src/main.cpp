@@ -119,7 +119,7 @@ void trace_state(const Simulation& run, const char* state) {
     const auto center = run.school_center();
     std::cout << "state=" << state << " tick=" << run.tick() << " population=" << run.population()
               << " level=" << run.level() << " satiety=" << run.satiety() << " x=" << center.x
-              << " y=" << center.y << std::endl;
+              << " y=" << center.y << " stamina=" << run.stamina() << std::endl;
 }
 
 void trace_hunter(const Simulation& run, Camera2D camera) {
@@ -240,6 +240,12 @@ void play(const Options& options) {
                         if (bite.lethal) {
                             std::cout << "predation tick=" << run.tick() << " hunter=" << bite.attacker
                                       << " prey=" << bite.victim << " population=" << run.population() << std::endl;
+                        }
+                    }
+                    for (const auto& death : run.last_deaths()) {
+                        if (death.species == Species::player && death.cause == DeathCause::predation) {
+                            std::cout << "player_eaten tick=" << run.tick() << " id=" << death.agent
+                                      << " population=" << run.population() << std::endl;
                         }
                     }
                     if (run.tick() % 12 == 0) trace_hunter(run, camera);

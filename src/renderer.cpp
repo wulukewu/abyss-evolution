@@ -1,6 +1,7 @@
 #include "renderer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -18,6 +19,13 @@ constexpr Color player_color{164, 247, 213, 255};
 constexpr Color schooling_color{74, 177, 186, 255};
 constexpr Color food_color{255, 202, 119, 255};
 constexpr Color danger_color{255, 137, 118, 255};
+constexpr std::array species_tints{
+    player_color, schooling_color, Color{250, 211, 158, 255}, Color{197, 226, 99, 255},
+    Color{250, 141, 105, 255}, Color{87, 191, 239, 255}, Color{240, 164, 216, 255},
+    Color{199, 132, 214, 255}, Color{248, 182, 104, 255}, Color{183, 94, 112, 255},
+    Color{114, 178, 160, 255}, Color{174, 155, 223, 255}, Color{185, 106, 230, 255},
+};
+static_assert(species_tints.size() == static_cast<std::size_t>(Species::count));
 
 Vector2 draw_position(Vec2 position) {
     return {position.x, position.y};
@@ -107,8 +115,9 @@ void draw_world_edge(const World& world, Rectangle view) {
 void draw_fish(const Agent& agent, std::uint64_t tick, bool hitboxes) {
     const bool predator = species_parameters(agent.species).diet != Diet::peaceful;
     const bool boss = agent.species == Species::leviathan;
-    const Color tint = boss ? Color{185, 106, 230, 255} : predator ? Color{250, 141, 105, 255}
-                     : agent.player() ? player_color : schooling_color;
+    Color tint = species_tints[static_cast<std::size_t>(agent.species)];
+    if (agent.motion == Motion::hunting_player) tint = Color{255, 54, 61, 255};
+    else if (agent.motion == Motion::fleeing) tint = ColorLerp(tint, RAYWHITE, 0.55F);
     const Color fish_color = ColorLerp(tint, deep_water, 0.23F);
     const Vec2 side{-agent.facing.y, agent.facing.x};
     const auto point = [&](float forward, float across) {
@@ -165,6 +174,9 @@ void draw_hud(const Simulation& run) {
     DrawText(TextFormat("Satiety  %.0f / %.0f", run.satiety(), Simulation::max_satiety), 37, 95, 16, text);
     DrawRectangle(37, 116, 228, 4, Color{36, 65, 76, 255});
     DrawRectangle(37, 116, static_cast<int>(228 * run.satiety() / Simulation::max_satiety), 4, player_color);
+    DrawText("Sprint stamina", 37, 130, 16, text);
+    DrawRectangle(37, 151, 228, 4, Color{36, 65, 76, 255});
+    DrawRectangle(37, 151, static_cast<int>(228 * run.stamina() / run.effects().sprint_capacity), 4, SKYBLUE);
 
     const auto depth = run.world().depth_at(run.school_center());
     DrawRectangleRec(depth_panel, panel);
@@ -263,7 +275,7 @@ void draw_frame(const Simulation& run, Camera2D camera, const ViewState& state,
     for (const auto& fish : world.agents) {
         if (!CheckCollisionCircleRec(draw_position(fish.position), 2.0F * fish.body_size, view)) continue;
         draw_fish(fish, tick, state.hitboxes);
-        if (const auto* prey = run.find_agent(fish.pursuit); prey && prey->player()) {
+        if (fish.motion == Motion::hunting_player) {
             const Vector2 nose = draw_position(fish_geometry(fish.pose()).mouth);
             DrawLineEx({nose.x - 5, nose.y - 10}, {nose.x, nose.y - 5}, 2, danger_color);
             DrawLineEx({nose.x, nose.y - 5}, {nose.x + 5, nose.y - 10}, 2, danger_color);
