@@ -61,7 +61,7 @@ void compare(Simulation& brute, Simulation& other) {
     }
 }
 
-void full_equivalence() {
+void full_equivalence(unsigned formal_ticks) {
     // A grid cell may include a fish outside the short shrimp perception range.
     const World fringe{{900, 900}, {agent(1, {300, 386}, Species::player),
         agent(2, {300, 300}, Species::shrimp)}};
@@ -131,7 +131,8 @@ void full_equivalence() {
         auto brute = create({});
         auto grid = create({Backend::grid});
         auto pool = create({Backend::parallel, 128, 4});
-        for (unsigned tick = 0; tick < 650 && !brute.game_over(); ++tick) {
+        const unsigned ticks = fixture ? 650 : formal_ticks;
+        for (unsigned tick = 0; tick < ticks && !brute.game_over(); ++tick) {
             while (!brute.evolution_options().empty()) {
                 const auto offer = brute.evolution_options().front();
                 require(brute.choose_upgrade(offer) && grid.choose_upgrade(offer) && pool.choose_upgrade(offer), "Upgrade");
@@ -145,8 +146,9 @@ void full_equivalence() {
             compare(brute, grid);
             compare(brute, pool);
         }
-        require(brute.tick() == 650, "Each distribution must reach all comparison ticks");
+        require(brute.tick() == ticks, "Each distribution must reach all comparison ticks");
     }
+    std::cout << "Full-ocean exact comparison: " << formal_ticks << " ticks\n";
 }
 
 void pool_lifecycle() {
@@ -179,10 +181,13 @@ void pool_lifecycle() {
 }
 
 int main(int argc, char** argv) try {
-    if (argc != 2) return 2;
+    if (argc < 2 || argc > 3) return 2;
     const std::string_view mode(argv[1]);
+    if (argc == 3 && (mode != "equivalence" || std::string_view(argv[2]) != "--tsan-prefix")) return 2;
     if (mode == "grid") grid_edges();
-    else if (mode == "equivalence") full_equivalence();
+    else if (mode == "equivalence") {
+        full_equivalence(argc == 3 ? 120 : 650);
+    }
     else if (mode == "pool") pool_lifecycle();
     else return 2;
     return 0;
