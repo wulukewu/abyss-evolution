@@ -13,6 +13,7 @@ case "$mode" in
     midnight|extinction|school|danger) args+=("--demo=$mode") ;;
     school-bite) args+=(--demo=school) ;;
     combat|orders|commands) args+=(--demo=combat) ;;
+    demo-mode) args+=(--demo-mode) ;;
     normal|grow|explore|resize|fullscreen) ;;
     quick) args+=(--quick-start) ;;
     *) exit 2 ;;
@@ -117,6 +118,9 @@ fi
 case "$mode" in
     normal)
         await '^state '
+        key F2
+        key 4
+        if expect '^menu 6 |^scene '; then exit 1; fi
         run=$(grep -m1 '^run backend=' "$trace")
         capture normal-start
         key F3
@@ -293,6 +297,65 @@ case "$mode" in
         awk '/^bite / { split($2, t, "="); if (last && t[2]-last < 31) exit 1; last=t[2] }' "$trace"
         key q
         ;;
+    demo-mode)
+        local_run=$(grep -m1 '^run backend=' "$trace")
+        await '^menu 6 tick=0 '
+        frozen
+        capture scene-picker
+        click 613 255
+        await '^scene combat tick=0 colony=5 points=0 target=0 intent=0 survival=0 cues=0'
+        await '^prey (2[0-9]|[3-9][0-9]) '
+        prey_position
+        click "$prey_x" "$prey_y"
+        await '^order attack target=90 '
+        for ((step = 0; step < 55; ++step)); do
+            if expect '^bite .*attacker=[1-5] victim=90 '; then break; fi
+            prey_position
+            move "$prey_x" "$prey_y"
+            sleep 0.06
+        done
+        await '^bite .*attacker=[1-5] victim=90 '
+        key F2
+        frozen
+        key 2
+        await '^scene colony tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0'
+        await '^plankton '
+        for ((step = 0; step < 40; ++step)); do
+            if expect '^state .*colony=([5-9]|1[0-2]) '; then break; fi
+            aim_at_plankton
+            sleep 0.05
+        done
+        await '^plankton_eat .*eater=[1-4] '
+        await '^state .*colony=([5-9]|1[0-2]) '
+        key F2
+        key 3
+        await '^scene evolution tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0'
+        await '^plankton_eat tick=1 eater=1 portions=4 '
+        await '^menu 2 tick=1 '
+        capture scene-evolution
+        key 2
+        await '^ui 9 tick=1 .*points=0'
+        key F2
+        key 5
+        await '^scene midnight tick=0 colony=4 points=0 target=0 intent=0 survival=0 cues=0'
+        await '^successor tick=1 leader=2'
+        key F2
+        key 7
+        await '^scene extinction tick=0 colony=1 points=0 target=0 intent=0 survival=0 cues=0'
+        await '^menu 3 tick=1 '
+        key F2
+        key 1
+        [[ $(grep -c '^scene normal tick=0 colony=1 points=0 target=0 intent=0 survival=0 cues=0' "$trace") == 2 ]]
+        key F2
+        frozen
+        key Escape
+        [[ $(grep -c '^scene ' "$trace") == 7 ]]
+        [[ $(grep -Fxc "$local_run" "$trace") == 7 ]]
+        key F3
+        await '^developer_info=1$'
+        capture scene-normal-overlay
+        key q
+        ;;
     danger)
         await '^prey .*pursuing=1'
         prey_position
@@ -405,6 +468,7 @@ esac
 wait "$app_pid"
 trap - EXIT
 expect 'Window closed successfully'
+expect 'Unloaded framebuffer from VRAM'
 if [[ "$mode" != normal ]] && grep -q '^boost ' "$trace"; then
     echo "Unexpected boost without a Space key press" >&2
     exit 1

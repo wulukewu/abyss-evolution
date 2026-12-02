@@ -24,6 +24,7 @@ struct ViewState {
     AgentId hovered_carcass = 0;
     bool hovered_plankton = false;
     std::span<const Feedback> feedback;
+    bool demo_mode = false;
 };
 
 void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,
