@@ -15,6 +15,17 @@ const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
 
 UiLayout layout(Menu menu, const Simulation& simulation, bool picking_prey, bool regroup) {
     UiLayout result;
+    if (menu == Menu::demo_picker) {
+        for (std::size_t i = 0; i < demo_scenarios.size(); ++i) {
+            const auto& scene = demo_scenarios[i];
+            const auto x = 192.0F + 294.0F * static_cast<float>(i % 2);
+            const auto y = 155.0F + 75.0F * static_cast<float>(i / 2);
+            result.buttons[result.count++] = {{x, y, 282, 62}, UiAction::demo_load,
+                                             scene.title, scene.detail, false, scene.scene};
+        }
+        result.buttons[result.count++] = {{192, 474, 164, 32}, UiAction::demo_menu, "Back (Esc)"};
+        return result;
+    }
     if (menu == Menu::title) {
         result.buttons[result.count++] = {{104, 351, 272, 45}, UiAction::start, "Start game"};
         result.buttons[result.count++] = {{104, 411, 164, 34}, UiAction::fullscreen,
@@ -58,10 +69,11 @@ UiLayout layout(Menu menu, const Simulation& simulation, bool picking_prey, bool
     return result;
 }
 
-bool over_hud(Vector2 mouse, bool developer_info) noexcept {
+bool over_hud(Vector2 mouse, bool developer_info, bool demo_mode) noexcept {
     return CheckCollisionPointRec(mouse, leader_panel) ||
            CheckCollisionPointRec(mouse, objective_panel) ||
            (developer_info && CheckCollisionPointRec(mouse, developer_panel)) ||
+           (demo_mode && CheckCollisionPointRec(mouse, demo_badge)) ||
            CheckCollisionPointRec(mouse, {24, canvas_height - 48.0F,
                                            static_cast<float>(MeasureText(controls_text, 16) + 28), 29});
 }

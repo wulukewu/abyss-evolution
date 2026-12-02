@@ -17,7 +17,7 @@
 
 namespace {
 
-enum class Demo { none, midnight, extinction, combat, school, danger };
+using abyss::Demo;
 
 class GameWindow {
 public:
@@ -65,6 +65,25 @@ abyss::Simulation start_run(Demo demo, abyss::Execution execution, std::uint32_t
         return abyss::Simulation(seed, execution);
     }
     using namespace abyss;
+    if (demo == Demo::colony || demo == Demo::evolution) {
+        World world{{2400, 1800}, {}};
+        for (const Vec2 position : std::array{Vec2{620, 590}, Vec2{570, 550},
+                                               Vec2{565, 626}, Vec2{650, 642}}) {
+            Agent fish{static_cast<AgentId>(world.agents.size() + 1), Species::reef_swimmer,
+                       position, {}, 76.0F, 18.0F};
+            fish.colony = player_colony;
+            world.agents.push_back(fish);
+        }
+        if (demo == Demo::evolution) {
+            // Actual contact on the first tick earns the four points needed for an offer.
+            world.food.assign(4, Food{world.agents.front().position});
+        }
+        for (const Vec2 point : std::array{Vec2{658, 590}, Vec2{702, 600}, Vec2{745, 618},
+                                           Vec2{797, 649}, Vec2{858, 695}, Vec2{922, 751}}) {
+            world.food.push_back({point});
+        }
+        return Simulation(std::move(world), Simulation::default_seed, execution);
+    }
     if (demo == Demo::school || demo == Demo::danger) {
         World world{{1600, 1100}, {}};
         const bool school = demo == Demo::school;
@@ -144,9 +163,10 @@ void follow_player(Camera2D& camera, const abyss::World& world, const abyss::Age
     camera.target.y += (target_y - camera.target.y) * smoothing;
 }
 
-abyss::UiAction keyboard_action(abyss::Menu menu) {
+abyss::UiAction keyboard_action(abyss::Menu menu, bool demo_mode) {
     using namespace abyss;
     if (IsKeyPressed(KEY_Q)) return UiAction::quit;
+    if (demo_mode && IsKeyPressed(KEY_F2)) return UiAction::demo_menu;
     switch (menu) {
     case Menu::title:
         if (IsKeyPressed(KEY_ENTER)) return UiAction::start;
@@ -172,6 +192,9 @@ abyss::UiAction keyboard_action(abyss::Menu menu) {
         if (IsKeyPressed(KEY_TWO)) return UiAction::choice2;
         if (IsKeyPressed(KEY_THREE)) return UiAction::choice3;
         break;
+    case Menu::demo_picker:
+        if (IsKeyPressed(KEY_ESCAPE)) return UiAction::demo_menu;
+        break;
     }
     return UiAction::none;
 }
@@ -184,11 +207,15 @@ int main(int argc, char** argv) try {
     bool trace = false;
     bool developer_info = false;
     bool quick_start = false;
+    bool demo_mode = false;
     std::optional<std::uint32_t> seed;
     std::optional<Backend> backend;
     std::size_t workers = 0;
-    constexpr auto usage = "Usage: abyss [--quick-start] [--seed=N] [--demo=midnight|extinction|combat|school|danger] [--trace] [--dev-info]\n"
-                           "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n";
+    constexpr auto usage =
+        "Usage: abyss [--quick-start] [--seed=N] [--trace] [--dev-info]\n"
+        "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n"
+        "             [--demo-mode] [--demo=colony|evolution|combat|midnight|danger|extinction|school]\n"
+        "Demo mode: F2 opens the scene picker; click a card or use 1-8; Esc goes back.\n";
     for (int index = 1; index < argc; ++index) {
         const std::string_view argument(argv[index]);
         if (argument == "--help" && argc == 2) {
@@ -200,6 +227,8 @@ int main(int argc, char** argv) try {
             developer_info = true;
         } else if (argument == "--quick-start" && !quick_start) {
             quick_start = true;
+        } else if (argument == "--demo-mode" && !demo_mode) {
+            demo_mode = true;
         } else if (argument.starts_with("--seed=") && !seed) {
             std::uint32_t value{};
             const auto number = argument.substr(7);
@@ -224,16 +253,13 @@ int main(int argc, char** argv) try {
                 std::cerr << usage;
                 return EXIT_FAILURE;
             }
-        } else if (argument == "--demo=midnight" && demo == Demo::none) {
-            demo = Demo::midnight;
-        } else if (argument == "--demo=extinction" && demo == Demo::none) {
-            demo = Demo::extinction;
-        } else if (argument == "--demo=combat" && demo == Demo::none) {
-            demo = Demo::combat;
-        } else if (argument == "--demo=school" && demo == Demo::none) {
-            demo = Demo::school;
-        } else if (argument == "--demo=danger" && demo == Demo::none) {
-            demo = Demo::danger;
+        } else if (argument.starts_with("--demo=") && demo == Demo::none) {
+            const auto scene = std::ranges::find(demo_scenarios, argument.substr(7), &DemoScenario::name);
+            if (scene == demo_scenarios.end() || scene->scene == Demo::none) {
+                std::cerr << usage;
+                return EXIT_FAILURE;
+            }
+            demo = scene->scene;
         } else {
             std::cerr << usage;
             return EXIT_FAILURE;
@@ -254,11 +280,22 @@ int main(int argc, char** argv) try {
     const auto run_seed = seed.value_or(Simulation::default_seed);
     auto simulation = start_run(demo, execution, run_seed);
     bool at_title = demo == Demo::none && !quick_start;
+    bool show_demo_picker = demo_mode && at_title;
     CombatFeedback feedback;
     const auto trace_run = [&] {
         const auto& config = simulation.execution();
         if (trace) std::cout << "run backend=" << backend_names[static_cast<std::size_t>(config.backend)]
-                             << " workers=" << config.workers << '\n';
+                              << " workers=" << config.workers << '\n';
+        if (trace && demo_mode) {
+            const auto cues = std::ranges::count_if(feedback.entries(), [](const Feedback& cue) {
+                return cue.cue != Cue::none;
+            });
+            std::cout << "scene " << demo_scenarios[static_cast<std::size_t>(demo)].name
+                      << " tick=" << simulation.tick() << " colony=" << simulation.population()
+                      << " points=" << simulation.evolution_points() << " target=" << simulation.attack_target()
+                      << " intent=" << static_cast<int>(simulation.colony_intent())
+                      << " survival=" << simulation.progress().midnight_ticks << " cues=" << cues << '\n';
+        }
     };
     trace_run();
     Camera2D camera = initial_camera(simulation);
@@ -289,11 +326,32 @@ int main(int argc, char** argv) try {
         message_until = GetTime() + 2.0;
     };
     const auto current_menu = [&] {
+        if (show_demo_picker) return Menu::demo_picker;
         if (at_title) return Menu::title;
         if (simulation.game_over()) return Menu::extinct;
         if (confirm_restart) return Menu::restart;
         if (paused) return Menu::paused;
         return simulation.evolution_options().empty() ? Menu::playing : Menu::evolution;
+    };
+    const auto load_scene = [&](Demo next) {
+        demo = next;
+        simulation = start_run(demo, execution, run_seed);
+        at_title = show_demo_picker = false;
+        feedback = {};
+        picking_prey = regroup_latched = mouse_regroup = boost_requested = cruising = false;
+        destination.reset();
+        accumulator = 0.0;
+        last_tick_ms.reset();
+        camera = initial_camera(simulation);
+        introduced = {};
+        notice.reset();
+        notice_until = 0;
+        paused = demo == Demo::school;
+        confirm_restart = false;
+        message.clear();
+        message_until = 0.0;
+        last_trace = 0;
+        trace_run();
     };
 
     SetTargetFPS(60);
@@ -327,7 +385,7 @@ int main(int argc, char** argv) try {
         const Button* hovered_button = buttons.hovered(mouse);
         const auto mouse_in_world = [&] {
             return focused && IsCursorOnScreen() && CheckCollisionPointRec(raw_mouse, viewport) &&
-                !over_hud(mouse, developer_info) && !hovered_button &&
+                !over_hud(mouse, developer_info, demo_mode) && !hovered_button &&
                 !(simulation.tick() < notice_until && CheckCollisionPointRec(mouse, zone_notice_bounds));
         };
         if (menu != Menu::playing || !focused || !IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
@@ -343,7 +401,21 @@ int main(int argc, char** argv) try {
                       << " focused=" << focused << " menu=" << static_cast<int>(menu) << '\n';
         }
         UiAction action = clicked && hovered_button ? hovered_button->action
-            : focused ? keyboard_action(menu) : UiAction::none;
+            : focused ? keyboard_action(menu, demo_mode) : UiAction::none;
+        std::optional<Demo> requested_demo;
+        if (focused && menu == Menu::demo_picker) {
+            if (clicked && hovered_button) {
+                requested_demo = hovered_button->scene;
+            } else if (action == UiAction::none) {
+                for (std::size_t i = 0; i < demo_scenarios.size(); ++i) {
+                    if (IsKeyPressed(KEY_ONE + static_cast<int>(i))) {
+                        requested_demo = demo_scenarios[i].scene;
+                        action = UiAction::demo_load;
+                        break;
+                    }
+                }
+            }
+        }
         if (picking_prey && action == UiAction::pause && !clicked) action = UiAction::forage;
         if (focused && IsKeyPressed(KEY_F)) {
             hitboxes = !hitboxes;
@@ -355,6 +427,12 @@ int main(int argc, char** argv) try {
             if (trace) std::cout << "developer_info=" << developer_info << '\n';
         }
         switch (action) {
+        case UiAction::demo_menu:
+            show_demo_picker = !show_demo_picker;
+            break;
+        case UiAction::demo_load:
+            if (requested_demo) load_scene(*requested_demo);
+            break;
         case UiAction::forage:
             regroup_latched = picking_prey = false;
             simulation.clear_attack();
@@ -389,20 +467,8 @@ int main(int argc, char** argv) try {
         case UiAction::restart: confirm_restart = true; break;
         case UiAction::cancel: confirm_restart = false; break;
         case UiAction::confirm:
-            demo = Demo::none;
-            simulation = start_run(demo, execution, run_seed);
-            feedback = {};
-            picking_prey = regroup_latched = mouse_regroup = false;
-            last_tick_ms.reset();
-            trace_run();
-            camera = initial_camera(simulation);
-            introduced = {};
-            notice.reset();
-            notice_until = 0;
-            paused = false;
-            confirm_restart = false;
+            load_scene(Demo::none);
             tell("New colony");
-            last_trace = 0;
             break;
         case UiAction::choice1:
         case UiAction::choice2:
@@ -587,7 +653,7 @@ int main(int argc, char** argv) try {
                         }
                     }
                 }
-                if (demo == Demo::none) {
+                if (demo == Demo::none || demo == Demo::colony || demo == Demo::evolution) {
                     std::optional<Vector2> nearest;
                     double distance = 290.0 * 290.0;
                     for (const Food& food : simulation.world().food) {
@@ -595,7 +661,7 @@ int main(int argc, char** argv) try {
                         if (!food.active() || squared >= distance) continue;
                         const auto point = GetWorldToScreen2D({food.position.x, food.position.y}, camera);
                         if (CheckCollisionPointRec(point, {0, 0, canvas_width, canvas_height}) &&
-                            !over_hud(point, developer_info) && !buttons.hovered(point) &&
+                            !over_hud(point, developer_info, demo_mode) && !buttons.hovered(point) &&
                             !(simulation.tick() < notice_until && CheckCollisionPointRec(point, zone_notice_bounds))) {
                             distance = squared;
                             nearest = point;
@@ -633,7 +699,7 @@ int main(int argc, char** argv) try {
         draw_frame(simulation, camera, {visible_menu, simulation.tick() < notice_until ? notice : std::nullopt,
             hover, GetTime() < message_until ? message.c_str() : nullptr, demo != Demo::none, hitboxes,
             developer_info, last_tick_ms, cruising ? std::nullopt : destination, mouse,
-            picking_prey, regroup, remains, plankton, feedback.entries()}, canvas.target,
+            picking_prey, regroup, remains, plankton, feedback.entries(), demo_mode}, canvas.target,
             viewport_for_window());
     }
 } catch (const std::exception& error) {

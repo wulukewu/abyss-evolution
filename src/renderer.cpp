@@ -526,6 +526,11 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     if (state.menu == Menu::title) {
         draw_title();
+    } else if (state.menu == Menu::demo_picker) {
+        DrawRectangle(0, 0, canvas_width, canvas_height, Fade(deep_water, 0.70F));
+        DrawRectangleRec(demo_panel, panel);
+        DrawText("DEMO / Choose a scene", 192, 95, 27, player_color);
+        DrawText("Click a card or press 1-8. Choosing starts a fresh run.", 192, 129, 16, text);
     } else if (state.menu == Menu::extinct) {
         const auto& deaths = simulation.last_deaths();
         const auto starved = std::ranges::count_if(deaths, [](const DeathEvent& death) {
@@ -549,7 +554,7 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
     }
     draw_buttons(layout(state.menu, simulation, state.picking_prey, state.regroup), state.mouse);
     std::array<Rectangle, 3> context{};
-    if (state.message) {
+    if (state.message && state.menu != Menu::demo_picker) {
         const int width = MeasureText(state.message, 17) + 30;
         const int y = state.menu == Menu::evolution ? 486 : 404;
         context[2] = {static_cast<float>((canvas_width - width) / 2), static_cast<float>(y),
@@ -591,12 +596,12 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
                 "Plankton", "Swim through it to eat and grow", food_color, context);
         }
     }
-    if (state.message) {
+    if (state.message && state.menu != Menu::demo_picker) {
         DrawRectangleRec(context[2], panel);
         DrawText(state.message, static_cast<int>(context[2].x) + 15,
                  static_cast<int>(context[2].y) + 7, 17, player_color);
     }
-    if (state.developer_info && state.menu != Menu::title) {
+    if (state.developer_info && state.menu != Menu::title && state.menu != Menu::demo_picker) {
         const auto& config = simulation.execution();
         constexpr int x = 660;
         DrawRectangle(x, 22, 276, 44, panel);
@@ -605,6 +610,10 @@ void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& 
         const char* tick = state.last_tick_ms ? TextFormat("%.3f ms/tick", *state.last_tick_ms) : "tick: --";
         DrawText(TextFormat("%d FPS / %zu fish / %s", GetFPS(), world.agents.size(), tick),
                  x + 12, 46, 15, caption);
+    }
+    if (state.demo_mode && state.menu != Menu::demo_picker) {
+        DrawRectangleRec(demo_badge, panel);
+        DrawText("DEMO MODE   /   F2 Scenes", 361, 30, 16, player_color);
     }
     if (state.menu == Menu::playing) draw_feedback(state, tick, camera, context);
     EndTextureMode();
