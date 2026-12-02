@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 6A–6C 交付候選版，待作者原生 Mac 驗收。** [交付資料](docs/delivery/README.md)收錄離線指令、三分鐘展示、架構與研究證據。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)是歷史基準。
+**目前進度：Phase 6A–6C 已接受為大修前的遊戲雛形基準（PASS_WITH_LIMITS）；接下來 Phase 7 玩法重新設計，正式簡報、報告與錄影暫緩。最新版個人 Mac 完整驗收仍待確認。** [交付資料](docs/delivery/README.md)收錄離線指令、三分鐘展示、架構與研究證據。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)是歷史基準。
 
 ## 怎麼玩
 
