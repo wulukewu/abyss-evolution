@@ -414,6 +414,27 @@ void school_spacing() {
     }
 }
 
+void wild_wall_turns() {
+    auto world = fixture({fish(1, {450, 450})});
+    const std::array starting_points{Vec2{0, 0}, Vec2{900, 1}, Vec2{899, 900}, Vec2{1, 899}};
+    for (std::size_t i = 0; i < starting_points.size(); ++i) {
+        auto wild = fish(static_cast<AgentId>(i + 2), starting_points[i], Species::puffer);
+        wild.velocity = normalized(wild.position - Vec2{450, 450}) * 60.0F;
+        world.agents.push_back(wild);
+    }
+    Simulation run(world, 73, {Backend::grid});
+    std::array<unsigned, 4> residence{};
+    for (unsigned tick = 0; tick < 3600; ++tick) {
+        run.step();
+        for (std::size_t i = 0; i < residence.size(); ++i) {
+            const auto position = run.world().agents[i + 1].position;
+            const float gap = std::min({position.x, position.y, 900 - position.x, 900 - position.y});
+            residence[i] = gap <= 15 ? residence[i] + 1 : 0;
+            require(residence[i] <= 100, "Wild fish must turn away rather than remain at a wall");
+        }
+    }
+}
+
 void trait_effects() {
     std::array<unsigned, 5> seen{};
     for (unsigned seed = 0; seed < 32; ++seed) {
@@ -565,6 +586,7 @@ constexpr std::array tests{
     Test{"ordered_starvation", ordered_starvation}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
     Test{"school_spacing", school_spacing},
+    Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world}, Test{"bite_geometry", bite_geometry},

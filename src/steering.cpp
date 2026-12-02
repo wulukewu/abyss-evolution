@@ -11,13 +11,14 @@ namespace {
 
 constexpr float dt = static_cast<float>(Simulation::step_seconds);
 
-Vec2 boundary_force(const World& world, Vec2 position) {
-    constexpr float margin = 90.0F;
-    const auto push = [](float coordinate, float maximum) {
-        return (std::max(0.0F, margin - coordinate) -
-                std::max(0.0F, coordinate - maximum + margin)) * 2.0F;
+Vec2 turn_from_walls(const World& world, Vec2 position, Vec2 desired, float speed) {
+    const auto inward = [speed](float coordinate, float extent, float velocity) {
+        const float margin = std::min(120.0F, extent * 0.25F);
+        if (coordinate < margin) return std::max(velocity, speed * 0.62F);
+        if (coordinate > extent - margin) return std::min(velocity, -speed * 0.62F);
+        return velocity;
     };
-    return {push(position.x, world.size.x), push(position.y, world.size.y)};
+    return {inward(position.x, world.size.x, desired.x), inward(position.y, world.size.y, desired.y)};
 }
 
 void move_axis(float& position, float& velocity, float limit) {
@@ -220,7 +221,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         }
     }
     const PhaseTimer timer(profile, Phase::movement);
-    if (!player) desired = desired + boundary_force(world_, agent.position);
+    if (!player) desired = turn_from_walls(world_, agent.position, desired, speed);
     desired = limited(desired, speed);
     moved.velocity = limited(agent.velocity + limited(desired - agent.velocity,
         parameters.acceleration * dt * (player && sprinting() ? 1.6F : 1.0F)), speed);
