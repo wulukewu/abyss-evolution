@@ -44,12 +44,12 @@ xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
 
 ## Linux 無圖形消毒器（Sanitizers）
 
-在 Ubuntu/GCC 上使用獨立目錄，同時啟用位址消毒器（AddressSanitizer）與未定義行為消毒器（UndefinedBehaviorSanitizer）：
+在 Ubuntu/GCC 上使用獨立目錄，同時啟用位址消毒器（AddressSanitizer）與未定義行為消毒器（UndefinedBehaviorSanitizer）。`-O1` 讓上千隻魚的完整通關回歸可在測試時限內執行，仍保留消毒器、除錯資訊與相同斷言：
 
 ```sh
 cmake -S . -B build/headless-sanitize -G Ninja \
   -DCMAKE_BUILD_TYPE=Debug -DABYSS_BUILD_GAME=OFF -DBUILD_TESTING=ON \
-  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie' \
+  -DCMAKE_CXX_FLAGS='-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie' \
   -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined -no-pie'
 cmake --build build/headless-sanitize
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \

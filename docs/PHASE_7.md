@@ -154,7 +154,7 @@
 | 20261130 | 5,281／5,281／5,281 | 1.47 | 5,521 刻，30 隻 |
 | 73 | 6,582／6,582／6,582 | 1.83 | 6,822 刻，30 隻 |
 
-桌面遊戲在 Xvfb 1200×800、Mesa llvmpipe 下，由真實 X11 滑鼠點開始、移動並於第 38 刻吃到浮游生物；Esc 於第 64 刻暫停，Q 退出仍為第 64 刻，狀態碼 0。從儲存庫根目錄執行：
+桌面遊戲在 Xvfb 1200×800、Mesa llvmpipe 下，由真實 X11 滑鼠點開始、移動並於第 38 刻吃到浮游生物；Esc 於第 64 刻暫停，Q 退出仍為第 64 刻，狀態碼 0。獨立的 R 重開測試也從第 80 刻的暫停畫面回到第 0 刻、3 隻魚、等級 1。冒煙重現指令從儲存庫根目錄執行：
 
 ```sh
 mkdir -p build/p7-desktop-debug/gui
@@ -170,10 +170,11 @@ Ubuntu 22.04.5 VM x86_64／Linux 5.15，離線 Ubuntu 24.04 容器 `abyss-phase1
 |---|---|
 | Headless Debug | `100% tests passed, 0 tests failed out of 38` |
 | Headless Release | `100% tests passed, 0 tests failed out of 38` |
+| ASan＋UBSan（Debug、`-O1`） | `100% tests passed, 0 tests failed out of 38` |
 | Desktop Debug | `100% tests passed, 0 tests failed out of 38` |
 | TSan（`-L '^optimization$'`） | `100% tests passed, 0 tests failed out of 3` |
 
-依 [開發流程](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)使用消毒器旗標及 `ctest --test-dir <build> --no-tests=error --output-on-failure`。TSan 初次逐刻測試超過舊 180 秒上限；改為 900 秒後該測試用時 185.29 秒，測試刻數、工作量與精確比對條件不變。無圖形測試執行檔的 `ldd` 無 raylib、顯示或音訊函式庫。
+依 [開發流程](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)使用消毒器旗標及 `ctest --test-dir <build> --no-tests=error --output-on-failure`。TSan 初次逐刻測試超過舊 180 秒上限；改為 900 秒後該測試用時 185.29 秒。ASan＋UBSan 未最佳化首跑 37/38，種子 `73` 的 Grid 對照超過 900 秒；保留相同消毒器、漏失檢查、種子、刻數與斷言，加入 `-O1` 重跑完整 38 項，該案例用時 240.17 秒，整套用時 354.30 秒。無圖形測試執行檔的 `ldd` 無 raylib、顯示或音訊函式庫。
 
 ### 正式開局規模壓力測試
 
@@ -183,14 +184,14 @@ Ubuntu 22.04.5 VM x86_64／Linux 5.15，離線 Ubuntu 24.04 容器 `abyss-phase1
 
 | 後端／工作者 | 平均每刻耗時 | P95 |
 |---|---:|---:|
-| Brute | 4.050（3.952–4.244） | 5.258（4.870–5.433） |
-| Grid | 0.923（0.892–1.041） | 1.227（1.189–1.306） |
-| Parallel／1 | 1.092（1.079–1.256） | 1.489（1.458–1.637） |
-| Parallel／2 | 0.761（0.759–0.818） | 0.961（0.938–1.118） |
-| Parallel／4 | 0.603（0.569–0.618） | 0.884（0.812–1.044） |
-| Parallel／8 | 0.611（0.572–0.729） | 0.877（0.780–1.254） |
+| Brute | 3.951（3.923–4.044） | 4.999（4.789–5.234） |
+| Grid | 0.892（0.878–0.946） | 1.214（1.204–1.290） |
+| Parallel／1 | 1.083（1.032–1.139） | 1.512（1.348–1.804） |
+| Parallel／2 | 0.758（0.696–0.766） | 0.984（0.852–1.123） |
+| Parallel／4 | 0.500（0.496–0.514） | 0.639（0.620–0.706） |
+| Parallel／8 | 0.410（0.405–0.547） | 0.537（0.536–1.009） |
 
-同機簡單正式開局中，Grid 明顯降低每刻耗時；4、8 工作者的試次區間重疊。這批測試時 VM 仍有 ASan／UBSan 回歸在跑，僅描述此工作負載在該 VM 的分布。以下在儲存庫根目錄執行，首欄之後的 `normal 0` 指正式開局而不縮減人口：
+同機正式開局中，Grid 明顯降低每刻耗時；4、8 工作者的試次區間重疊。初測與 ASan／UBSan 回歸同時運行；表中數值來自回歸結束後獨立重跑的全部 18 次試驗。以下在儲存庫根目錄執行，首欄之後的 `normal 0` 指正式開局而不縮減人口：
 
 ```sh
 exe=build/p7-headless-release/abyss_benchmark
