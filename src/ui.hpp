@@ -36,7 +36,7 @@ inline constexpr std::array demo_scenarios{
     DemoScenario{Demo::combat, "combat", "Cooperative hunt", "Order a hunt and share food"},
     DemoScenario{Demo::midnight, "midnight", "Deep survival", "Adapt and hold for 12 seconds"},
     DemoScenario{Demo::danger, "danger", "Leader succession", "Watch a hunter and the handoff"},
-    DemoScenario{Demo::extinction, "extinction", "Extinction", "Recover from the Game Over screen"},
+    DemoScenario{Demo::extinction, "extinction", "Extinction", "Restart after Game Over"},
     DemoScenario{Demo::school, "school", "Schooling fish", "Compare contact and biting"},
 };
 inline constexpr Rectangle demo_panel{169, 73, 622, 457};
