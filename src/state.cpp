@@ -44,7 +44,8 @@ bool Simulation::same_state(const Simulation& other) const {
 
 std::uint64_t Simulation::digest() const {
     StateDigest out;
-    out.fields(world_.size, world_.replenish_npcs, world_.satiety, execution_.population_limit,
+    out.fields(world_.size, world_.replenish_npcs, world_.satiety, world_.nursery.has_value(),
+        world_.nursery.value_or(Vec2{}), execution_.population_limit,
         tick_, next_id_, population_, sprint_ticks_, sprint_cooldown_, birth_cooldown_, empty_ticks_,
         body_size_, growth_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
@@ -54,7 +55,8 @@ std::uint64_t Simulation::digest() const {
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
-                   fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth);
+                   fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth,
+                   fish.sated_ticks, fish.meal_position);
     }
     out.add(world_.food.size());
     for (const auto& food : world_.food) out.fields(food.position, food.cooldown_ticks);

@@ -29,6 +29,14 @@ constexpr std::array replenishable{Species::shoal, Species::shallow_hunter, Spec
                                     Species::barracuda, Species::angler, Species::gulper};
 constexpr std::array bands{Zone::sunlight, Zone::twilight, Zone::midnight};
 constexpr Vec2 ocean_size{7200, 6000};
+constexpr Vec2 nursery{1170, 440};
+
+bool near_nursery(const World& world, Species species, Vec2 position, float clearance) {
+    const auto& parameters = species_parameters(species);
+    return world.nursery && parameters.diet != Diet::peaceful &&
+        parameters.size > species_parameters(Species::player).size &&
+        length_squared(position - *world.nursery) < static_cast<double>(clearance) * clearance;
+}
 
 float sample(std::mt19937& random) {
     // Use the upper 24 bits, exactly representable in a float on supported toolchains.
@@ -51,16 +59,19 @@ const SpeciesParameters& species_parameters(Species species) noexcept {
 }
 
 Simulation::Simulation(std::uint32_t seed, Execution execution)
-    : Simulation(World{ocean_size, {{1, Species::player, {1180, 440}},
-                                   {2, Species::player, {1161, 457}},
-                                   {3, Species::player, {1161, 423}}},
-                       {}, true}, seed, execution) {
+    : Simulation(World{ocean_size, {{1, Species::player, {1190, 440}},
+                                   {2, Species::player, {1160, 461}},
+                                   {3, Species::player, {1160, 419}}},
+                       {}, true, 74.0F, nursery}, seed, execution) {
     constexpr float tau = 6.28318530718F;
     for (auto species : replenishable) {
         const auto& parameters = species_parameters(species);
         const std::size_t group = parameters.diet == Diet::peaceful ? 6 : 1;
         for (std::size_t i = 0; i < parameters.maximum; i += group) {
-            const Vec2 center = sample_spawn(species);
+            Vec2 center = sample_spawn(species);
+            while (near_nursery(world_, species, center, nursery_radius + 40.0F)) {
+                center = sample_spawn(species);
+            }
             const float direction = sample(random_) * tau;
             for (std::size_t member = 0; member < group && i + member < parameters.maximum; ++member) {
                 const Vec2 offset{(sample(random_) - 0.5F) * 52.0F, (sample(random_) - 0.5F) * 44.0F};
@@ -123,6 +134,7 @@ void Simulation::replenish_population() {
             bool placed = false;
             for (unsigned attempt = 0; attempt < 8; ++attempt) {
                 const Vec2 point = sample_spawn(species);
+                if (tick_ <= nursery_ticks && near_nursery(world_, species, point, nursery_radius + 40.0F)) continue;
                 if (std::ranges::any_of(std::span(school).first(players), [&](Vec2 fish) {
                         return length_squared(point - fish) < clearance_squared;
                     })) continue;

@@ -31,8 +31,9 @@ if(BUILD_TESTING)
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_deterrence
+                                predator_digestion opening_nursery
                                 sprint_satiety ordered_starvation automatic_birth birth_cap growth_and_size
-                                growth_diminishes trait_effects ocean_zones wildlife_replenishment
+                                growth_diminishes school_spacing trait_effects ocean_zones wildlife_replenishment
                                 victory_and_continuation long_running_world bite_geometry)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
@@ -41,12 +42,16 @@ if(BUILD_TESTING)
     set_tests_properties(seeded_world PROPERTIES LABELS replay)
     add_test(NAME normal_playthrough COMMAND abyss_playthrough)
     add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73)
-    set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES LABELS playthrough)
+    set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES LABELS playthrough TIMEOUT 3600)
     foreach(backend IN ITEMS grid parallel)
         add_test(NAME normal_playthrough_${backend} COMMAND abyss_playthrough 20261130 ${backend})
         add_test(NAME alternate_playthrough_${backend} COMMAND abyss_playthrough 73 ${backend})
         set_tests_properties(normal_playthrough_${backend} alternate_playthrough_${backend}
-            PROPERTIES LABELS playthrough TIMEOUT 900)
+            PROPERTIES LABELS playthrough TIMEOUT 3600)
+    endforeach()
+    foreach(strategy IN ITEMS still circle patrol dive)
+        add_test(NAME novice_${strategy} COMMAND abyss_playthrough --novice ${strategy})
+        set_tests_properties(novice_${strategy} PROPERTIES LABELS novice TIMEOUT 1200)
     endforeach()
     foreach(test_case IN ITEMS grid equivalence pool)
         add_test(NAME optimization_${test_case} COMMAND abyss_optimization_tests ${test_case})

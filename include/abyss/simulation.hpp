@@ -63,6 +63,8 @@ struct Agent {
     std::optional<float> wild_health{};
     AgentId pursuit = 0;
     float patrol_depth = -1.0F;
+    unsigned sated_ticks = 0;
+    Vec2 meal_position{};
 
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
@@ -111,6 +113,7 @@ struct World {
     std::vector<Food> food{};
     bool replenish_npcs = false;
     float satiety = 64.0F;
+    std::optional<Vec2> nursery;
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
 };
@@ -145,6 +148,9 @@ public:
     static constexpr unsigned starvation_interval = 180;
     static constexpr unsigned birth_interval = 120;
     static constexpr unsigned replenishment_interval = 180;
+    static constexpr unsigned predator_rest = 180;
+    static constexpr unsigned nursery_ticks = 45 * 60;
+    static constexpr float nursery_radius = 620.0F;
     static constexpr unsigned max_level = 7;
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
@@ -187,7 +193,7 @@ private:
         std::vector<std::size_t> neighbors;
         TickProfile profile;
     };
-    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, WorkerScratch& scratch,
+    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, WorkerScratch& scratch,
                                    TickProfile* profile) const;
     void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);

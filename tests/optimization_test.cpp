@@ -70,7 +70,7 @@ void full_equivalence() {
         agent(2, {127, 128}, Species::player), prey,
         agent(9, {780, 790}, Species::shallow_hunter),
         agent(10, {810, 790}, Species::shoal)}};
-    fight.food.resize(28, {{127, 126}});
+    fight.food.resize(90, {{127, 126}});
     fight.food.push_back({{600, 445}, 1});
     for (unsigned workers : {0, 1, 2, 4, 8}) {
         for (float cell : {64.0F, 128.0F, 256.0F}) {

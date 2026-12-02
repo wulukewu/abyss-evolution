@@ -240,6 +240,55 @@ void predator_deterrence() {
     require(grouped.find_agent(20)->pursuit == 0, "Group deters hunter");
 }
 
+void predator_digestion() {
+    for (Species prey_species : {Species::player, Species::shoal}) {
+        const auto hunter = fish(9, {300, 200}, Species::shallow_hunter);
+        Simulation run(fixture({fish(1, {326, 198}, prey_species), fish(2, {327, 211}, prey_species),
+                                fish(3, {740, 700}), hunter}));
+        run.step({Vec2{326, 198}});
+        const auto* sated = run.find_agent(9);
+        require(run.last_deaths().size() == 1 && sated->sated_ticks == Simulation::predator_rest &&
+                sated->pursuit == 0, "Eating either kind of prey starts the same digestion interval");
+        const auto meal_position = sated->meal_position;
+        const auto initial_distance = length_squared(sated->position - meal_position);
+        for (unsigned tick = 1; tick <= Simulation::predator_rest; ++tick) {
+            advance(run, 1, {Vec2{326, 198}});
+            const auto* predator = run.find_agent(9);
+            require(predator && predator->pursuit == 0 && predator->sated_ticks == Simulation::predator_rest - tick,
+                "Digesting predator stays out of the hunt for the full interval");
+            require(std::ranges::none_of(run.last_bites(), [](const auto& bite) { return bite.attacker == 9; }),
+                "Digesting predator cannot bite");
+        }
+        require(length_squared(run.find_agent(9)->position - meal_position) > initial_distance + 150 * 150,
+            "Predator swims away from its meal");
+    }
+}
+
+void opening_nursery() {
+    Simulation formal(73);
+    const auto center = *formal.world().nursery;
+    const auto near_start = [&](const Agent& agent) {
+        return species_parameters(agent.species).diet != Diet::peaceful &&
+            length_squared(agent.position - center) < Simulation::nursery_radius * Simulation::nursery_radius;
+    };
+    require(std::ranges::none_of(formal.world().agents, near_start), "No starting predators in the nursery");
+
+    auto world = fixture({fish(1, {768, 419}), fish(9, {811, 419}, Species::shallow_hunter)});
+    world.size = {2400, 2000};
+    world.nursery = Vec2{188, 419};
+    world.replenish_npcs = true;
+    Simulation run(world, 73, {Backend::grid});
+    advance(run, 1, {Vec2{768, 419}});
+    require(run.find_agent(9)->velocity.x > 0 && run.find_agent(9)->pursuit == 0 && run.population() == 1,
+        "An approaching predator turns away instead of hunting at the nursery boundary");
+    advance(run, Simulation::replenishment_interval - 1, {Vec2{768, 419}});
+    for (const auto& agent : run.world().agents) {
+        if (agent.id <= 9 || species_parameters(agent.species).diet == Diet::peaceful) continue;
+        require(length_squared(agent.position - *world.nursery) >=
+            Simulation::nursery_radius * Simulation::nursery_radius, "No replenished hunter in the nursery");
+    }
+}
+
 void sprint_satiety() {
     Simulation normal(fixture()), sprint(fixture());
     const PlayerInput swim{Vec2{810, 200}};
@@ -282,7 +331,7 @@ void automatic_birth() {
     world.satiety = 100;
     Simulation run(world);
     run.step();
-    near(run.satiety(), 100 - 18 - 0.35 / 60 * run.depth_cost(200.0F / 900),
+    near(run.satiety(), 100 - 18 - 0.23 / 60 * run.depth_cost(200.0F / 900),
          "Birth spends shared satiety");
     require(run.population() == 2 && run.find_agent(2)->position == run.find_agent(1)->position &&
         run.progress().reached(Milestone::first_birth), "Birth at the school center");
@@ -307,7 +356,7 @@ World feast(std::size_t slots) {
 }
 
 void growth_and_size() {
-    Simulation run(feast(30), 73);
+    Simulation run(feast(90), 73);
     const float deep = run.depth_cost(0.95F);
     run.step();
     require(run.level() == 2 && run.growth() > 0 && run.body_size() > 14 && run.population() == 3,
@@ -333,10 +382,41 @@ void growth_diminishes() {
     require(tiny.growth() * 20 < normal.growth(), "Tiny prey grants disproportionately less growth");
 }
 
+void school_spacing() {
+    for (const auto count : {3u, 10u, 30u}) {
+        for (const auto grown : {false, true}) {
+            World world{{3000, 2000}, {}};
+            world.satiety = 50;
+            for (AgentId i = 0; i < count; ++i) {
+                world.agents.push_back(fish(i + 1, {1000.0F + static_cast<float>(i % 7),
+                                                    500.0F + static_cast<float>(i / 7)}));
+            }
+            if (grown) world.food.resize(1500, {{1000, 500}});
+            Simulation run(world, 73, {Backend::grid});
+            run.step({Vec2{1000, 500}});
+            constexpr Vec2 cursor{1100, 600};
+            advance(run, 120, {cursor});
+            require(run.level() == (grown ? Simulation::max_level : 1), "Check small and grown schools");
+            const auto center = run.school_center();
+            require(length_squared(center - cursor) < 30 * 30, "School remains centered on the cursor");
+            const float separation = run.body_size() * (grown ? 0.68F : 1.4F);
+            const float radius = grown ? 260.0F : 105.0F;
+            for (const auto& agent : run.world().agents) {
+                require(length_squared(agent.position - center) < radius * radius, "School remains compact");
+                for (const auto& other : run.world().agents) {
+                    if (agent.id >= other.id) continue;
+                    require(length_squared(agent.position - other.position) > separation * separation,
+                            "Small and large groups leave visible space between fish centers");
+                }
+            }
+        }
+    }
+}
+
 void trait_effects() {
     std::array<unsigned, 5> seen{};
     for (unsigned seed = 0; seed < 32; ++seed) {
-        Simulation run(feast(450), seed);
+        Simulation run(feast(1500), seed);
         run.step();
         while (!run.evolution_options().empty()) {
             const auto options = run.evolution_options();
@@ -482,8 +562,10 @@ constexpr std::array tests{
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_deterrence", predator_deterrence}, Test{"sprint_satiety", sprint_satiety},
+    Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"ordered_starvation", ordered_starvation}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
+    Test{"school_spacing", school_spacing},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world}, Test{"bite_geometry", bite_geometry},
