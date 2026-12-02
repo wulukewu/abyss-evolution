@@ -12,7 +12,7 @@ main = accepted checkpoints. Phase 6 uses `feature/phase-6-delivery`; the owner 
 
 ## 建置約定
 
-- `headless-debug`、`headless-release`、`desktop-debug` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。
+- `headless-debug`、`headless-release`、`desktop-debug`、`desktop-release` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。展演使用 `desktop-release`，見[交付候選版](delivery/RELEASE_CANDIDATE.md)。
 - `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough`、`abyss_optimization_tests`、`abyss_benchmark` 和桌面 `abyss` 連結；只有桌面版連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
 - 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
@@ -40,7 +40,7 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 ```sh
 out=$(mktemp -d)
-for mode in normal grow explore resize fullscreen midnight extinction combat school school-bite danger orders commands quick; do
+for mode in normal grow explore resize fullscreen midnight extinction combat school school-bite danger orders commands quick demo-mode; do
   xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
     bash tests/linux_gui.sh "$PWD/build/desktop-debug/abyss" "$out" "$mode" ||
     { rc=$?; printf '%s: FAIL (exit %s)\n' "$mode" "$rc" >&2; exit "$rc"; }
@@ -48,6 +48,8 @@ done
 ```
 
 `grow` 從正式世界出生、繁殖及點第一張演化卡，並核對同刻至少兩個不同的有效食物保留；`explore` 在正式世界實際連續穿越三帶。`resize` 測 740×540 視窗、留黑區及縮放後點擊，`fullscreen` 測進出無邊框全螢幕及操作。`commands` 測縮放下的命令列及右鍵優先；`school`、`danger`、`combat` 分別重現群游魚／缺能、被追擊／受傷死後接管、合作擊殺／分食。可追加 `--backend=brute --seed=73` 執行另一正式種子，或 `--backend=parallel --workers=4` 走同一桌面入口。正式通關回歸仍各用兩個既有種子跑全部三後端。
+
+`demo-mode` 驗證明示啟用、鍵鼠換場、暫停、真實出生與演化、清除舊目標和回饋、後端設定保留；`normal` 另外核對 F2 不會誤開場景選單。快速場景只在桌面建立，無圖形入口不讀旗標或按鍵。
 
 用 `display`（ImageMagick）開啟 `.xwd`，或用 `convert "$out/combat-feeding.xwd" "$out/combat-feeding.png"` 轉換。可在模式名稱後追加 `--backend=parallel --workers=4` 等參數，使用不同輸出目錄保留各次結果。`--trace` 列出啟動／重開的後端、定期狀態、咬擊、浮游攝食、分食、死亡原因與接管。正式開局測試會依浮游食物的畫布座標移動滑鼠。按鈕 ID 可對照 `src/ui.hpp`；狩獵狀態可對照 `include/abyss/simulation.hpp` 的 `BiteStatus`。完整路線使用無圖形 `abyss_playthrough`，不需要 Xvfb。
 

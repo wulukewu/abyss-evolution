@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="530" viewBox="0 0 1000 530" role="img">
+<title>Profile: Brute, official start (48 → 67)</title>
+<desc>Phase 4 · 1f8bc41 · Ubuntu 22.04 x86-64 KVM · Xeon E5-2660 v2, 8 vCPU · GCC 11.4 Release. One independent instrumented trial, 180 measured ticks; not used for timing medians.</desc>
+<rect width="1000" height="530" fill="white"/>
+<g font-family="system-ui, sans-serif" fill="#142635">
+<text x="36.00" y="42.00" font-size="26" text-anchor="start">Profile: Brute, official start (48 → 67)</text>
+<text x="36.00" y="67.00" font-size="13" text-anchor="start">Phase 4 · 1f8bc41 · Ubuntu 22.04 x86-64 KVM · Xeon E5-2660 v2, 8 vCPU · GCC 11.4 Release</text>
+<text x="36.00" y="508.00" font-size="13" text-anchor="start">One independent instrumented trial, 180 measured ticks; not used for timing medians.</text>
+<text x="220.00" y="110.00" font-size="14" text-anchor="start">Instrumented µs per simulation tick</text>
+<text x="204.00" y="152.00" font-size="14" text-anchor="end">Threat / prey</text>
+<rect x="220.00" y="138.00" width="244.51" height="19.00" fill="#006983"/>
+<text x="473.51" y="152.00" font-size="14" text-anchor="start">28.77</text>
+<text x="204.00" y="185.00" font-size="14" text-anchor="end">Boids</text>
+<rect x="220.00" y="171.00" width="128.32" height="19.00" fill="#006983"/>
+<text x="357.32" y="185.00" font-size="14" text-anchor="start">15.10</text>
+<text x="204.00" y="218.00" font-size="14" text-anchor="end">Forage search</text>
+<rect x="220.00" y="204.00" width="329.34" height="19.00" fill="#006983"/>
+<text x="558.34" y="218.00" font-size="14" text-anchor="start">38.75</text>
+<text x="204.00" y="251.00" font-size="14" text-anchor="end">Other steering</text>
+<rect x="220.00" y="237.00" width="88.79" height="19.00" fill="#006983"/>
+<text x="317.79" y="251.00" font-size="14" text-anchor="start">10.45</text>
+<text x="204.00" y="284.00" font-size="14" text-anchor="end">Movement</text>
+<rect x="220.00" y="270.00" width="61.64" height="19.00" fill="#006983"/>
+<text x="290.64" y="284.00" font-size="14" text-anchor="start">7.25</text>
+<text x="204.00" y="317.00" font-size="14" text-anchor="end">Combat</text>
+<rect x="220.00" y="303.00" width="7.63" height="19.00" fill="#006983"/>
+<text x="236.63" y="317.00" font-size="14" text-anchor="start">0.90</text>
+<text x="204.00" y="350.00" font-size="14" text-anchor="end">Plankton</text>
+<rect x="220.00" y="336.00" width="633.91" height="19.00" fill="#006983"/>
+<text x="862.91" y="350.00" font-size="14" text-anchor="start">74.58</text>
+<text x="204.00" y="383.00" font-size="14" text-anchor="end">Carcasses</text>
+<rect x="220.00" y="369.00" width="7.34" height="19.00" fill="#006983"/>
+<text x="236.34" y="383.00" font-size="14" text-anchor="start">0.86</text>
+<text x="204.00" y="416.00" font-size="14" text-anchor="end">Population</text>
+<rect x="220.00" y="402.00" width="8.46" height="19.00" fill="#006983"/>
+<text x="237.46" y="416.00" font-size="14" text-anchor="start">1.00</text>
+<text x="204.00" y="449.00" font-size="14" text-anchor="end">Other</text>
+<rect x="220.00" y="435.00" width="3.57" height="19.00" fill="#006983"/>
+<text x="232.57" y="449.00" font-size="14" text-anchor="start">0.42</text>
+</g>
+</svg>
