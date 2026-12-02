@@ -21,7 +21,7 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
             IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ? "Windowed" : "Fullscreen");
         add({283, 411, 93, 34}, UiAction::quit, "Quit");
         break;
-    case Menu::playing: add({24, 154, 108, 30}, UiAction::pause, "Pause"); break;
+    case Menu::playing: add({24, 182, 108, 30}, UiAction::pause, "Pause"); break;
     case Menu::evolution: {
         constexpr std::array choices{UiAction::choice1, UiAction::choice2, UiAction::choice3};
         const auto offers = simulation.evolution_options();
