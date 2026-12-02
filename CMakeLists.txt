@@ -33,7 +33,7 @@ if(BUILD_TESTING)
                                 swallow_contention wild_food_chain lethal_predation predator_deterrence
                                 predator_digestion opening_nursery
                                 sprint_satiety ordered_starvation automatic_birth birth_cap growth_and_size
-                                growth_diminishes school_spacing trait_effects ocean_zones wildlife_replenishment
+                                growth_diminishes school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
                                 victory_and_continuation long_running_world bite_geometry)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
