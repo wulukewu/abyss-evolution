@@ -32,9 +32,7 @@ struct EvolutionEffects {
     float birth_cost = 18.0F;
     float perception = 1.0F;
     float counter_damage = 1.0F;
-    float sprint_cost = 8.0F;
-    unsigned sprint_duration = 24;
-    unsigned sprint_interval = 90;
+    unsigned sprint_capacity = 300;
     bool operator==(const EvolutionEffects&) const = default;
 };
 
@@ -156,6 +154,7 @@ public:
     static constexpr unsigned nursery_ticks = 12 * 60;
     static constexpr float nursery_radius = 620.0F;
     static constexpr unsigned max_level = 7;
+    static constexpr unsigned sprint_restart = 36;
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
@@ -176,7 +175,8 @@ public:
     [[nodiscard]] Vec2 school_center() const noexcept;
     [[nodiscard]] bool game_over() const noexcept { return population_ == 0; }
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
-    [[nodiscard]] bool sprinting() const noexcept { return sprint_ticks_ != 0; }
+    [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
+    [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
     [[nodiscard]] float satiety() const noexcept { return world_.satiety; }
     [[nodiscard]] float growth() const noexcept { return growth_; }
     [[nodiscard]] unsigned level() const noexcept { return level_; }
@@ -229,8 +229,8 @@ private:
     std::mt19937 random_;
     std::uint64_t next_id_ = 1;
     std::size_t population_ = 0;
-    unsigned sprint_ticks_ = 0;
-    unsigned sprint_cooldown_ = 0;
+    unsigned stamina_ = 300;
+    bool sprint_active_ = false;
     unsigned birth_cooldown_ = 0;
     unsigned empty_ticks_ = 0;
     float body_size_ = 14.0F;

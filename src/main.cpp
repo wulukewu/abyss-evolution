@@ -153,7 +153,6 @@ void play(const Options& options) {
     CombatFeedback feedback;
     Menu restart_from = Menu::paused;
     double accumulator = 0;
-    bool pending_sprint = false;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
 
     while (!WindowShouldClose()) {
@@ -214,8 +213,8 @@ void play(const Options& options) {
         }
 
         if (view.menu == Menu::playing) {
-            pending_sprint |= IsKeyPressed(KEY_SPACE);
             PlayerInput input;
+            input.sprint = IsKeyDown(KEY_SPACE);
             if (inside && !over_hud(view.mouse, view.developer_info) &&
                 !layout(view.menu, run).hovered(view.mouse)) {
                 const auto point = GetScreenToWorld2D(view.mouse, camera);
@@ -224,8 +223,6 @@ void play(const Options& options) {
             accumulator += elapsed;
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
-                input.sprint = pending_sprint;
-                pending_sprint = false;
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()
                                                        : std::chrono::steady_clock::time_point{};
                 run.step(input);
@@ -258,7 +255,6 @@ void play(const Options& options) {
         }
         if (view.menu != Menu::playing) {
             accumulator = 0;
-            pending_sprint = false;
         }
         view.feedback = feedback.entries();
         draw_frame(run, camera, view, canvas.target, viewport);

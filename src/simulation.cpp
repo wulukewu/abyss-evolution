@@ -86,13 +86,9 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
 
-    if (sprint_ticks_ > 0) --sprint_ticks_;
-    if (sprint_cooldown_ > 0) --sprint_cooldown_;
-    if (input.sprint && sprint_cooldown_ == 0 && world_.satiety >= effects_.sprint_cost) {
-        world_.satiety -= effects_.sprint_cost;
-        sprint_ticks_ = effects_.sprint_duration;
-        sprint_cooldown_ = effects_.sprint_interval;
-    }
+    sprint_active_ = input.sprint && (sprint_active_ ? stamina_ > 0 : stamina_ >= sprint_restart);
+    if (sprint_active_) stamina_ -= std::min(2u, stamina_);
+    if (!input.sprint) stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
     world_.satiety = std::max(0.0F, world_.satiety - static_cast<float>(step_seconds) *
         0.23F * static_cast<float>(population_) * depth_cost(world_.depth_at(center)));
 
