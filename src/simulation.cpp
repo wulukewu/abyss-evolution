@@ -94,7 +94,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         sprint_cooldown_ = effects_.sprint_interval;
     }
     world_.satiety = std::max(0.0F, world_.satiety - static_cast<float>(step_seconds) *
-        0.35F * static_cast<float>(population_) * depth_cost(world_.depth_at(center)));
+        0.23F * static_cast<float>(population_) * depth_cost(world_.depth_at(center)));
 
     const bool indexed = execution_.backend != Backend::brute;
     {
@@ -113,8 +113,22 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             (fish.player() ? player_indices_ : wild_indices_).push_back(i);
         }
     }
-    for (auto i : player_indices_) {
-        next_agents_[i] = move_agent(world_.agents[i], target, scratch_, profile);
+    std::array<Vec2, player_limit> slots{};
+    Vec2 mean_slot{};
+    if (population_ > 3) {
+        // A compact spiral gives larger schools room to steer without piling onto the same point.
+        const float spacing = 11.0F + body_size_ * 0.42F;
+        for (std::size_t rank = 0; rank < population_; ++rank) {
+            const auto index = static_cast<float>(rank);
+            const float angle = index * 2.39996323F;
+            slots[rank] = Vec2{std::cos(angle), std::sin(angle)} * (spacing * std::sqrt(index));
+            mean_slot = mean_slot + slots[rank];
+        }
+        mean_slot = mean_slot * (1.0F / static_cast<float>(population_));
+    }
+    for (std::size_t rank = 0; rank < player_indices_.size(); ++rank) {
+        const auto i = player_indices_[rank];
+        next_agents_[i] = move_agent(world_.agents[i], target, slots[rank] - mean_slot, scratch_, profile);
     }
     if (pool_) {
         {
@@ -124,7 +138,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
                 auto& local = worker_scratch_[worker];
                 for (std::size_t slot = begin; slot < end; ++slot) {
                     const auto i = wild_indices_[slot];
-                    next_agents_[i] = move_agent(world_.agents[i], target, local,
+                    next_agents_[i] = move_agent(world_.agents[i], target, {}, local,
                                                  profile ? &local.profile : nullptr);
                 }
             });
@@ -141,7 +155,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         }
     } else {
         for (auto i : wild_indices_) {
-            next_agents_[i] = move_agent(world_.agents[i], target, scratch_, profile);
+            next_agents_[i] = move_agent(world_.agents[i], target, {}, scratch_, profile);
         }
     }
     resolve_combat(profile);

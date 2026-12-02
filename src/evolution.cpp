@@ -6,7 +6,7 @@ namespace abyss {
 namespace {
 
 constexpr std::array sizes{14.0F, 19.0F, 26.0F, 35.0F, 47.0F, 63.0F, 82.0F};
-constexpr std::array growth_goals{96.0F, 155.0F, 220.0F, 300.0F, 370.0F, 450.0F};
+constexpr std::array growth_goals{340.0F, 600.0F, 800.0F, 1200.0F, 1350.0F, 1700.0F};
 constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
                              Upgrade::tight_school, Upgrade::burst};
 constexpr std::array descriptions{

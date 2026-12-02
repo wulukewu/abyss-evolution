@@ -30,7 +30,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
     // A fish killed this tick can still attack. Only the first lethal claim pays out.
     for (std::size_t i = 0; i < previous.size(); ++i) {
         const auto& from = previous[i];
-        const auto& to = next_agents_[i];
+        auto& to = next_agents_[i];
         const auto attempt = [&](std::size_t j) {
             const auto& victim = previous[j];
             if (kill_credit_[j] != 0 || !mouth_contact(from.pose(), to.pose(),
@@ -43,6 +43,11 @@ void Simulation::resolve_combat(TickProfile* profile) {
             if (killed) {
                 kill_credit_[j] = from.id;
                 damage_[j] = lethal;
+                if (!from.player()) {
+                    to.sated_ticks = predator_rest;
+                    to.meal_position = next_agents_[j].position;
+                    to.pursuit = 0;
+                }
             }
             bites_.push_back({from.id, victim.id, damage, next_agents_[j].position, killed});
             return true;
