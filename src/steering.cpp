@@ -52,7 +52,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     const PhaseTimer steering_timer(profile, Phase::steering);
     const auto& parameters = species_parameters(agent.species);
     const bool player = agent.player();
-    const float speed = parameters.speed * (player ? effects_.speed * (sprinting() ? 1.65F : 1.0F) : 1.0F);
+    float speed = parameters.speed * (player ? effects_.speed * (sprinting() ? 1.65F : 1.0F) : 1.0F);
     const float radius = parameters.perception * (player ? effects_.perception : 1.0F);
     const bool indexed = execution_.backend != Backend::brute;
     const auto nearby = indexed ? agents_grid_.query(agent.position, radius, scratch.candidates)
@@ -60,6 +60,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     const auto inspected = indexed ? nearby.count : world_.agents.size();
     Agent moved = agent;
     moved.pursuit = 0;
+    moved.motion = Motion::cruise;
     Vec2 desired{};
     const Agent* prey = nullptr;
     const Agent* threat = nullptr;
@@ -69,9 +70,26 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
 
     if (player) {
         const PhaseTimer timer(profile, Phase::forage);
+        if (!sprinting()) {
+            prey_distance = 66.0 * 66.0;
+            for (std::size_t i = 0; i < nearby.count; ++i) {
+                const auto& other = world_.agents[nearby[i]];
+                const double distance = length_squared(other.position - agent.position);
+                if (distance < prey_distance && other.body_size > agent.body_size &&
+                    species_parameters(other.species).diet != Diet::peaceful &&
+                    food_relation(agent.body_size, other.body_size) == FoodRelation::swarm) {
+                    prey = &other;
+                    prey_distance = distance;
+                }
+            }
+        }
+        if (prey) {
+            target = prey->position + prey->velocity * 0.21F;
+            formation = formation * 0.3F;
+        }
         // The cursor remains authoritative; automatic foraging only pulls near it.
         const float forage = 66.0F * effects_.perception;
-        if (length_squared(target - agent.position) < static_cast<double>(forage * 2) * (forage * 2)) {
+        if (!prey && length_squared(target - agent.position) < static_cast<double>(forage * 2) * (forage * 2)) {
             prey_distance = static_cast<double>(forage) * forage;
             for (std::size_t i = 0; i < nearby.count; ++i) {
                 const auto& other = world_.agents[nearby[i]];
@@ -126,24 +144,23 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
             const float dx = other.position.x - agent.position.x;
             if (std::abs(dx) >= radius) continue;
             const double distance = length_squared(other.position - agent.position);
-            if (distance < threat_distance && other.body_size > agent.body_size * 1.25F &&
-                (other.player() || species_parameters(other.species).diet != Diet::peaceful)) {
+            if (distance < threat_distance &&
+                ((other.player() && food_relation(other.body_size, agent.body_size) == FoodRelation::swallow) ||
+                 (!other.player() && other.body_size > agent.body_size * 1.25F &&
+                  species_parameters(other.species).diet != Diet::peaceful))) {
                 threat = &other;
                 threat_distance = distance;
             }
             if (!can_hunt || distance >= static_cast<double>(pursuit_radius) * pursuit_radius) continue;
             if (other.player()) {
                 if (other.body_size >= agent.body_size) continue;
-                const float guard_radius = (60.0F + other.body_size * 2.7F) * effects_.protection_radius;
+                const float guard_radius = 60.0F + other.body_size * 2.7F;
                 unsigned guards = 0;
                 for (auto index : player_indices_) {
                     const auto& ally = world_.agents[index];
                     if (ally.id != other.id &&
                         length_squared(ally.position - other.position) <= guard_radius * guard_radius) ++guards;
                 }
-                const auto needed = 1u + static_cast<unsigned>(
-                    std::min(7.0F, agent.body_size / other.body_size));
-                if (guards + effects_.protection_bonus >= needed) continue;
                 if (guards < fewest_guards || (guards == fewest_guards && distance < prey_distance)) {
                     prey = &other;
                     prey_distance = distance;
@@ -156,12 +173,16 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
                 prey_distance = distance;
             }
         }
+        if (prey && prey->player()) threat = nullptr;
         if (threat) {
+            moved.motion = Motion::fleeing;
+            speed *= 1.30F;
             Vec2 away = normalized(agent.position - threat->position);
             if (away == Vec2{}) away = agent.facing * -1.0F;
             desired = away * speed;
         } else if (prey) {
             moved.pursuit = prey->id;
+            if (prey->player()) moved.motion = Motion::hunting_player;
             desired = normalized(prey->position + prey->velocity * 0.12F - agent.position) * speed;
         } else {
             // Stable per-ID drift gives schools a heading without worker RNG.
@@ -185,8 +206,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         const float separation = player ? 31.0F + agent.body_size * 1.24F : agent.body_size * 2.3F;
         find_neighbors(world_.agents, agent, radius, nearby, scratch.neighbors);
         const auto forces = boids_forces(world_.agents, agent, scratch.neighbors, separation);
-        desired = desired + forces.separation * (player ? 106.0F : 56.0F)
-            + forces.alignment * 0.12F + limited(forces.cohesion * (player ? 0.22F : 0.55F), 34.0F);
+        desired = desired + forces.separation * (player ? 106.0F : moved.motion == Motion::fleeing ? 95.0F : 56.0F);
+        if (moved.motion != Motion::fleeing) {
+            desired = desired + forces.alignment * 0.12F
+                + limited(forces.cohesion * (player ? 0.22F : 0.55F), 34.0F);
+        }
     }
     const PhaseTimer timer(profile, Phase::movement);
     if (!player) desired = desired + boundary_force(world_, agent.position);

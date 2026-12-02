@@ -17,6 +17,7 @@ using AgentId = std::uint32_t;
 enum class Species { player, shoal, shallow_hunter, lanternfish, barracuda, angler, gulper, leviathan };
 enum class Diet { peaceful, hunter, ambusher };
 enum class FoodRelation { swallow, swarm, danger };
+enum class Motion { cruise, hunting_player, fleeing };
 enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
 
 struct UpgradeInfo {
@@ -28,8 +29,7 @@ struct EvolutionEffects {
     float speed = 1.0F;
     float birth_cost = 18.0F;
     float perception = 1.0F;
-    float protection_radius = 1.0F;
-    unsigned protection_bonus = 0;
+    float counter_damage = 1.0F;
     float sprint_cost = 8.0F;
     unsigned sprint_duration = 24;
     unsigned sprint_interval = 90;
@@ -65,6 +65,7 @@ struct Agent {
     float patrol_depth = -1.0F;
     unsigned sated_ticks = 0;
     Vec2 meal_position{};
+    Motion motion = Motion::cruise;
 
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
@@ -149,7 +150,7 @@ public:
     static constexpr unsigned birth_interval = 120;
     static constexpr unsigned replenishment_interval = 180;
     static constexpr unsigned predator_rest = 180;
-    static constexpr unsigned nursery_ticks = 45 * 60;
+    static constexpr unsigned nursery_ticks = 12 * 60;
     static constexpr float nursery_radius = 620.0F;
     static constexpr unsigned max_level = 7;
 

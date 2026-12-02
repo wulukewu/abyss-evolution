@@ -37,7 +37,10 @@ void Simulation::resolve_combat(TickProfile* profile) {
                     victim.pose(), next_agents_[j].pose())) return false;
             const auto relation = food_relation(from.body_size, victim.body_size);
             const bool instant = victim.player() || relation == FoodRelation::swallow;
-            const float damage = instant ? victim.wild_health.value_or(0.0F) : from.body_size * 0.022F;
+            const bool counter = from.player() && victim.body_size > from.body_size &&
+                species_parameters(victim.species).diet != Diet::peaceful;
+            const float damage = instant ? victim.wild_health.value_or(0.0F) :
+                from.body_size * 0.022F * (counter ? effects_.counter_damage : 1.0F);
             damage_[j] = instant ? lethal : damage_[j] + damage;
             const bool killed = instant || damage_[j] >= *victim.wild_health;
             if (killed) {
@@ -47,6 +50,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
                     to.sated_ticks = predator_rest;
                     to.meal_position = next_agents_[j].position;
                     to.pursuit = 0;
+                    to.motion = Motion::cruise;
                 }
             }
             bites_.push_back({from.id, victim.id, damage, next_agents_[j].position, killed});
