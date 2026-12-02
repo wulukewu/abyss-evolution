@@ -1,6 +1,6 @@
 # Roadmap and acceptance gates
 
-Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 baseline](PHASE_5.md) and asked for clearer combat and feeding. [Phase 5.1](PHASE_5_1.md) is accepted with limits for proceeding to delivery on 2026-12-02; latest personal Mac checks remain unverified. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
+Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 baseline](PHASE_5.md) and asked for clearer combat and feeding. [Phase 5.1](PHASE_5_1.md) is accepted with limits for proceeding to delivery on 2026-12-02; latest personal Mac checks remain unverified. Phase 6A–6C is accepted as the pre-redesign prototype checkpoint on 2026-12-02; Phase 7 gameplay redesign is next, and slides/report are deferred until gameplay is settled. The syllabus lists presentation on 12/18; L10 p.6 labels presentation/demo 12/19, so confirm the actual session date with the teacher and target readiness by 12/17. Slides due 12/19 00:00, report 12/25 00:00 per course announcement.
 
 | Gate | Scope | Evidence required | Status |
 |---|---|---|---|
@@ -12,8 +12,9 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 | 4A | Baseline preflight | Diagnose macOS normal/alternate playthrough failures, retain portable regression and establish sequential reference | ACCEPTED — PASS_WITH_LIMITS; Linux, emulated ARM64 and native macOS CI passed; personal Mac retest deferred |
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
 | 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | ACCEPTED — PASS_WITH_LIMITS; owner authorizes proceeding, remaining polish deferred; latest personal Mac checks pending |
-| 6A–6C | Delivery preparation | Desktop Release, offline runtime, opt-in demo and recording reference, editable architecture/benchmark evidence | IMPLEMENTED — awaiting owner review and native Mac acceptance |
-| 6 onward | Final course submission | Author recording, 5–7 slides, 4–8 page IEEE report, delivery decision | PENDING |
+| 6A–6C | Delivery preparation | Desktop Release, offline runtime, opt-in demo and recording reference, editable architecture/benchmark evidence | ACCEPTED — PASS_WITH_LIMITS; prototype checkpoint, latest detailed personal Mac verification pending |
+| 7 | Gameplay Redesign & Final Refinement | Owner-led design discussion, incremental implementation and playtest, revised regression/equivalence evidence | NEXT — design discussion first |
+| 6D–6F | Final course submission | Author recording, 5–7 slides, 4–8 page IEEE report, delivery decision | DEFERRED until Phase 7 gameplay settles |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
@@ -162,6 +163,12 @@ Phase 5.1 基底 `984aa3e`。已修正嘴部接觸漏判，改善狩獵、分食
 ### Phase 6A–6C 交付候選版
 
 從 `16e0794` 開始；`f84deda` 提供 Release 與原生建置檢查，`b73df41` 提供明示場景切換與桌面回歸。[離線驗證、指令及人工驗收](delivery/RELEASE_CANDIDATE.md) · [三分鐘流程、錄影與備援](delivery/DEMO.md) · [架構、提案追溯、正確性及效能圖表](delivery/README.md)。Linux 無圖形與桌面 Debug／Release、ASan／UBSan 各 37/37；TSan 3/3；桌面 18 組，另有 124 秒獨立無網路執行。原生 Mac 個人試玩及錄影為 **PENDING**，正式簡報、報告及發布決策留給作者。
+
+### Owner decision (2026-12-02): prototype baseline and redesign
+
+- Owner considers the current game acceptable as a prototype, not the final game; explicitly authorizes merging PR #6 and wants to discuss a substantial redesign with the local agent. Phase 6A–6C is accepted as PASS_WITH_LIMITS: verified Linux/macOS hosted CI 37/37 at `a06dea02574e53af8c7721964249d9ca45c0a407` ([run 46814503896](https://github.com/wulukewu/abyss-evolution/actions/runs/46814503896)), agent-reported Linux GUI 18/18 and 124-second offline soak. Latest personal Mac CTest, Retina/fullscreen and complete rehearsal/recording details remain pending; no claim of final delivery.
+- Phase 7 is a design-first stage, not an approved list of code changes. Owner will discuss ideas with the local agent; clarify integrated game mechanics, then split implementation into small reviewable gates with actual playtests. Existing combat, colony, progression, ecology, world, victory, controls, UX, art and sound may be reconsidered; specific redesign choices are not yet decided. Preserve the accepted prototype and historic Phase 4/5 evidence. Prefer retaining the proven C++ core, three backends, fixed-step architecture and deterministic arbitration, but reassess rules and tests as justified by the redesign. Revalidate same-build equivalence, representative benchmarks and native operation after changes; do not reuse historical measurements as current results.
+- Defer formal slides, IEEE report and author recording until the new gameplay is settled. Existing delivery assets are a reusable starting point, not final materials. No formal release or tag authorized; keep 12/17 readiness target and confirm actual course presentation date.
 
 ## Gate report template
 
