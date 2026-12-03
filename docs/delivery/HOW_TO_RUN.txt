@@ -14,5 +14,6 @@ Ubuntu 24.04 x86_64：執行 tar -xzf abyss-linux-x86_64.tar.gz，再執行 ./ab
 需有 X11（或 XWayland）與支援 OpenGL 3.3 的驅動；若缺少函式庫，可安裝
 libgl1、libx11-6、libxrandr2、libxinerama1、libxcursor1 和 libxi6。
 
-Enter 開始、滑鼠指揮魚群、Space 衝刺、Esc 暫停、Q 退出。
+Enter 開始，移動滑鼠指揮魚群。按住左鍵或 Space 衝刺，兩者都放開再按才能重新衝刺。
+按住右鍵散開，或按 Tab 切換散開／收攏。Esc 暫停，Q 退出。
 字型授權見 OFL.txt；音訊署名見遊戲內 Credits。

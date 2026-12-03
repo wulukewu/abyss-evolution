@@ -208,7 +208,7 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
 void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity) {
     if (relation == FoodRelation::swallow) return;
     const auto pos = Vector2{fish.position.x, fish.position.y};
-    const float radius = fish.body_size * (fish.species == Species::leviathan ? 1.40F : 1.38F) + 3;
+    const float radius = fish.size() * (fish.species == Species::leviathan ? 1.40F : 1.38F) + 3;
     const Color color = relation == FoodRelation::danger ? danger_light : swarm_light;
     if (fish.motion == Motion::hunting_player) {
         const float glow = .43F + .18F * std::sin(time * 9.0F + fish.id);

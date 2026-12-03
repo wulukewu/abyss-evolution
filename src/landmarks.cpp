@@ -127,10 +127,14 @@ void vents(Vector2 p, float time, Color tint) {
 void draw_landmarks(const World& world, Rectangle view, float time) {
     for (const auto& site : world.hotspots) {
         const Vector2 center{site.center.x, site.center.y};
-        if (!CheckCollisionCircleRec(center, 330, view)) continue;
+        if (!CheckCollisionCircleRec(center, std::max(330.0F, site.radius), view)) continue;
         const auto tint = tints[static_cast<std::size_t>(site.zone)];
+        const float glow = .16F + .84F * site.richness();
         DrawCircleGradient(static_cast<int>(center.x), static_cast<int>(center.y), 323,
-                           Fade(tint, site.zone == Zone::midnight ? .15F : .12F), Fade(tint, 0));
+                           Fade(tint, .32F * glow), Fade(tint, 0));
+        if (site.zone == Zone::twilight) {
+            DrawRing(center, site.radius, site.radius + 2, 0, 360, 72, Fade(tint, .36F));
+        }
         switch (site.zone) {
         case Zone::sunlight: coral(center, time); break;
         case Zone::twilight: kelp(center, time, tint); break;
@@ -165,8 +169,8 @@ void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, C
                        pin.y + std::sin(angle) * forward + std::cos(angle) * across};
     };
     const auto kind = static_cast<std::size_t>(nearest->zone);
-    const auto tint = ColorLerp(tints[kind], interface_text, .43F);
-    const auto* label = names[kind];
+    const auto tint = Fade(ColorLerp(tints[kind], interface_text, .43F), .36F + .64F * nearest->richness());
+    const auto* label = TextFormat("%s %.0f%%", names[kind], nearest->richness() * 100);
     const auto w = font.width(label, 11, .75F);
     DrawCircleGradient(static_cast<int>(pin.x), static_cast<int>(pin.y), 24, Fade(tint, .37F), Fade(tint, 0));
     DrawLineEx(place(7, 0), place(-4, -6), 1.7F, tint);
