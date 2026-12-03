@@ -593,3 +593,24 @@ Desktop Release 為 **30,733,656 bytes（29.31 MiB）**。無網路容器內 `no
 - **Xvfb `normal`／`roam`：** `bash tests/linux_gui.sh <abyss> <輸出目錄> normal --no-audio` 與 `roam --no-audio` 皆退出 0。`normal` 第 15 刻攝食、第 64 刻暫停；`roam` 遭掠食兩次，第 3,722 刻退出仍有 2 隻。在 `(250, 14)` 指定頂部狀態列游向時，魚群中心在第 3,660–3,720 刻由 `(1068.06, 334.40)` 移到 `(928.46, 175.88)`。
 - **遊戲中縮放與按鍵：** 按住 Space 時將視窗從 960×600 改為 900×760；體力在第 60／180／240 刻為 `180／30／90`，第 480–720 刻一直按住且維持 `300`。放開再按後，第 780 刻體力為 `248`，第 787 刻正常退出。
 - **限制：** Xvfb 的 4K 代表 4K 像素、縮放仍是 1x。Retina 2x 的視窗點數、轉換螢幕時的 DPI 更動、GPU 效能及全螢幕操作待作者以 Mac 確認。Desktop Release **30,738,192 bytes**；Desktop Debug **36,891,888 bytes**。
+
+#### 衝刺變更後回歸
+
+Ubuntu 24.04 x86_64 離線容器、GCC 13.3.0；一般組態使用 `ctest --test-dir <build> --no-tests=error --output-on-failure -j 3`，TSan 以 `-L '^optimization$'` 篩選。Headless Debug、Headless Release、Desktop Debug 的兩條正式路線均在 Brute、Grid、Parallel 逐刻比對完整狀態，每秒 60 刻：
+
+| 種子 | 三後端勝利刻 | 模擬分鐘 | 續活到 |
+|---|---:|---:|---|
+| `20261130` | 22,271 | 6.19 | 22,511 刻，30 隻 |
+| `73` | 21,838 | 6.07 | 22,078 刻，30 隻 |
+
+| 組態 | CTest 結果 | 實際總用時 |
+|---|---:|---:|
+| Headless Debug（`-g -O3`） | 47/47 | 2,003.09 秒 |
+| Headless Release | 47/47 | 1,984.45 秒 |
+| Desktop Debug（`-g -O3`） | 47/47 | 1,919.83 秒 |
+| ASan＋UBSan（含漏失檢查） | 47/47 | 5,488.01 秒 |
+| TSan（最佳化） | 3/3 | 324.15 秒 |
+
+ASan＋UBSan 採用原始 `build/p7-hidpi-sanitize/validation.log`，以 `ABYSS_SANITIZER_PREFIX=ON` 比對兩條正式路線各 1,200 刻；TSan 的完整海洋最佳化子案例比對 120 刻。上表的完整通關與 240 刻續玩來自三組一般建置。
+
+Headless Release 和 ASan＋UBSan 中四種天真策略各五個固定種子均跑滿 3,600 刻。巡游合計遭掠食 22 次，仍為 4/5 種子在 60 秒內升到 2 級；首次升級刻與本輪前的 Fun pass 相同。
