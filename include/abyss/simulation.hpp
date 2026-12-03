@@ -151,6 +151,7 @@ public:
     static constexpr float nursery_radius = 620.0F;
     static constexpr unsigned max_level = 7;
     static constexpr unsigned sprint_restart = 36;
+    static constexpr unsigned combo_window = 120;
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
@@ -175,6 +176,8 @@ public:
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
     [[nodiscard]] float growth() const noexcept { return growth_; }
+    [[nodiscard]] unsigned feeding_combo() const noexcept { return feeding_combo_; }
+    [[nodiscard]] float growth_multiplier() const noexcept;
     [[nodiscard]] unsigned level() const noexcept { return level_; }
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     [[nodiscard]] float growth_needed() const noexcept;
@@ -234,6 +237,8 @@ private:
     bool sprint_active_ = false;
     float body_size_ = 14.0F;
     float growth_ = 0.0F;
+    unsigned feeding_combo_ = 0;
+    std::uint64_t last_meal_tick_ = 0;
     unsigned level_ = 1;
     EvolutionEffects effects_;
     std::array<Upgrade, 3> offer_{};

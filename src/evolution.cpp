@@ -1,12 +1,13 @@
 #include "abyss/simulation.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace abyss {
 namespace {
 
 constexpr std::array sizes{14.0F, 19.0F, 26.0F, 35.0F, 47.0F, 63.0F, 82.0F};
-constexpr std::array growth_goals{340.0F, 600.0F, 800.0F, 1200.0F, 1350.0F, 1700.0F};
+constexpr std::array growth_goals{72.0F, 790.0F, 1150.0F, 1700.0F, 1930.0F, 2460.0F};
 constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
                              Upgrade::tight_school, Upgrade::burst};
 constexpr std::array descriptions{
@@ -27,6 +28,11 @@ float Simulation::growth_needed() const noexcept {
     return level_ == max_level ? 0.0F : growth_goals[level_ - 1];
 }
 
+float Simulation::growth_multiplier() const noexcept {
+    const unsigned bonus_steps = std::clamp(feeding_combo_, 1u, 6u) - 1;
+    return 1.0F + .10F * static_cast<float>(bonus_steps);
+}
+
 FoodRelation Simulation::relation_to(Species species) const noexcept {
     return food_relation(body_size_, species_parameters(species).size);
 }
@@ -37,8 +43,10 @@ bool Simulation::newly_edible(Species species) const noexcept {
 }
 
 void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding) {
+    if (feeding_combo_ < std::numeric_limits<unsigned>::max()) ++feeding_combo_;
+    last_meal_tick_ = tick_;
     const float fraction = std::min(1.0F, size / (0.8F * body_size_));
-    const float gained = level_ == max_level ? 0.0F : size * fraction * fraction;
+    const float gained = level_ == max_level ? 0.0F : size * fraction * fraction * growth_multiplier();
     growth_ += gained;
     const float previous = world_.breeding;
     world_.breeding = std::min(breeding_goal, previous + breeding * effects_.breeding_gain);

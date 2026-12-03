@@ -191,7 +191,13 @@ void register_threat(Threats& threats, const Agent& fish, Rectangle view, Vec2 c
     if (distance < threats[side].distance) threats[side] = {fish.position, distance};
 }
 
-void draw_threats(const Threats& threats, Camera2D camera, float time) {
+Rectangle hud_bounds(const Simulation& run) {
+    auto bounds = school_panel;
+    if (run.feeding_combo() > 1) bounds.height += 23;
+    return bounds;
+}
+
+void draw_threats(const Threats& threats, Camera2D camera, float time, Rectangle hud) {
     const Vector2 origin{canvas_width * .5F, canvas_height * .5F};
     for (const auto& threat : threats) {
         if (!std::isfinite(threat.distance)) continue;
@@ -202,11 +208,11 @@ void draw_threats(const Threats& threats, Camera2D camera, float time) {
         const float hit = std::min(across, down);
         Vector2 edge{origin.x + dx * hit, origin.y + dy * hit};
         // Slide along the same edge when it intersects a HUD card. Keep the true heading.
-        if (CheckCollisionCircleRec(edge, 16, school_panel)) {
+        if (CheckCollisionCircleRec(edge, 16, hud)) {
             if (across < down) {
-                edge.y = school_panel.y + school_panel.height + 18;
+                edge.y = hud.y + hud.height + 18;
             } else {
-                edge.x = school_panel.x + school_panel.width + 18;
+                edge.x = hud.x + hud.width + 18;
             }
         }
         const float angle = std::atan2(dy, dx);
@@ -320,7 +326,7 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float d
     const auto label = [&](const char* value, float x, float y, Color color = interface_muted) {
         font.text(value, x, y, 12, color, 1.05F);
     };
-    draw_panel(school_panel);
+    draw_panel(hud_bounds(run));
     label("SCHOOL", 38, 33);
     font.text(TextFormat("%zu", run.population()), 36, 47, 36,
               ColorLerp(school_light, danger_light, pulse.lost));
@@ -347,6 +353,11 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float d
                run.breeding() / Simulation::breeding_goal, meal);
     draw_meter({170, 143, 125, 5}, static_cast<float>(run.stamina()) / run.effects().sprint_capacity,
                run.sprinting() ? school_light : Color{116, 206, 244, 255});
+    if (run.feeding_combo() > 1) {
+        label(TextFormat("COMBO  %u", run.feeding_combo()), 38, 163, violet);
+        const char* multiplier = TextFormat("%.1fx growth", run.growth_multiplier());
+        font.text(multiplier, 295 - font.width(multiplier, 13), 161, 13, interface_text);
+    }
 }
 
 void draw_overlay(const UiFont& font, const char* title, const char* detail) {
@@ -386,7 +397,7 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     EndMode2D();
     draw_pressure(pursued, state);
     if (!run.game_over()) {
-        draw_threats(threats, camera, state.time);
+        draw_threats(threats, camera, state.time, hud_bounds(run));
         draw_hud(font, run, pulse, depth);
     }
     if (state.developer_info) {

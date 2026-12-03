@@ -430,6 +430,24 @@ void growth_diminishes() {
     require(tiny.growth() * 20 < normal.growth(), "Tiny prey grants disproportionately less growth");
 }
 
+void feeding_combo() {
+    Simulation run(feast(7)), repeat(feast(7));
+    run.step();
+    repeat.step();
+    require(run.last_meals().size() == 7 && run.feeding_combo() == 7, "Each meal advances a shared streak");
+    const auto& meals = run.last_meals();
+    for (std::size_t i = 0; i < meals.size(); ++i) {
+        near(meals[i].growth, meals.front().growth * (1 + .10 * std::min<std::size_t>(i, 5)),
+             "Growth rises per meal and caps at a 50% bonus");
+    }
+    near(run.growth_multiplier(), 1.5, "Combo multiplier caps at 1.5");
+    require(run.same_state(repeat) && run.digest() == repeat.digest(), "Same-tick combo order is reproducible");
+    advance(run, Simulation::combo_window - 1);
+    require(run.feeding_combo() == 7, "The streak persists just before its deadline");
+    run.step();
+    require(run.feeding_combo() == 0 && run.growth_multiplier() == 1, "The streak expires after two seconds");
+}
+
 void school_spacing() {
     for (const auto count : {3u, 10u, 30u}) {
         for (const auto grown : {false, true}) {
@@ -628,6 +646,7 @@ constexpr std::array tests{
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
+    Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},

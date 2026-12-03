@@ -78,6 +78,10 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     if (game_over() || choosing_) return;
     if (profile) *profile = {};
     ++tick_;
+    if (feeding_combo_ != 0 && tick_ - last_meal_tick_ >= combo_window) {
+        feeding_combo_ = 0;
+        last_meal_tick_ = 0;
+    }
     bites_.clear();
     meals_.clear();
     deaths_.clear();
