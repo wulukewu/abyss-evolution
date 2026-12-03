@@ -154,6 +154,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         const PhaseTimer timer(profile, Phase::threat);
         if (profile) profile->threat_candidates += inspected;
         const bool can_hunt = parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
+        const auto* site = agent.hotspot ? &world_.hotspots[*agent.hotspot] : nullptr;
+        const float prey_tether = site ? site->radius * 1.12F : 0;
         const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.65F : radius;
         prey_distance = static_cast<double>(pursuit_radius) * pursuit_radius;
         for (std::size_t i = 0; i < nearby.count; ++i) {
@@ -186,6 +188,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
                 }
             } else if (fewest_guards == std::numeric_limits<unsigned>::max() && distance < prey_distance &&
                        agent.species != Species::leviathan &&
+                       (!site || length_squared(other.position - site->center) < prey_tether * prey_tether) &&
                        food_relation(agent.body_size, other.body_size) != FoodRelation::danger) {
                 prey = &other;
                 prey_distance = distance;
@@ -217,6 +220,19 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
                 desired.y += jitter;
             }
             if (parameters.diet == Diet::ambusher) desired = {};
+            if (site) {
+                const auto toward = site->center - agent.position;
+                const auto radial = normalized(toward);
+                if (length_squared(toward) > site->radius * site->radius * .76) {
+                    desired = radial * (speed * .76F);
+                } else if (parameters.diet != Diet::peaceful && parameters.diet != Diet::ambusher &&
+                           radial != Vec2{}) {
+                    const auto gap = static_cast<float>(std::sqrt(length_squared(toward)));
+                    const auto tangent = Vec2{-radial.y, radial.x} * (agent.id % 2 == 0 ? 1.0F : -1.0F);
+                    const float correction = std::clamp((gap - site->radius * .61F) * .015F, -.75F, .75F);
+                    desired = (tangent + radial * correction) * (speed * cruise);
+                }
+            }
             if (agent.species == Species::leviathan) {
                 const Vec2 lair{world_.size.x * 0.5F, world_.size.y * parameters.preferred_depth};
                 desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
