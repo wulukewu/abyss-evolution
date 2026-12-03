@@ -24,6 +24,12 @@ public:
         // A DPI-aware Win32 client and its framebuffer use the same pixels.
         // Undo raylib's initial conversion back to the requested logical size.
         SetMouseScale(1.0F, 1.0F);
+        const int width = GetRenderWidth();
+        const int height = GetRenderHeight();
+        if (GetScreenWidth() != width || GetScreenHeight() != height) {
+            // Keep the saved window size in pixels when toggling borderless mode.
+            SetWindowSize(width, height);
+        }
 #endif
         SetWindowMinSize(640, 400);
         SetExitKey(KEY_NULL);
