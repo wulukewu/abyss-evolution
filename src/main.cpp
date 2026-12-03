@@ -159,12 +159,12 @@ void play(const Options& options) {
         view.time += elapsed;
         const auto frame = frame_layout(GetRenderWidth(), GetRenderHeight());
 #ifdef _WIN32
-        const Vector2 mouse = GetMousePosition();
+        const Vector2 screen{static_cast<float>(frame.width), static_cast<float>(frame.height)};
 #else
         const Vector2 screen{static_cast<float>(std::max(1, GetScreenWidth())),
                              static_cast<float>(std::max(1, GetScreenHeight()))};
-        const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
 #endif
+        const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
         view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
         if (IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;

@@ -177,10 +177,14 @@ jobs:
   windows-desktop:
     name: Windows x64 Desktop Release and core tests
     runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: source with spaces
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           persist-credentials: false
+          path: source with spaces
       - name: Configure and build with MSVC
         run: |
           cmake --version
@@ -205,6 +209,14 @@ jobs:
           if ($headers -match 'raylib\.dll|vcruntime\S*\.dll|msvcp\S*\.dll|ucrtbase\.dll|api-ms-win-crt-') {
             throw 'Unexpected dynamic raylib or CRT dependency'
           }
+          $mt = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/mt.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          & $mt.FullName -nologo '-inputresource:out/unpacked/abyss.exe;#1' -out:out/manifest.xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifest = [xml](Get-Content out/manifest.xml -Raw)
+          if ($manifest.SelectSingleNode("//*[local-name()='dpiAwareness']").InnerText -ne 'PerMonitorV2') {
+            throw 'Expected a PerMonitorV2 DPI manifest in the packaged executable'
+          }
           $license = Start-Process out/unpacked/abyss.exe -ArgumentList '--font-license' -Wait -PassThru -RedirectStandardOutput out/license.txt
           if ($license.ExitCode -ne 0 -or (Get-Content out/license.txt -Raw) -notmatch 'SIL OPEN FONT LICENSE') {
             throw 'The packaged executable could not read its embedded font license'
@@ -225,12 +237,12 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: trace-windows-x64
-          path: traces/*.trace
+          path: source with spaces/traces/*.trace
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: abyss-windows-x64
-          path: out/abyss-windows-x64.zip
+          path: source with spaces/out/abyss-windows-x64.zip
           compression-level: 0
           if-no-files-found: error
 

@@ -498,7 +498,7 @@ FrameLayout frame_layout(int width, int height) {
 }
 
 Vector2 FrameLayout::mouse_position(Vector2 point, Vector2 window_size) const {
-    // GLFW reports mouse positions in window coordinates, which are points on macOS.
+    // Convert client coordinates (points on macOS, pixels on Windows) to the layout.
     return {point.x * (size.x / window_size.x), point.y * (size.y / window_size.y)};
 }
 
