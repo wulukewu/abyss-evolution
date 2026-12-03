@@ -115,6 +115,8 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     sprint_held_ = input.sprint;
     if (sprint_active_) stamina_ -= std::min(2u, stamina_);
     else stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
+    if (input.spread && spread_ticks_ < spread_transition) ++spread_ticks_;
+    if (!input.spread && spread_ticks_ > 0) --spread_ticks_;
 
     const bool indexed = execution_.backend != Backend::brute;
     {
@@ -141,9 +143,10 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     }
     std::array<Vec2, player_limit> slots{};
     Vec2 mean_slot{};
-    if (population_ > 3) {
+    if (population_ > 3 || (population_ > 1 && spread_ticks_ != 0)) {
         // A compact spiral gives larger schools room to steer without piling onto the same point.
-        const float spacing = 11.0F + body_size_ * 0.42F;
+        const float spacing = (11.0F + body_size_ * 0.42F) *
+            (population_ > 3 ? 1 + 1.2F * spread() : 2.2F * spread());
         for (std::size_t rank = 0; rank < population_; ++rank) {
             const auto index = static_cast<float>(rank);
             const float angle = index * 2.39996323F;

@@ -131,6 +131,7 @@ struct World {
 struct PlayerInput {
     std::optional<Vec2> target;
     bool sprint = false;
+    bool spread = false;
 };
 
 enum class Milestone : unsigned {
@@ -162,6 +163,7 @@ public:
     static constexpr unsigned max_level = 7;
     static constexpr unsigned sprint_restart = 36;
     static constexpr unsigned combo_window = 120;
+    static constexpr unsigned spread_transition = 24;
 
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
@@ -183,6 +185,8 @@ public:
     [[nodiscard]] bool game_over() const noexcept { return population_ == 0; }
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
+    [[nodiscard]] float spread() const noexcept { return static_cast<float>(spread_ticks_) / spread_transition; }
+    [[nodiscard]] float forage_radius() const noexcept { return 66.0F * effects_.perception * (1 + .6F * spread()); }
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
     [[nodiscard]] float growth() const noexcept { return growth_; }
@@ -248,6 +252,7 @@ private:
     unsigned stamina_ = 300;
     bool sprint_active_ = false;
     bool sprint_held_ = false;
+    unsigned spread_ticks_ = 0;
     float body_size_ = 14.0F;
     float growth_ = 0.0F;
     unsigned feeding_combo_ = 0;

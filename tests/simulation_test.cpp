@@ -398,6 +398,34 @@ void sprint_bite() {
     }
 }
 
+void spread_transition() {
+    const auto world = fixture({fish(1, {280, 200}), fish(2, {300, 210}), fish(3, {320, 195}),
+                                fish(4, {300, 180})});
+    Simulation compact(world, 1), spread(world, 1), indexed(world, 1, {Backend::grid});
+    const PlayerInput wide{Vec2{300, 200}, false, true};
+    for (unsigned tick = 1; tick <= Simulation::spread_transition; ++tick) {
+        spread.step(wide);
+        indexed.step(wide);
+        require(spread.same_state(indexed) && spread.digest() == indexed.digest(), "Spread is backend independent");
+        require(spread.spread() == static_cast<float>(tick) / Simulation::spread_transition, "Spread ramps each tick");
+    }
+    near(spread.forage_radius() / compact.forage_radius(), 1.6, "Spread extends automatic foraging");
+    advance(spread, 150, wide);
+    advance(compact, 174, {wide.target});
+    const auto dispersion = [](const Simulation& run) {
+        double sum = 0;
+        for (const auto& agent : run.world().agents) {
+            sum += length_squared(agent.position - run.school_center());
+        }
+        return sum;
+    };
+    require(dispersion(spread) > 1.5 * dispersion(compact), "Spread separates fish in world space");
+    advance(spread, 23, {wide.target});
+    require(spread.spread() > 0, "Release does not immediately compact the formation");
+    spread.step({wide.target});
+    require(spread.spread() == 0, "Release finishes after 24 ticks");
+}
+
 void unfed_school_survives() {
     for (const float breeding : {0.0F, 22.0F}) {
         auto world = fixture({fish(5, {315, 790}), fish(1, {300, 780}), fish(8, {310, 810})});
@@ -769,7 +797,7 @@ constexpr std::array tests{
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
-    Test{"sprint_stamina", sprint_stamina},
+    Test{"sprint_stamina", sprint_stamina}, Test{"spread_transition", spread_transition},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
