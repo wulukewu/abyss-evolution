@@ -370,11 +370,11 @@ void draw_evolution(const UiFont& font, const Simulation& run) {
     font.text(TextFormat("Level %u", run.level()), 93, 87, 57);
     font.text("Your whole school grew.", 96, 147, 18, muted);
 
-    const auto list = [&](const char* label, Color color, float y, auto matches) {
+    const auto list = [&](const char* label, Color color, float y, unsigned limit, auto matches) {
         draw_panel({96, y, 768, 65}, {18, 35, 55, 255});
         font.text(label, 111, y + 21, 16, color);
         unsigned icon = 0;
-        for (unsigned i = 1; i < static_cast<unsigned>(Species::count); ++i) {
+        for (unsigned i = 1; i < static_cast<unsigned>(Species::count) && icon < limit; ++i) {
             const auto species = static_cast<Species>(i);
             if (!matches(species)) continue;
             const float x = 308 + 79 * icon++;
@@ -385,9 +385,12 @@ void draw_evolution(const UiFont& font, const Simulation& run) {
         }
         if (icon == 0) font.text("None", 290, y + 22, 16, muted);
     };
-    list("Now you can eat:", green, 184, [&](Species species) { return run.newly_edible(species); });
-    list("Still dangerous:", danger_light, 261,
-         [&](Species species) { return run.relation_to(species) == FoodRelation::danger; });
+    list("Now you can eat:", green, 184, 7, [&](Species species) { return run.newly_edible(species); });
+    const auto current = static_cast<unsigned>(zone_at(run.world().depth_at(run.school_center())));
+    list("Still dangerous:", danger_light, 261, 4, [&](Species species) {
+        const auto habitat = static_cast<unsigned>(species_parameters(species).habitat);
+        return habitat >= current && habitat <= current + 1 && run.relation_to(species) == FoodRelation::danger;
+    });
     eyebrow(font, "CHOOSE A TRAIT", 96, 366, violet);
     font.text("Click or press 1 / 2 / 3", 702, 363, 14, muted);
 }

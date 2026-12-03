@@ -221,8 +221,8 @@ void draw_threats(const Threats& threats, Camera2D camera, float time) {
     }
 }
 
-Threats draw_agents(const Simulation& run, const ViewState& state, Rectangle view, const WaterLight& light) {
-    Threats threats{};
+void draw_agents(const Simulation& run, const ViewState& state, Rectangle view, const WaterLight& light,
+                 Threats& threats, bool& pursued) {
     // Reject the vast majority of the ocean before geometry and relationship work.
     const float margin = species_parameters(Species::leviathan).size * 3 + 4;
     const Rectangle nearby{view.x - margin, view.y - margin, view.width + 2 * margin, view.height + 2 * margin};
@@ -235,13 +235,20 @@ Threats draw_agents(const Simulation& run, const ViewState& state, Rectangle vie
         if (!on_screen && relation == FoodRelation::danger) register_threat(threats, fish, view, light.center);
         if (!visible) continue;
         Color tint = species_tints[static_cast<std::size_t>(fish.species)];
-        if (!player && relation == FoodRelation::swallow) tint = ColorLerp(tint, prey_light, .76F);
+        const bool edible = !player && relation == FoodRelation::swallow;
+        if (edible) tint = ColorLerp(tint, prey_light, .90F);
+        pursued = pursued || fish.motion == Motion::hunting_player;
         if (fish.motion == Motion::hunting_player) tint = ColorLerp(tint, danger_light, .78F);
         const float visibility = player ? 1 : light.visibility(fish.position);
         if (luminous(fish.species) && visibility < .99F) {
             draw_creature(fish, state.time, tint, (1 - visibility) * .68F, 1, true);
         }
         if (visibility < .04F) continue;
+        if (edible && fish.body_size >= 6) {
+            // A small feathered mint halo reads as prey, without adding another threat ring.
+            DrawCircleGradient(static_cast<int>(fish.position.x), static_cast<int>(fish.position.y),
+                               fish.body_size * 1.66F, Fade(prey_light, .32F * visibility), Fade(prey_light, 0));
+        }
         if (fish.motion == Motion::fleeing) draw_escape(fish, state.time, visibility);
         draw_relation(fish, relation, state.time, visibility);
         float scale = 1;
@@ -257,7 +264,6 @@ Threats draw_agents(const Simulation& run, const ViewState& state, Rectangle vie
         draw_creature(fish, state.time, tint, visibility, scale);
         if (state.hitboxes) draw_hitboxes(fish);
     }
-    return threats;
 }
 
 struct HudPulse { float meal = 0; float lost = 0; float birth = 0; };
@@ -269,10 +275,10 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
         const float age = static_cast<float>(tick - cue.tick) / CombatFeedback::lifetime;
         if (age >= 1) continue;
         const float strength = (1 - age) * (1 - age);
-        if (cue.cue == Cue::meal) pulse.meal = std::max(pulse.meal, strength);
+        if (cue.cue == Cue::meal || cue.cue == Cue::impact) pulse.meal = std::max(pulse.meal, strength);
         if (cue.cue == Cue::lost) pulse.lost = std::max(pulse.lost, strength);
         if (cue.cue == Cue::birth) pulse.birth = std::max(pulse.birth, 1 - age);
-        if (!CheckCollisionCircleRec(point(cue.position), 48, view)) continue;
+        if (!CheckCollisionCircleRec(point(cue.position), 100, view)) continue;
         if (cue.cue == Cue::lost) {
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 42 + 18 * age,
                                Fade(danger_light, .8F * strength), Fade(danger_light, 0));
@@ -283,6 +289,20 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
                                Fade(school_light, .6F * strength), Fade(school_light, 0));
             font.text("+1", cue.position.x - 9, cue.position.y - 30 - 26 * age, 22,
                       Fade(school_light, 1 - age));
+        } else if (cue.cue == Cue::streak) {
+            font.text(TextFormat("%u kills", cue.count), cue.position.x - 23, cue.position.y - 39 - 32 * age,
+                      20, Fade(plankton, 1 - age));
+        } else if (cue.cue == Cue::impact) {
+            const float ring = 11 + 63 * age;
+            DrawRing(point(cue.position), ring, ring + 2.4F, 0, 360, 32, Fade(plankton, strength));
+            for (int i = 0; i < 17; ++i) {
+                const float angle = i * 2.4F + (cue.tick % 7);
+                const float spread = 7 + std::sqrt(age) * (37 + (i * 17 % 39));
+                const Vector2 spark{cue.position.x + spread * std::cos(angle),
+                                    cue.position.y + spread * std::sin(angle)};
+                DrawPoly(spark, 4, (i % 3 == 0 ? 4.8F : 2.2F) * (1 - age * .55F), i * 31,
+                         Fade(i % 3 == 0 ? plankton : school_light, 1 - age));
+            }
         } else {
             const Color color = cue.cue == Cue::meal ? school_light : plankton;
             for (int i = 0; i < (cue.cue == Cue::meal ? 6 : 3); ++i) {
@@ -336,6 +356,18 @@ void draw_overlay(const UiFont& font, const char* title, const char* detail) {
     font.text(detail, 246, 284, 17, interface_muted);
 }
 
+void draw_pressure(bool pursued, const ViewState& state) {
+    if (!pursued && state.loss_flash <= 0) return;
+    const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
+    const Color red = Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash);
+    const Color clear = Fade(red, 0);
+    constexpr int rim = 101;
+    DrawRectangleGradientV(0, 0, canvas_width, rim, red, clear);
+    DrawRectangleGradientV(0, canvas_height - rim, canvas_width, rim, clear, red);
+    DrawRectangleGradientH(0, 0, rim, canvas_height, red, clear);
+    DrawRectangleGradientH(canvas_width - rim, 0, rim, canvas_height, clear, red);
+}
+
 void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state) {
     const auto& world = run.world();
     const auto center = run.game_over() ? Vec2{camera.target.x, camera.target.y} : run.school_center();
@@ -347,9 +379,12 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     draw_water_marks(view, light, state.time);
     draw_boundaries(world, view, light, state.time);
     draw_food(world, view, light);
-    const auto threats = draw_agents(run, state, view, light);
+    Threats threats{};
+    bool pursued = false;
+    draw_agents(run, state, view, light, threats, pursued);
     const auto pulse = draw_feedback(font, state.feedback, run.tick(), view);
     EndMode2D();
+    draw_pressure(pursued, state);
     if (!run.game_over()) {
         draw_threats(threats, camera, state.time);
         draw_hud(font, run, pulse, depth);
@@ -377,11 +412,18 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
 
 void draw_frame(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state,
                 RenderTexture2D canvas, Rectangle viewport) {
-    BeginTextureMode(canvas);
-    if (is_front_page(state.menu)) draw_front_page(font, state.menu, state.time, state.audio_status);
-    else draw_game(font, run, camera, state);
-    draw_buttons(font, layout(state.menu, run), state.mouse);
-    EndTextureMode();
+    if (!state.hold_picture) {
+        BeginTextureMode(canvas);
+        if (is_front_page(state.menu)) draw_front_page(font, state.menu, state.time, state.audio_status);
+        else {
+            // Only this camera copy shakes; input always uses the unshaken camera.
+            camera.offset.x += 5.0F * state.shake * std::sin(state.time * 89.0F);
+            camera.offset.y += 4.0F * state.shake * std::cos(state.time * 111.0F);
+            draw_game(font, run, camera, state);
+        }
+        draw_buttons(font, layout(state.menu, run), state.mouse);
+        EndTextureMode();
+    }
 
     BeginDrawing();
     ClearBackground(interface_ink);
