@@ -569,3 +569,27 @@ Desktop Release 為 **30,733,656 bytes（29.31 MiB）**。無網路容器內 `no
 三組一般建置均完成兩條正式通關及 240 刻續玩。ASan＋UBSan 與 TSan 採 7B／7C 既有的固定比對前綴：前者正式通關各比對 1,200 刻、20 局天真策略跑滿 3,600 刻；後者大海洋最佳化子案例比對 120 刻。消毒器的前綴不當作完整通關結果。
 
 回歸完成後，依截圖評閱把珊瑚改為輕微擺動的圓端分枝，珊瑚礁及海藻林底座改為不規則岩塊。這次只改 `src/landmarks.cpp` 的繪圖，重新建置 Desktop Debug 並在 Xvfb 重截兩處遠近景；表內 CTest 及 Release 大小對應前一版與相同的核心。
+
+### HiDPI 與頂部狀態列（2026-12-03）
+
+- **原生像素。** raylib 開啟 `FLAG_WINDOW_HIGHDPI`，以 `GetRenderWidth/Height` 設定像素視口（viewport），再用等比例正交投影繪製基本圖形。選單與卡片仍用 `960×600` 的邏輯版面置中，但每一幀直接光柵化到實際像素；命中停畫才用同尺寸的暫存畫面逐像素重播，縮放時會捨棄舊畫面。Inter 的內文及標題字形圖集（font atlas）以 `128 / 320 px` 產生，以 mipmap 和三線性濾波在小字與大畫面間取樣。
+- **視野和指標。** 海洋填滿視窗，較寬或較高的視窗可看到額外水域；極端長寬比有視野上限，魚的比例維持不變。滑鼠由視窗點數換算成同一套投影座標：選單扣除置中偏移，遊戲用未震動的相機轉回世界座標。Retina 的視窗點數和實際像素可能為 `1:2`，兩者不混用。
+- **狀態列。** 全排在海面上方，三個細進度條與文字在同一行。薄荷綠魚數仍有 `+1` 與失魚變色，繁殖條保留進食亮度，衝刺時體力區變色；連擊有效才顯示倍率。單一 `draw_hud_text` 函式處理暗色字邊，文字背後不加底色或漸層，狀態列不接收滑鼠事件。
+- **衝刺。** 核心記住前一刻的 Space 按住狀態。耗盡後從下一模擬刻開始每刻回充一點，即使未放開也相同；回充到最低啟動門檻（36）後，必須重新按下才會衝。固定刻輸入不依賴繪圖或時鐘，按住狀態一併參與完整狀態比較和摘要。`sprint_stamina` 驗證耗盡、門檻不足仍回充、持續按住回滿也不會重啟，以及放開再按。
+
+#### 原尺寸截圖與桌面操作
+
+| Xvfb 視窗像素 | 主選單 | 遊戲 |
+|---|---|---|
+| 960×600 | [PNG](evidence/phase-7-hidpi/menu-960x600.png) | [PNG](evidence/phase-7-hidpi/game-960x600.png) |
+| 1920×1080 | [PNG](evidence/phase-7-hidpi/menu-1920x1080.png) | [PNG](evidence/phase-7-hidpi/game-1920x1080.png) |
+| 3840×2160 | [PNG](evidence/phase-7-hidpi/menu-3840x2160.png) | [PNG](evidence/phase-7-hidpi/game-3840x2160.png) |
+| 2560×1080（超寬） | [PNG](evidence/phase-7-hidpi/menu-2560x1080.png) | [PNG](evidence/phase-7-hidpi/game-2560x1080.png) |
+| 900×1600（直式） | [PNG](evidence/phase-7-hidpi/menu-900x1600.png) | [PNG](evidence/phase-7-hidpi/game-900x1600.png) |
+
+- **字邊對照：** [4K 標題等像素裁切](evidence/phase-7-hidpi/title-4k-comparison.png)，上為 `604b030`、下為本版。兩張原圖的標題位置與高度相近；取 `B` 左側同一段直筆，綠色通道介於 60 與 200 的過渡由 4 像素縮為 1 像素。此抽樣及目視比較只用來核對放大模糊是否消失；不同裝置的字型品質仍以實機為準。
+- **狀態列：** [日照帶](evidence/phase-7-hidpi/hud-sunlight.png) 是種子 `73` 正式模擬第 116 刻，`+1` 與 `COMBO x1.3` 同時顯示；[午夜帶](evidence/phase-7-hidpi/hud-midnight.png) 用相同種子，僅把魚群放到原有熱泉旁供畫面檢查，沒有連擊。兩圖均為 1920×1080，文字只有暗色描邊。直式淺海畫面頂部的深色區是相機看到水面以上的區域。
+- **方法：** Ubuntu 24.04 容器內以 Mesa llvmpipe、`Xvfb :107 -screen 0 3840x2160x24 -ac -nolisten tcp -noreset` 執行 Desktop Debug `abyss --no-audio --seed=73 --trace`。用 `xdotool windowsize` 調整實際視窗，在 `xdotool getwindowgeometry` 核對尺寸後以 `xwd -silent -screen -id "$window"` 擷取原圖，轉 PNG 時不縮放。五個尺寸都用真實滑鼠點擊 Start，在遊戲刻 60 後把指標移到狀態列同一高度，至第 180 刻魚群皆往右上移動並能退出 0；另驗證 960×600 → 3840×2160 無邊框全螢幕 → 960×600。
+- **Xvfb `normal`／`roam`：** `bash tests/linux_gui.sh <abyss> <輸出目錄> normal --no-audio` 與 `roam --no-audio` 皆退出 0。`normal` 第 15 刻攝食、第 64 刻暫停；`roam` 遭掠食兩次，第 3,722 刻退出仍有 2 隻。在 `(250, 14)` 指定頂部狀態列游向時，魚群中心在第 3,660–3,720 刻由 `(1068.06, 334.40)` 移到 `(928.46, 175.88)`。
+- **遊戲中縮放與按鍵：** 按住 Space 時將視窗從 960×600 改為 900×760；體力在第 60／180／240 刻為 `180／30／90`，第 480–720 刻一直按住且維持 `300`。放開再按後，第 780 刻體力為 `248`，第 787 刻正常退出。
+- **限制：** Xvfb 的 4K 代表 4K 像素、縮放仍是 1x。Retina 2x 的視窗點數、轉換螢幕時的 DPI 更動、GPU 效能及全螢幕操作待作者以 Mac 確認。Desktop Release **30,738,192 bytes**；Desktop Debug **36,891,888 bytes**。
