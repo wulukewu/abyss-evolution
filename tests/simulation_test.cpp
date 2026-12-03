@@ -337,13 +337,66 @@ void wild_responses() {
 
     Simulation sting(fixture({fish(1, {300, 200}), fish(2, {312, 200}, Species::jellyfish)}));
     sting.step();
-    require(sting.game_over() && sting.last_deaths().size() == 1 && sting.last_deaths().front().agent == 1 &&
-            sting.find_agent(2)->pursuit == 0 && sting.find_agent(2)->sated_ticks == Simulation::predator_rest,
-        "Larger jellyfish stings on contact without pursuing");
+    require(!sting.game_over() && sting.last_deaths().empty() && sting.find_agent(1)->paralysis_ticks == 180 &&
+            sting.find_agent(2)->pursuit == 0 && sting.find_agent(2)->trait_ticks == Agent::sting_cooldown,
+        "Larger jellyfish stings without pursuing or killing");
+    const auto stalled_at = sting.find_agent(1)->position;
+    advance(sting, 180, {Vec2{780, 200}, true});
+    require(sting.find_agent(1)->position == stalled_at && sting.find_agent(1)->paralysis_ticks == 0,
+        "Stung fish stays in place for three seconds");
 
     Simulation counter(fixture({fish(1, {300, 200}), fish(2, {351, 200}, Species::shallow_hunter, 19)}));
     counter.step({Vec2{100, 200}});
     require(counter.find_agent(1)->velocity.x > 0, "School countersteers toward a nearby yellow predator");
+}
+
+void species_signatures() {
+    Simulation puffer(fixture({fish(1, {300, 200}), fish(2, {317, 200}, Species::puffer)}));
+    puffer.step({Vec2{360, 200}});
+    require(puffer.find_agent(2)->inflated() && puffer.find_agent(2)->size() > 26 &&
+            food_relation(14, puffer.find_agent(2)->size()) == FoodRelation::danger, "Biting inflates a puffer");
+    auto inflated = *puffer.find_agent(2);
+    Simulation timer(fixture({fish(1, {800, 700}), inflated}));
+    advance(timer, Agent::inflation_duration - 1);
+    require(timer.find_agent(2)->inflated(), "Inflation lasts until the last tick");
+    timer.step();
+    require(!timer.find_agent(2)->inflated() && timer.find_agent(2)->trait_ticks == Agent::inflation_cooldown,
+            "Deflation starts a six-second cooldown");
+
+    Simulation squid(fixture({fish(1, {310, 200}), fish(2, {380, 200}, Species::squid, 10)}));
+    squid.step();
+    require(squid.world().ink.size() == 1 && squid.world().ink.front().ticks == InkCloud::duration &&
+            squid.find_agent(2)->motion == Motion::fleeing && squid.find_agent(2)->velocity.x > 25,
+            "A threatened squid drops ink and accelerates away");
+    auto covered = fixture({fish(1, {450, 400}), fish(2, {325, 400}, Species::shallow_hunter)});
+    covered.agents.back().pursuit = 1;
+    covered.ink.push_back({{450, 400}, 1});
+    Simulation opacity(covered);
+    opacity.step();
+    require(opacity.find_agent(2)->pursuit == 0 && opacity.world().ink.empty(), "Ink breaks pursuit before dissipating");
+    opacity.step();
+    require(opacity.find_agent(2)->pursuit == 1, "Vision returns when the cloud expires");
+
+    auto angler = fish(2, {430, 650}, Species::angler);
+    const Vec2 light = angler_lure(angler);
+    Simulation trap(fixture({fish(1, {light.x + 33, light.y}), angler}));
+    trap.step({Vec2{light.x + 20, light.y + 30}});
+    require(trap.find_agent(2)->attack.phase == AttackPhase::windup &&
+            trap.find_agent(1)->velocity.x < 0 && trap.find_agent(1)->velocity.y == 0,
+            "Angler's lure attracts nearby foragers and triggers an ambush");
+
+    auto octopus = fish(2, {500, 730}, Species::octopus);
+    auto vents = fixture({fish(1, {200, 650}), octopus});
+    vents.hotspots.push_back({{500, 730}, 95, Zone::midnight});
+    Simulation hiding(vents);
+    hiding.step();
+    require(hiding.find_agent(2)->camouflaged, "Octopus hides near a vent");
+    vents.agents[0].position = {580, 730};
+    vents.agents[1] = *hiding.find_agent(2);
+    Simulation reveal(vents);
+    reveal.step();
+    require(!reveal.find_agent(2)->camouflaged && reveal.find_agent(2)->attack.phase == AttackPhase::windup &&
+            reveal.find_agent(2)->trait_ticks == Agent::camouflage_cooldown, "A fish near the vents exposes the octopus");
 }
 
 void predator_digestion() {
@@ -847,6 +900,7 @@ constexpr std::array tests{
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
     Test{"predator_lunge", predator_lunge}, Test{"pack_hunt", pack_hunt},
+    Test{"species_signatures", species_signatures},
     Test{"sprint_stamina", sprint_stamina}, Test{"spread_transition", spread_transition},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},

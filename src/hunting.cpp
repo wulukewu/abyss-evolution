@@ -2,6 +2,10 @@
 
 namespace abyss {
 
+Vec2 angler_lure(const Agent& angler) noexcept {
+    return angler.position + angler.facing * (angler.body_size * 1.48F);
+}
+
 PredatorTuning predator_tuning(Zone zone) noexcept {
     constexpr std::array tuning{
         PredatorTuning{1.0F, 33, 3}, PredatorTuning{1.25F, 30, 4}, PredatorTuning{1.5F, 25, 4},
@@ -29,7 +33,7 @@ void Simulation::plan_hunts() {
         const auto& leader = world_.agents[i];
         if (hunt_orders_[i].leader || leader.pursuit == 0) continue;
         const Agent* target = find_agent(leader.pursuit);
-        if (!target || !target->player() || target->body_size >= leader.body_size) continue;
+        if (!target || !target->player() || target->size() >= leader.size() || !visible_to(*target, leader.position)) continue;
         const float reach = species_parameters(leader.species).perception;
         if (length_squared(target->position - leader.position) > reach * reach) continue;
         const auto limit = predator_tuning(zone_at(world_.depth_at(leader.position))).pack_limit;
@@ -43,6 +47,46 @@ void Simulation::plan_hunts() {
             if (flank == limit) break;
         }
         if (flank > 1) hunt_orders_[i] = {&leader, target, 0};
+    }
+}
+
+void Simulation::index_ink() {
+    if (world_.ink.empty()) return;
+    ink_cover_.assign(world_.agents.size(), world_.ink.size());
+    for (std::size_t i = 0; i < world_.agents.size(); ++i) {
+        for (std::size_t j = 0; j < world_.ink.size(); ++j) {
+            if (length_squared(world_.agents[i].position - world_.ink[j].center) <= InkCloud::radius * InkCloud::radius) {
+                ink_cover_[i] = j;
+                break;
+            }
+        }
+    }
+}
+
+bool Simulation::visible_to(const Agent& target, Vec2 observer) const {
+    if (target.camouflaged && length_squared(target.position - observer) > target.size() * target.size() * 4.84F) {
+        return false;
+    }
+    if (world_.ink.empty()) return true;
+    const auto index = static_cast<std::size_t>(&target - world_.agents.data());
+    const auto cover = ink_cover_[index];
+    return cover == world_.ink.size() ||
+           length_squared(observer - world_.ink[cover].center) <= InkCloud::radius * InkCloud::radius;
+}
+
+void Simulation::update_species() {
+    for (auto& ink : world_.ink) if (ink.ticks != 0) --ink.ticks;
+    std::erase_if(world_.ink, [](const InkCloud& ink) { return ink.ticks == 0; });
+    for (std::size_t i = 0; i < next_agents_.size(); ++i) {
+        const auto& fish = next_agents_[i];
+        if (fish.species == Species::squid && fish.trait_ticks == Agent::ink_cooldown &&
+            world_.agents[i].trait_ticks == 0) world_.ink.push_back({world_.agents[i].position});
+        if (fish.pursuit == 0) continue;
+        const auto victim = std::ranges::lower_bound(next_agents_, fish.pursuit, {}, &Agent::id);
+        if (victim != next_agents_.end() && victim->id == fish.pursuit &&
+            victim->species == Species::puffer && victim->trait_ticks == 0) {
+            victim->trait_ticks = Agent::inflation_duration + Agent::inflation_cooldown;
+        }
     }
 }
 

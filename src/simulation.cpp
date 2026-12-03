@@ -131,16 +131,21 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         next_agents_.resize(world_.agents.size());
         player_indices_.clear();
         max_size_ = 0.0F;
+        school_paralyzed_ = false;
         for (std::size_t i = 0; i < world_.agents.size(); ++i) {
             const auto& fish = world_.agents[i];
-            max_size_ = std::max(max_size_, fish.body_size);
-            if (fish.player()) player_indices_.push_back(i);
+            max_size_ = std::max(max_size_, fish.size());
+            if (fish.player()) {
+                player_indices_.push_back(i);
+                school_paralyzed_ = school_paralyzed_ || fish.paralysis_ticks != 0;
+            }
             if (!indexed) {
                 brute_x_[i] = fish.position.x;
                 brute_y_[i] = fish.position.y;
             }
         }
     }
+    index_ink();
     plan_hunts();
     std::array<Vec2, player_limit> slots{};
     Vec2 mean_slot{};
@@ -192,6 +197,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         move_range(0, world_.agents.size(), scratch_, profile);
     }
     resolve_combat(profile);
+    update_species();
     update_food(profile);
     {
         const PhaseTimer timer(profile, Phase::population);
