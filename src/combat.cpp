@@ -125,6 +125,8 @@ void Simulation::resolve_combat(TickProfile* profile) {
                     progress_.record(Milestone::first_swarm);
                 }
                 if (fish.species == Species::leviathan) progress_.record(Milestone::victory);
+            } else {
+                world_.food.push_back({fish.position, 0, std::nullopt, true, Food::scrap_duration, 3});
             }
             deaths_.push_back({fish.id, fish.species, fish.position});
         } else if (fish.wild_health) {

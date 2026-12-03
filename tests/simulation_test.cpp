@@ -822,6 +822,46 @@ void hotspot_patrol() {
             "A replenished slot retains its original hotspot");
 }
 
+void ecology_resources() {
+    auto swimmer = fish(1, {410, 400});
+    swimmer.velocity = {214, 0};
+    auto hunter = fish(2, {315, 400}, Species::shallow_hunter);
+    hunter.pursuit = 1;
+    auto kelp = fixture({swimmer, hunter});
+    kelp.hotspots.push_back({{410, 400}, 95, Zone::twilight});
+    Simulation hidden(kelp, 73, {Backend::grid});
+    hidden.step({Vec2{750, 400}});
+    near(hidden.find_agent(1)->velocity.x, 214 * .85F, "Kelp slows the school");
+    require(hidden.find_agent(2)->pursuit == 0, "A hunter loses the school as it enters kelp");
+    hidden.step({Vec2{750, 400}});
+    require(hidden.find_agent(2)->pursuit == 0, "Kelp limits perception on later ticks too");
+
+    auto harvested = fixture({fish(1, {410, 400})});
+    harvested.hotspots = kelp.hotspots;
+    harvested.food.push_back({{410, 400}, 0, 0});
+    Simulation stock(harvested, 73, {Backend::grid});
+    stock.step();
+    require(stock.world().hotspots.front().abundance == Hotspot::full_abundance - Hotspot::harvest_cost &&
+            stock.world().food.front().cooldown_ticks > Food::respawn_ticks, "Harvest depletes richness and delays the next spawn");
+    harvested.hotspots.front().abundance = 0;
+    harvested.food.clear();
+    Simulation regrowth(harvested);
+    advance(regrowth, Hotspot::full_abundance - 1);
+    require(regrowth.world().hotspots.front().richness() < 1, "An exhausted site has not fully recovered early");
+    regrowth.step();
+    require(regrowth.world().hotspots.front().richness() == 1, "An untouched site recovers in 75 seconds");
+
+    auto leftovers = fixture({fish(1, {400, 400}), fish(2, {600, 600}, Species::shrimp)});
+    leftovers.food = {{{400, 400}, 0, {}, true, 50, 3},
+                      {{600, 600}, 0, {}, true, 50, 3}, {{100, 100}, 0, {}, true, 1, 3}};
+    Simulation scraps(leftovers, 73, {Backend::parallel, 128, 2});
+    scraps.step();
+    require(scraps.world().food.size() == 2 && scraps.world().food[0].portions == 2 &&
+            scraps.world().food[1].portions == 2 && scraps.breeding() == 5 && scraps.feeding_combo() == 1 &&
+            scraps.last_meals().size() == 1, "Player and shrimp eat scraps, and expired scraps disappear");
+    require(scraps.world().food.front().position.y > 400, "Scraps sink before expiring");
+}
+
 void victory_and_continuation() {
     auto boss = fish(7, {320, 858}, Species::leviathan, 19);
     boss.wild_health = 0.55F;
@@ -911,6 +951,7 @@ constexpr std::array tests{
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world}, Test{"bite_geometry", bite_geometry},
 };
 }  // namespace

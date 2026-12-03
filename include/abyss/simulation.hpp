@@ -139,17 +139,27 @@ struct DeathEvent {
 struct Food {
     static constexpr float radius = 4.0F;
     static constexpr unsigned respawn_ticks = 7 * 60;
+    static constexpr unsigned scrap_duration = 8 * 60;
     Vec2 position;
     unsigned cooldown_ticks = 0;
     std::optional<std::size_t> hotspot{};
-    [[nodiscard]] bool active() const noexcept { return cooldown_ticks == 0; }
+    bool scraps = false;
+    unsigned lifetime = 0;
+    unsigned portions = 0;
+    [[nodiscard]] bool active() const noexcept {
+        return scraps ? lifetime != 0 && portions != 0 : cooldown_ticks == 0;
+    }
     bool operator==(const Food&) const = default;
 };
 
 struct Hotspot {
+    static constexpr unsigned full_abundance = 75 * 60;
+    static constexpr unsigned harvest_cost = 450;
     Vec2 center;
     float radius;
     Zone zone;
+    unsigned abundance = full_abundance;
+    [[nodiscard]] float richness() const noexcept { return static_cast<float>(abundance) / full_abundance; }
     bool operator==(const Hotspot&) const = default;
 };
 
@@ -235,6 +245,7 @@ public:
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
     [[nodiscard]] float spread() const noexcept { return static_cast<float>(spread_ticks_) / spread_transition; }
     [[nodiscard]] float forage_radius() const noexcept { return 66.0F * effects_.perception * (1 + .6F * spread()); }
+    [[nodiscard]] bool kelp_at(Vec2 center) const noexcept;
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
     [[nodiscard]] float growth() const noexcept { return growth_; }
@@ -266,7 +277,8 @@ private:
         std::vector<std::uint8_t> broad_mask;
         TickProfile profile;
     };
-    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order, WorkerScratch& scratch,
+    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order,
+                                   std::optional<std::size_t>& scrap_claim, WorkerScratch& scratch,
                                    TickProfile* profile) const;
     void plan_hunts();
     void index_ink();
@@ -291,8 +303,13 @@ private:
     std::vector<std::size_t> player_indices_;
     std::vector<std::size_t> pack_hunters_;
     std::vector<HuntOrder> hunt_orders_;
+    std::vector<std::size_t> scrap_slots_;
+    std::vector<std::optional<std::size_t>> scrap_claims_;
+    std::vector<bool> shrimp_feeding_;
     std::vector<std::size_t> ink_cover_;
     bool school_paralyzed_ = false;
+    bool school_in_kelp_ = false;
+    bool entered_kelp_ = false;
     std::vector<float> brute_x_;
     std::vector<float> brute_y_;
     WorkerScratch scratch_;

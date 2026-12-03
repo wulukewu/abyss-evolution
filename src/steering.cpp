@@ -64,7 +64,8 @@ Candidates brute_nearby(std::span<const float> x, std::span<const float> y, Vec2
 
 }  // namespace
 
-Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order, WorkerScratch& scratch,
+Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order,
+                             std::optional<std::size_t>& scrap_claim, WorkerScratch& scratch,
                              TickProfile* profile) const {
     const PhaseTimer steering_timer(profile, Phase::steering);
     const auto& parameters = species_parameters(agent.species);
@@ -78,11 +79,12 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
         return moved;
     }
     if (player && school_paralyzed_) speed *= .92F;
+    if (player && school_in_kelp_) speed *= .85F;
     const auto tuning = predator_tuning(zone_at(world_.depth_at(agent.position)));
     if (agent.attack.phase != AttackPhase::idle && agent.sated_ticks == 0) {
         if (agent.attack.phase == AttackPhase::windup && agent.pursuit != 0) {
             const auto* pursuit = find_agent(agent.pursuit);
-            if (!pursuit || !visible_to(*pursuit, agent.position)) {
+            if (!pursuit || (pursuit->player() && entered_kelp_) || !visible_to(*pursuit, agent.position)) {
                 moved.attack = {AttackPhase::recovery, lunge_recovery + 1};
             }
         }
@@ -245,6 +247,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             if (agent.species == Species::angler &&
                 length_squared(other.position - angler_lure(agent)) > 64.0 * 64.0) continue;
             if (other.player()) {
+                const float limit = pursuit_radius * (school_in_kelp_ ? .35F : 1.0F);
+                if (entered_kelp_ || distance >= static_cast<double>(limit) * limit) continue;
                 if (other.size() >= agent.size()) continue;
                 const float guard_radius = 60.0F + other.body_size * 2.7F;
                 unsigned guards = 0;
@@ -353,6 +357,18 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 return spot.zone == Zone::midnight && length_squared(spot.center - agent.position) <
                     spot.radius * spot.radius * .36;
             });
+        }
+        if (agent.species == Species::shrimp && !threat) {
+            double nearest = 82.0 * 82.0;
+            for (const auto slot : scrap_slots_) {
+                const auto offset = world_.food[slot].position - agent.position;
+                if (std::abs(offset.x) >= 82.0F) continue;
+                const auto distance = length_squared(offset);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                scrap_claim = slot;
+            }
+            if (scrap_claim) desired = limited((world_.food[*scrap_claim].position - agent.position) * 2.7F, speed);
         }
     }
 

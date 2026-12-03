@@ -34,7 +34,8 @@ void Simulation::plan_hunts() {
         if (hunt_orders_[i].leader || leader.pursuit == 0) continue;
         const Agent* target = find_agent(leader.pursuit);
         if (!target || !target->player() || target->size() >= leader.size() || !visible_to(*target, leader.position)) continue;
-        const float reach = species_parameters(leader.species).perception;
+        if (entered_kelp_) continue;
+        const float reach = species_parameters(leader.species).perception * (school_in_kelp_ ? .35F : 1.0F);
         if (length_squared(target->position - leader.position) > reach * reach) continue;
         const auto limit = predator_tuning(zone_at(world_.depth_at(leader.position))).pack_limit;
         unsigned flank = 1;
@@ -72,6 +73,12 @@ bool Simulation::visible_to(const Agent& target, Vec2 observer) const {
     const auto cover = ink_cover_[index];
     return cover == world_.ink.size() ||
            length_squared(observer - world_.ink[cover].center) <= InkCloud::radius * InkCloud::radius;
+}
+
+bool Simulation::kelp_at(Vec2 center) const noexcept {
+    return std::ranges::any_of(world_.hotspots, [&](const Hotspot& spot) {
+        return spot.zone == Zone::twilight && length_squared(center - spot.center) <= spot.radius * spot.radius;
+    });
 }
 
 void Simulation::update_species() {

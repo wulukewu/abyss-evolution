@@ -21,6 +21,7 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     }
     for (const auto& spot : world_.hotspots) {
         if (!is_finite(spot.center) || !std::isfinite(spot.radius) || spot.radius <= 0 ||
+            spot.abundance > Hotspot::full_abundance ||
             spot.center.x - spot.radius < 0 || spot.center.x + spot.radius > world_.size.x ||
             spot.center.y - spot.radius < 0 || spot.center.y + spot.radius > world_.size.y ||
             zone_at(world_.depth_at({spot.center.x, spot.center.y - spot.radius})) != spot.zone ||
@@ -106,6 +107,9 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     deaths_.clear();
     birth_.reset();
     const Vec2 center = school_center();
+    const bool in_kelp = kelp_at(center);
+    entered_kelp_ = in_kelp && !school_in_kelp_;
+    school_in_kelp_ = in_kelp;
     Vec2 target = input.target && is_finite(*input.target) ? *input.target : center;
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
@@ -146,6 +150,11 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         }
     }
     index_ink();
+    scrap_slots_.clear();
+    for (std::size_t i = 0; i < world_.food.size(); ++i) {
+        if (world_.food[i].scraps && world_.food[i].active()) scrap_slots_.push_back(i);
+    }
+    scrap_claims_.assign(world_.agents.size(), std::nullopt);
     plan_hunts();
     std::array<Vec2, player_limit> slots{};
     Vec2 mean_slot{};
@@ -171,7 +180,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
                 offset = slots[static_cast<std::size_t>(player_index - player_indices_.begin())] - mean_slot;
                 ++player_index;
             }
-            next_agents_[i] = move_agent(world_.agents[i], target, offset, hunt_orders_[i], local, detail);
+            next_agents_[i] = move_agent(world_.agents[i], target, offset, hunt_orders_[i], scrap_claims_[i], local, detail);
         }
     };
     if (pool_) {
