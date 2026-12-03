@@ -18,7 +18,9 @@ target_compile_features(abyss_core PUBLIC cxx_std_20)
 # Separate multiply/add rounding is part of the sequential reference.
 # Use the same policy for callers that compute simulation inputs or use inline math.
 target_compile_options(abyss_core PUBLIC
-    $<$<COMPILE_LANG_AND_ID:CXX,AppleClang,Clang,GNU>:-ffp-contract=off>)
+    $<$<COMPILE_LANG_AND_ID:CXX,AppleClang,Clang,GNU>:-ffp-contract=off>
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/fp:precise>
+    $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
 
 include(CTest)
 add_executable(abyss_benchmark benchmarks/benchmark.cpp)
@@ -87,10 +89,22 @@ if(ABYSS_BUILD_GAME)
     )
     FetchContent_MakeAvailable(raylib)
 
-    enable_language(ASM)
+    if(WIN32)
+        enable_language(RC)
+    else()
+        enable_language(ASM)
+    endif()
     include(cmake/EmbedAssets.cmake)
     add_executable(abyss src/main.cpp src/renderer.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
         src/feedback.cpp src/audio.cpp "${embedded_source}")
+    if(WIN32)
+        target_sources(abyss PRIVATE cmake/abyss.manifest src/embedded_resource.cpp)
+        if(MSVC)
+            # Keep the shared argc/argv main while linking as a GUI application.
+            set_target_properties(abyss PROPERTIES WIN32_EXECUTABLE TRUE)
+            target_link_options(abyss PRIVATE /ENTRY:mainCRTStartup)
+        endif()
+    endif()
     target_include_directories(abyss PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(abyss PRIVATE abyss_core raylib)
 endif()

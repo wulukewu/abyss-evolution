@@ -9,26 +9,20 @@ namespace {
 
 struct Clip {
     const char* format;
-    const unsigned char* bytes;
-    int size;
+    std::span<const unsigned char> (*bytes)();
     float volume;
 };
 
-template <std::size_t N>
-constexpr Clip clip(const char* format, const unsigned char (&bytes)[N], float volume) {
-    return {format, bytes, static_cast<int>(N), volume};
-}
-
 using namespace assets;
-constexpr std::array tracks{
-    clip(".wav", abyss_aquaria, 0.36F), clip(".mp3", abyss_dark_fog, 0.27F),
-    clip(".ogg", abyss_caverns, 0.31F), clip(".ogg", abyss_last_one, 0.30F),
+constexpr Clip tracks[]{
+    {".wav", abyss_aquaria, 0.36F}, {".mp3", abyss_dark_fog, 0.27F},
+    {".ogg", abyss_caverns, 0.31F}, {".ogg", abyss_last_one, 0.30F},
 };
-constexpr std::array effects{
-    clip(".ogg", abyss_pop, 0.30F), clip(".ogg", abyss_low_thud, 0.63F),
-    clip(".ogg", abyss_shine, 0.58F), clip(".wav", abyss_roar, 0.50F),
-    clip(".ogg", abyss_burst, 0.37F), clip(".wav", abyss_birth, 0.43F),
-    clip(".ogg", abyss_win, 0.65F), clip(".ogg", abyss_lose, 0.60F),
+constexpr Clip effects[]{
+    {".ogg", abyss_pop, 0.30F}, {".ogg", abyss_low_thud, 0.63F},
+    {".ogg", abyss_shine, 0.58F}, {".wav", abyss_roar, 0.50F},
+    {".ogg", abyss_burst, 0.37F}, {".wav", abyss_birth, 0.43F},
+    {".ogg", abyss_win, 0.65F}, {".ogg", abyss_lose, 0.60F},
 };
 
 }  // namespace
@@ -39,14 +33,16 @@ GameAudio::GameAudio(bool enabled) {
     ready_ = IsAudioDeviceReady();
     if (!ready_) return;
 
-    for (std::size_t i = 0; i < tracks.size(); ++i) {
+    for (std::size_t i = 0; i < std::size(tracks); ++i) {
         const auto& asset = tracks[i];
-        music_[i] = LoadMusicStreamFromMemory(asset.format, asset.bytes, asset.size);
+        const auto bytes = asset.bytes();
+        music_[i] = LoadMusicStreamFromMemory(asset.format, bytes.data(), static_cast<int>(bytes.size()));
         music_[i].looping = true;
     }
-    for (std::size_t i = 0; i < effects.size(); ++i) {
+    for (std::size_t i = 0; i < std::size(effects); ++i) {
         const auto& asset = effects[i];
-        const Wave wave = LoadWaveFromMemory(asset.format, asset.bytes, asset.size);
+        const auto bytes = asset.bytes();
+        const Wave wave = LoadWaveFromMemory(asset.format, bytes.data(), static_cast<int>(bytes.size()));
         if (!IsWaveValid(wave)) continue;
         sounds_[i] = LoadSoundFromWave(wave);
         UnloadWave(wave);
@@ -82,7 +78,7 @@ void GameAudio::update(const Simulation& run, float seconds) {
         std::any_of(run.world().agents.begin(), run.world().agents.end(), [&](const Agent& fish) {
             return fish.species == Species::leviathan && length_squared(fish.position - center) < range * range;
         });
-    if (near_boss_) active = tracks.size() - 1;
+    if (near_boss_) active = std::size(tracks) - 1;
     for (std::size_t i = 0; i < music_.size(); ++i) {
         const auto music = music_[i];
         if (!IsMusicValid(music)) continue;

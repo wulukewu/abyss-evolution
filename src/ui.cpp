@@ -210,7 +210,8 @@ UiFont::UiFont() {
         font.baseSize = size;
         font.glyphCount = static_cast<int>(ascii.size());
         font.glyphPadding = 4;
-        font.glyphs = LoadFontData(assets::abyss_font, sizeof(assets::abyss_font), size,
+        const auto bytes = assets::abyss_font();
+        font.glyphs = LoadFontData(bytes.data(), static_cast<int>(bytes.size()), size,
                                    ascii.data(), font.glyphCount, FONT_DEFAULT);
         if (!font.glyphs) return font;
         const auto image = GenImageFontAtlas(font.glyphs, &font.recs, font.glyphCount,

@@ -1,17 +1,33 @@
-# The assembler copies the original bytes directly; no generated megabytes of C literals.
-set(embedded_source "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.S")
+# Copy the original bytes with the platform assembler or Windows resource compiler.
 set(embedded_assembly "")
-set(embedded_declarations "#pragma once\n\nnamespace abyss::assets {\n")
+set(embedded_resources "")
+set(embedded_declarations "#pragma once\n\n#include <span>\n\nnamespace abyss::assets {\n")
 set(embedded_inputs "")
+set(embedded_id 100)
+if(WIN32)
+    string(APPEND embedded_declarations "std::span<const unsigned char> embedded_resource(int id);\n")
+endif()
 
 macro(embed_asset name relative_path)
     set(asset_path "${CMAKE_CURRENT_SOURCE_DIR}/assets/${relative_path}")
     file(SIZE "${asset_path}" asset_size)
+    if(asset_size GREATER 2147483647)
+        message(FATAL_ERROR "Asset exceeds the raylib memory loader size limit: ${asset_path}")
+    endif()
     list(APPEND embedded_inputs "${asset_path}")
-    string(APPEND embedded_assembly
-        ".balign 16\n.globl ASSET(abyss_${name})\nASSET(abyss_${name}):\n.incbin \"${asset_path}\"\n")
+    if(WIN32)
+        math(EXPR embedded_id "${embedded_id} + 1")
+        string(APPEND embedded_resources "${embedded_id} RCDATA \"${asset_path}\"\n")
+        set(asset_bytes "embedded_resource(${embedded_id})")
+    else()
+        string(APPEND embedded_assembly
+            ".balign 16\n.globl ASSET(abyss_bytes_${name})\nASSET(abyss_bytes_${name}):\n.incbin \"${asset_path}\"\n")
+        string(APPEND embedded_declarations
+            "extern \"C\" const unsigned char abyss_bytes_${name}[${asset_size}];\n")
+        set(asset_bytes "abyss_bytes_${name}")
+    endif()
     string(APPEND embedded_declarations
-        "extern \"C\" const unsigned char abyss_${name}[${asset_size}];\n")
+        "inline std::span<const unsigned char> abyss_${name}() { return ${asset_bytes}; }\n")
 endmacro()
 
 embed_asset(font fonts/Inter.ttf)
@@ -30,8 +46,12 @@ embed_asset(win audio/win.ogg)
 embed_asset(lose audio/lose.ogg)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${embedded_inputs})
-set_source_files_properties("${embedded_source}" PROPERTIES OBJECT_DEPENDS "${embedded_inputs}")
-file(GENERATE OUTPUT "${embedded_source}" CONTENT
+if(WIN32)
+    set(embedded_source "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.rc")
+    file(GENERATE OUTPUT "${embedded_source}" CONTENT "${embedded_resources}")
+else()
+    set(embedded_source "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.S")
+    file(GENERATE OUTPUT "${embedded_source}" CONTENT
 "#ifdef __APPLE__
 #define ASSET(name) _##name
 .section __TEXT,__const
@@ -44,5 +64,7 @@ ${embedded_assembly}
 .section .note.GNU-stack,\"\",%progbits
 #endif
 ")
+endif()
+set_source_files_properties("${embedded_source}" PROPERTIES OBJECT_DEPENDS "${embedded_inputs}")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.hpp"
     CONTENT "${embedded_declarations}}  // namespace abyss::assets\n")
