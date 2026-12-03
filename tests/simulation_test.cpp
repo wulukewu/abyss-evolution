@@ -479,7 +479,7 @@ void school_spacing() {
                 world.agents.push_back(fish(i + 1, {1000.0F + static_cast<float>(i % 7),
                                                     500.0F + static_cast<float>(i / 7)}));
             }
-            if (grown) world.food.resize(1500, {{1000, 500}});
+            if (grown) world.food.resize(3000, {{1000, 500}});
             Simulation run(world, 73, {Backend::grid});
             run.step({Vec2{1000, 500}});
             constexpr Vec2 cursor{1100, 600};
@@ -525,7 +525,7 @@ void wild_wall_turns() {
 void trait_effects() {
     std::array<unsigned, 5> seen{};
     for (unsigned seed = 0; seed < 32; ++seed) {
-        Simulation run(feast(1500), seed);
+        Simulation run(feast(3000), seed);
         run.step();
         while (!run.evolution_options().empty()) {
             const auto options = run.evolution_options();
@@ -587,6 +587,67 @@ void wildlife_replenishment() {
         require(counts[i] > 0 && counts[i] <= species_parameters(static_cast<Species>(i)).maximum,
             "Every eligible depleted species replenishes within its cap");
     }
+}
+
+void hotspot_layout() {
+    const Simulation first(73), repeat(73), different(74);
+    const auto& world = first.world();
+    require(world.hotspots == repeat.world().hotspots && world.hotspots != different.world().hotspots &&
+            first.same_state(repeat) && first.digest() == repeat.digest(), "The ocean layout is seeded");
+    const auto inside = [](Vec2 point, const Hotspot& spot) {
+        return length_squared(point - spot.center) <= spot.radius * spot.radius;
+    };
+    for (const auto zone : {Zone::sunlight, Zone::twilight, Zone::midnight}) {
+        const auto sites = std::ranges::count(world.hotspots, zone, &Hotspot::zone);
+        require(sites == 4, "Four seeded landmarks for each depth band");
+        unsigned total = 0, clustered = 0, anchored_prey = 0, anchored_predators = 0;
+        for (const auto& food : world.food) {
+            if (zone_at(world.depth_at(food.position)) != zone) continue;
+            ++total;
+            if (std::ranges::any_of(world.hotspots, [&](const Hotspot& spot) { return inside(food.position, spot); })) {
+                ++clustered;
+            }
+            if (food.hotspot) {
+                const auto& site = world.hotspots.at(*food.hotspot);
+                require(site.zone == zone && inside(food.position, site), "Plankton begins inside its assigned site");
+            }
+        }
+        require(clustered * 10 >= total * 4 && clustered * 10 <= total * 6,
+                "Actual plankton density is concentrated without emptying the open ocean");
+        for (const auto& fish : world.agents) {
+            if (!fish.hotspot) continue;
+            const auto& site = world.hotspots.at(*fish.hotspot);
+            if (site.zone != zone) continue;
+            const auto& species = species_parameters(fish.species);
+            require(species.habitat == site.zone && inside(fish.position, site), "Wildlife begins inside its anchor");
+            if (species.diet == Diet::peaceful) ++anchored_prey;
+            else ++anchored_predators;
+        }
+        require(anchored_predators >= static_cast<unsigned>(sites), "Every tier has predators linked to hotspots");
+        if (zone != Zone::midnight) require(anchored_prey >= 40, "Small prey cluster in the shallower tiers");
+    }
+}
+
+void hotspot_patrol() {
+    auto world = fixture({fish(1, {100, 770}), fish(2, {690, 170}, Species::shallow_hunter)});
+    world.hotspots.push_back({{420, 113}, 90, Zone::sunlight});
+    world.agents[1].hotspot = 0;
+    world.food.push_back({{423, 108}, 1, 0});
+    Simulation run(world, 73, {Backend::grid});
+    Simulation parallel(world, 73, {Backend::parallel, 128, 2});
+    const auto distance = [&] { return length_squared(run.find_agent(2)->position - world.hotspots[0].center); };
+    const auto initial = distance();
+    for (unsigned i = 0; i < 180; ++i) {
+        run.step();
+        parallel.step();
+        require(run.same_state(parallel) && run.digest() == parallel.digest(), "Worker patrol reproduces exact state");
+    }
+    require(distance() < initial && run.find_agent(2)->hotspot == 0 &&
+            run.find_agent(2)->motion == Motion::cruise, "A non-pursuing predator returns to its patrol anchor");
+    const auto& food = run.world().food.front();
+    require(food.active() && food.hotspot == 0 &&
+            length_squared(food.position - world.hotspots[0].center) <= 90 * 90,
+            "A replenished slot retains its original hotspot");
 }
 
 void victory_and_continuation() {
@@ -673,7 +734,8 @@ constexpr std::array tests{
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
-    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"hotspot_layout", hotspot_layout},
+    Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world}, Test{"bite_geometry", bite_geometry},
 };
 }  // namespace

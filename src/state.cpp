@@ -52,14 +52,18 @@ std::uint64_t Simulation::digest() const {
     for (auto upgrade : offer_) out.add(upgrade);
     out.fields(effects_.speed, effects_.breeding_gain, effects_.perception, effects_.counter_damage,
         effects_.sprint_capacity);
+    out.add(world_.hotspots.size());
+    for (const auto& spot : world_.hotspots) out.fields(spot.center, spot.radius, spot.zone);
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
                    fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth,
-                   fish.sated_ticks, fish.meal_position, fish.motion);
+                   fish.sated_ticks, fish.meal_position, fish.motion, fish.hotspot.has_value(), fish.hotspot.value_or(0));
     }
     out.add(world_.food.size());
-    for (const auto& food : world_.food) out.fields(food.position, food.cooldown_ticks);
+    for (const auto& food : world_.food) {
+        out.fields(food.position, food.cooldown_ticks, food.hotspot.has_value(), food.hotspot.value_or(0));
+    }
     out.add(bites_.size());
     for (const auto& bite : bites_) out.fields(bite.attacker, bite.victim, bite.damage, bite.position, bite.lethal);
     out.add(meals_.size());

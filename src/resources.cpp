@@ -21,7 +21,10 @@ void Simulation::update_food(TickProfile* profile) {
     const float padding = reach + 1.0F;
     for (auto& food : world_.food) {
         if (!food.active()) {
-            if (--food.cooldown_ticks == 0) food.position = sample_in(zone_at(world_.depth_at(food.position)));
+            if (--food.cooldown_ticks == 0) {
+                food.position = food.hotspot ? sample_hotspot(*food.hotspot)
+                                            : sample_in(zone_at(world_.depth_at(food.position)));
+            }
             continue;
         }
         if (food.position.x < low.x - padding || food.position.x > high.x + padding ||

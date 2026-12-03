@@ -68,7 +68,7 @@ void draw_guide(const UiFont& font, float time) {
     }};
     constexpr std::array titles{"Swim together", "Read the food chain", "Feed and evolve", "Take on the Leviathan"};
     constexpr std::array notes{
-        "Move the mouse to lead the whole school.\nHold Space to sprint; release to recharge.",
+        "Move the mouse. Hold Space to sprint.\nSprint through yellow prey for 3x damage.",
         "Green: swallow. Yellow: gang up. Red: flee.\nA pulsing red fish is chasing your school.",
         "Eat to fill Next fish and breed. Chain meals to\nlevel up faster and unlock larger prey.",
         "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",

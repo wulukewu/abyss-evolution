@@ -37,6 +37,8 @@ constexpr std::array replenishable{Species::shoal, Species::shrimp, Species::puf
 constexpr std::array bands{Zone::sunlight, Zone::twilight, Zone::midnight};
 constexpr Vec2 ocean_size{20000, 16000};
 constexpr Vec2 nursery{1170, 440};
+constexpr float tau = 6.28318530718F;
+constexpr unsigned sites_per_zone = 4;
 
 bool near_nursery(const World& world, Species species, Vec2 position, float clearance) {
     const auto& parameters = species_parameters(species);
@@ -48,6 +50,36 @@ bool near_nursery(const World& world, Species species, Vec2 position, float clea
 float sample(std::mt19937& random) {
     // Use the upper 24 bits, exactly representable in a float on supported toolchains.
     return static_cast<float>(random() >> 8) * 0x1p-24F;
+}
+
+std::vector<Hotspot> make_hotspots(unsigned seed) {
+    // Independent from the ecology draws, so layout generation cannot change their order.
+    std::mt19937 layout(seed ^ 0xba7e501u);
+    std::vector<Hotspot> sites;
+    sites.reserve(bands.size() * sites_per_zone);
+    for (const auto zone : bands) {
+        const auto& band = zones[static_cast<std::size_t>(zone)];
+        for (unsigned i = 0; i < sites_per_zone; ++i) {
+            const float x = ocean_size.x * (i * .25F + .075F + .09F * sample(layout));
+            const float y = ocean_size.y * std::lerp(band.top, band.bottom, .24F + .52F * sample(layout));
+            const float radius = 540.0F + 140.0F * sample(layout);
+            // One reef follows the opening eastward route without moving the nursery.
+            const bool first_reef = zone == Zone::sunlight && i == 0;
+            sites.push_back({first_reef ? Vec2{2200.0F + (x - 2400.0F) * .10F, 1020.0F + (y - 2000.0F) * .07F}
+                                        : Vec2{x, y}, radius, zone});
+        }
+    }
+    return sites;
+}
+
+Vec2 scatter(const Hotspot& spot, float radius_fraction, std::mt19937& generator) {
+    const float angle = tau * sample(generator);
+    const float radius = spot.radius * radius_fraction * std::sqrt(sample(generator));
+    return spot.center + Vec2{std::cos(angle), std::sin(angle)} * radius;
+}
+
+bool on_nursery_shelf(Vec2 point) {
+    return point.x < nursery.x + 590.0F && point.y < ocean_size.y * .30F;
 }
 
 }  // namespace
@@ -70,20 +102,32 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
                                    {2, Species::player, {1160, 461}},
                                    {3, Species::player, {1160, 419}}},
                        {}, true, 0.0F, nursery}, seed, execution) {
-    constexpr float tau = 6.28318530718F;
+    world_.hotspots = make_hotspots(seed);
+    std::mt19937 site_random(seed ^ 0x0cea4u);
+    std::mt19937 food_random(seed ^ 0xf00dc3u);
     for (auto species : replenishable) {
         const auto& parameters = species_parameters(species);
         const std::size_t group = parameters.schooling == Schooling::swarm ? 10 :
                                   parameters.schooling == Schooling::shoal ? 6 : 1;
         for (std::size_t i = 0; i < parameters.maximum; i += group) {
-            Vec2 center = sample_spawn(species);
+            auto hotspot = spawn_hotspot(species, i / group);
+            Vec2 center = sample_spawn(species, std::nullopt);
             while (near_nursery(world_, species, center, nursery_radius + 40.0F)) {
-                center = sample_spawn(species);
+                center = sample_spawn(species, std::nullopt);
+            }
+            // The nursery shelf keeps an ambient ecosystem and a lower-density descent route.
+            if (on_nursery_shelf(center)) hotspot.reset();
+            if (hotspot) {
+                const auto& site = world_.hotspots[*hotspot];
+                center = scatter(site, .88F, site_random);
+                while (near_nursery(world_, species, center, nursery_radius + 40.0F)) {
+                    center = scatter(site, .88F, site_random);
+                }
             }
             const float direction = sample(random_) * tau;
             for (std::size_t member = 0; member < group && i + member < parameters.maximum; ++member) {
                 const Vec2 offset{(sample(random_) - 0.5F) * 52.0F, (sample(random_) - 0.5F) * 44.0F};
-                add_wild(species, center + offset, direction);
+                add_wild(species, center + offset, direction, hotspot);
             }
         }
     }
@@ -92,7 +136,17 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
     world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
     constexpr std::array food_totals{1600u, 2350u, 2800u};
     for (std::size_t i = 0; i < bands.size(); ++i) {
-        while (world_.food.size() < food_totals[i]) world_.food.push_back({sample_in(bands[i])});
+        const auto first = world_.food.size();
+        while (world_.food.size() < food_totals[i]) {
+            const auto offset = world_.food.size() - first;
+            const auto ambient = sample_in(bands[i]);
+            if (offset % 2 == 0 && !on_nursery_shelf(ambient)) {
+                const auto site = i * sites_per_zone + (offset / 2) % sites_per_zone;
+                world_.food.push_back({scatter(world_.hotspots[site], 1, food_random), 0, site});
+            } else {
+                world_.food.push_back({ambient});
+            }
+        }
     }
     if (world_.agents.size() > execution_.population_limit) throw std::invalid_argument("Normal world exceeds limit");
 }
@@ -103,14 +157,35 @@ Vec2 Simulation::sample_in(Zone zone) {
             world_.size.y * std::lerp(band.top, band.bottom, std::lerp(0.03F, 0.97F, sample(random_)))};
 }
 
-Vec2 Simulation::sample_spawn(Species species) {
+Vec2 Simulation::sample_hotspot(std::size_t index, float radius_fraction) {
+    return scatter(world_.hotspots[index], radius_fraction, random_);
+}
+
+std::optional<std::size_t> Simulation::spawn_hotspot(Species species, std::size_t ordinal) const noexcept {
+    const auto& parameters = species_parameters(species);
+    const unsigned stride = parameters.diet == Diet::peaceful ? 4 : 3;
+    if (ordinal % stride != 1) return std::nullopt;
+    const auto zone = parameters.habitat;
+    const auto count = static_cast<std::size_t>(std::ranges::count(world_.hotspots, zone, &Hotspot::zone));
+    if (count == 0) return std::nullopt;
+    auto remaining = (ordinal / stride) % count;
+    for (std::size_t i = 0; i < world_.hotspots.size(); ++i) {
+        if (world_.hotspots[i].zone != zone) continue;
+        if (remaining == 0) return i;
+        --remaining;
+    }
+    return std::nullopt;
+}
+
+Vec2 Simulation::sample_spawn(Species species, std::optional<std::size_t> hotspot) {
+    if (hotspot) return sample_hotspot(*hotspot, .88F);
     const auto& parameters = species_parameters(species);
     Vec2 position = sample_in(parameters.habitat);
     position.y = std::lerp(position.y, world_.size.y * parameters.preferred_depth, 0.25F);
     return position;
 }
 
-void Simulation::add_wild(Species species, Vec2 position, float direction) {
+void Simulation::add_wild(Species species, Vec2 position, float direction, std::optional<std::size_t> hotspot) {
     const auto& parameters = species_parameters(species);
     const auto& band = zone_parameters(parameters.habitat);
     position.x = std::clamp(position.x, 0.0F, world_.size.x);
@@ -119,11 +194,11 @@ void Simulation::add_wild(Species species, Vec2 position, float direction) {
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
         heading * (parameters.speed * 0.45F), parameters.size, heading,
         species == Species::leviathan ? 420.0F : 0.85F * parameters.size, 0, world_.depth_at(position)});
+    world_.agents.back().hotspot = hotspot;
 }
 
 void Simulation::replenish_population() {
     if (game_over()) return;
-    constexpr float tau = 6.28318530718F;
     constexpr double clearance_squared = 275.0 * 275.0;
     std::array<std::size_t, species_table.size()> counts{};
     std::array<Vec2, player_limit> school{};
@@ -140,13 +215,16 @@ void Simulation::replenish_population() {
         while (count < limit && world_.agents.size() < execution_.population_limit &&
                next_id_ <= std::numeric_limits<AgentId>::max()) {
             bool placed = false;
+            const auto preferred = spawn_hotspot(species, static_cast<std::size_t>(next_id_));
             for (unsigned attempt = 0; attempt < 8; ++attempt) {
-                const Vec2 point = sample_spawn(species);
+                // Allow ambient fallback if the school blocks the preferred site.
+                const auto hotspot = attempt < 4 ? preferred : std::nullopt;
+                const Vec2 point = sample_spawn(species, hotspot);
                 if (tick_ <= nursery_ticks && near_nursery(world_, species, point, nursery_radius + 40.0F)) continue;
                 if (std::ranges::any_of(std::span(school).first(players), [&](Vec2 fish) {
                         return length_squared(point - fish) < clearance_squared;
                     })) continue;
-                add_wild(species, point, sample(random_) * tau);
+                add_wild(species, point, sample(random_) * tau, hotspot);
                 ++count;
                 placed = true;
                 break;

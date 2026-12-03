@@ -18,12 +18,28 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
         world_.agents.size() > execution_.population_limit) {
         throw std::invalid_argument("Invalid world");
     }
+    for (const auto& spot : world_.hotspots) {
+        if (!is_finite(spot.center) || !std::isfinite(spot.radius) || spot.radius <= 0 ||
+            spot.center.x - spot.radius < 0 || spot.center.x + spot.radius > world_.size.x ||
+            spot.center.y - spot.radius < 0 || spot.center.y + spot.radius > world_.size.y ||
+            zone_at(world_.depth_at({spot.center.x, spot.center.y - spot.radius})) != spot.zone ||
+            zone_at(world_.depth_at({spot.center.x, spot.center.y + spot.radius})) != spot.zone) {
+            throw std::invalid_argument("Invalid hotspot");
+        }
+    }
+    for (const auto& food : world_.food) {
+        if (food.hotspot && *food.hotspot >= world_.hotspots.size()) throw std::invalid_argument("Invalid food hotspot");
+    }
     std::ranges::sort(world_.agents, {}, &Agent::id);
     unsigned bosses = 0;
     for (auto& agent : world_.agents) {
         if (agent.id < next_id_ || !is_finite(agent.position) || !is_finite(agent.velocity) ||
             !is_finite(agent.facing) || !std::isfinite(agent.body_size) || agent.body_size <= 0) {
             throw std::invalid_argument("Invalid agent");
+        }
+        if (agent.hotspot && (*agent.hotspot >= world_.hotspots.size() || agent.player() ||
+            world_.hotspots[*agent.hotspot].zone != species_parameters(agent.species).habitat)) {
+            throw std::invalid_argument("Invalid agent hotspot");
         }
         next_id_ = static_cast<std::uint64_t>(agent.id) + 1;
         if (agent.player()) {

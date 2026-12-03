@@ -85,7 +85,7 @@ public:
             }
         }
 
-        const Zone hunting_band = run.level() <= 3 ? Zone::sunlight : run.level() <= 5 ? Zone::twilight
+        const Zone hunting_band = run.level() <= 2 ? Zone::sunlight : run.level() <= 5 ? Zone::twilight
                                                                                       : Zone::midnight;
         const auto& band = zone_parameters(hunting_band);
         const float size = run.body_size();

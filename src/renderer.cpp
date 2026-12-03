@@ -1,6 +1,7 @@
 #include "renderer.hpp"
 
 #include "creatures.hpp"
+#include "landmarks.hpp"
 
 #include <rlgl.h>
 
@@ -395,6 +396,7 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     BeginMode2D(camera);
     draw_water_marks(view, light, state.time);
     draw_boundaries(world, view, light, state.time);
+    draw_landmarks(world, view, state.time);
     draw_food(world, view, light);
     Threats threats{};
     bool pursued = false;
@@ -403,6 +405,7 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     EndMode2D();
     draw_pressure(pursued, state);
     if (!run.game_over()) {
+        draw_landmark_marker(font, world, center, camera, view, hud_bounds(run));
         draw_threats(threats, camera, state.time, hud_bounds(run));
         draw_hud(font, run, pulse, depth);
     }

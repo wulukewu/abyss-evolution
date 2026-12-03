@@ -67,6 +67,7 @@ struct Agent {
     unsigned sated_ticks = 0;
     Vec2 meal_position{};
     Motion motion = Motion::cruise;
+    std::optional<std::size_t> hotspot{};
 
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
@@ -103,8 +104,16 @@ struct Food {
     static constexpr unsigned respawn_ticks = 7 * 60;
     Vec2 position;
     unsigned cooldown_ticks = 0;
+    std::optional<std::size_t> hotspot{};
     [[nodiscard]] bool active() const noexcept { return cooldown_ticks == 0; }
     bool operator==(const Food&) const = default;
+};
+
+struct Hotspot {
+    Vec2 center;
+    float radius;
+    Zone zone;
+    bool operator==(const Hotspot&) const = default;
 };
 
 struct World {
@@ -114,6 +123,7 @@ struct World {
     bool replenish_npcs = false;
     float breeding = 0.0F;
     std::optional<Vec2> nursery;
+    std::vector<Hotspot> hotspots{};
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
 };
@@ -209,8 +219,10 @@ private:
     void update_evolution();
     void update_progress() noexcept;
     [[nodiscard]] Vec2 sample_in(Zone zone);
-    [[nodiscard]] Vec2 sample_spawn(Species species);
-    void add_wild(Species species, Vec2 position, float direction);
+    [[nodiscard]] Vec2 sample_hotspot(std::size_t hotspot, float radius_fraction = 1.0F);
+    [[nodiscard]] std::optional<std::size_t> spawn_hotspot(Species species, std::size_t ordinal) const noexcept;
+    [[nodiscard]] Vec2 sample_spawn(Species species, std::optional<std::size_t> hotspot);
+    void add_wild(Species species, Vec2 position, float direction, std::optional<std::size_t> hotspot = {});
 
     World world_;
     Execution execution_;
