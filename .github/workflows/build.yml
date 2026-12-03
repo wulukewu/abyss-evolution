@@ -9,9 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  linux-headless:
-    name: Linux headless
+  linux-shards:
+    name: Linux headless Release (${{ matrix.suite }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [core, normal_playthrough, alternate_playthrough]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -23,10 +27,27 @@ jobs:
           cmake --version
           ninja --version
       - name: Configure, build and test
+        env:
+          SUITE: ${{ matrix.suite }}
         run: |
-          cmake --preset headless-debug
-          cmake --build --preset headless-debug
-          ctest --preset headless-debug
+          cmake --preset headless-release
+          cmake --build --preset headless-release --parallel 2
+          if [ "$SUITE" = core ]; then
+            ctest --preset headless-release -LE '^playthrough$' -j 2
+          else
+            ctest --preset headless-release -R "^${SUITE}$"
+          fi
+
+  linux-headless:
+    name: Linux headless
+    runs-on: ubuntu-24.04
+    needs: linux-shards
+    if: ${{ always() }}
+    steps:
+      - name: Require all Linux shards
+        env:
+          RESULT: ${{ needs.linux-shards.result }}
+        run: test "$RESULT" = success
 
   macos-desktop:
     name: macOS arm64 Desktop Release and core tests
@@ -46,7 +67,7 @@ jobs:
         run: |
           cmake --preset desktop-release
           cmake --build --preset desktop-release
-          ctest --preset desktop-release
+          ctest --preset desktop-release -j 3
           file build/desktop-release/abyss | grep -F arm64
           otool -L build/desktop-release/abyss
           build/desktop-release/abyss --help

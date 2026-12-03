@@ -14,7 +14,7 @@ main = accepted checkpoints. Phase 7 begins with owner/local-agent design discus
 
 - `headless-debug`、`headless-release`、`desktop-debug`、`desktop-release` 都可用 configure、build 和 test 預設組態（presets），輸出至各自的 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。展演使用 `desktop-release`，見[交付候選版](delivery/RELEASE_CANDIDATE.md)。
 - `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough`、`abyss_optimization_tests`、`abyss_benchmark` 和桌面 `abyss` 連結；只有桌面版連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
-- 持續整合（CI）設定 Ubuntu 無圖形與 arm64 macOS 桌面版建置及核心測試。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
+- 持續整合（CI）用 `headless-release` 跑 Ubuntu 完整 CTest：核心組執行 `-LE '^playthrough$' -j 2`，`normal_playthrough`、`alternate_playthrough` 各在獨立執行器跑同一份 Release 建置。三組合計覆蓋全部案例，保留原本的 `Linux headless` 檢查名稱，三組皆通過才會成功。macOS arm64 保留 `desktop-release`，以 `-j 3` 執行完整 CTest。兩條正式路線各有 2,400 秒上限，ASan／UBSan 前綴組態維持 3,600 秒。CI 不開視窗；請依 [README](../README.md#apple-silicon-macos原生建置與試玩) 進行人工驗收。
 
 Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Phase 3/3.1/4A accepted on 2026-12-01 after native macOS arm64 and Linux hosted CI passed; owner deferred personal M4 Pro retest. Phase 4 accepted on 2026-12-01 after code/evidence review, native macOS and Linux hosted CI 36/36, and owner agreement to proceed. Personal Mac detailed logs for the latest revision were not supplied. Preserve historical Phase 4 benchmark results at 1f8bc41abf88310cb1a90e1abc5c87fb2c1c0483 and revalidate all backends if gameplay changes. Phase 5/5.1 accepted with limits on 2026-12-02 after code/evidence review and native macOS/Linux hosted CI 37/37; owner authorizes proceeding while deferring additional gameplay polish. Latest personal Mac logs and Retina/fullscreen checks remain pending. Phase 6A–6C accepted as prototype baseline on 2026-12-02; owner explicitly approved merging PR #6 and deferring slides/report until redesign. Latest personal Mac detailed evidence remains pending. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
 
@@ -78,7 +78,19 @@ ctest --test-dir build/headless-tsan --no-tests=error -L '^optimization$' --outp
 | 最佳化正確性 | `ctest --preset headless-debug -L '^optimization$'` | 精確比對完整提交狀態與亂數流；測格線、邊界、重疊、動態索引、分布、診斷模式及 1／2／4／8 個工作者，含池的空批次、不均等量與失敗後續跑。 |
 | 探索性種子／策略 | `./build/headless-release/abyss_playthrough <seed> [backend [workers]]` | 記錄勝利、逾時與滅絕；探索樣本不納入預期通關的 CTest。 |
 
-GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。7A 沿用 `std::mt19937`，自行轉換到所需的浮點區間與演化候選範圍。各平台的三角函式與完整逐刻狀態可能不同；通關回歸驗遊戲結果，精確逐刻比較限同一建置。歷史實驗見 [Phase 4A](PHASE_4A.md)。
+GCC、Clang、AppleClang 的 `abyss_core` 及其 C++ 呼叫端統一使用 `-ffp-contract=off`，讓乘法與加法各自捨入，避免編譯器產生新的融合乘加（fused multiply-add, FMA）。不要用 `-ffast-math` 覆寫參考組態。核心沿用 `std::mt19937` 與明確的隨機值轉換，三角函式改用 `portable_math`；支援 IEEE 754 binary32／binary64、預設捨入方式。呈現層動畫可以使用平台數學函式庫。歷史實驗見 [Phase 4A](PHASE_4A.md)，跨函式庫測試詳見 [Phase 7](PHASE_7.md)。
+
+用不同工具鏈各自建置，對兩個正式種子輸出每刻已提交狀態的摘要（digest），並逐行比較：
+
+```sh
+for seed in 20261130 73; do
+  ./build/headless-release/abyss_playthrough --trace-grid "$seed" 1 > "build/gcc-$seed.trace"
+  ./build/libcxx-release/abyss_playthrough --trace-grid "$seed" 1 > "build/libcxx-$seed.trace"
+  cmp "build/gcc-$seed.trace" "build/libcxx-$seed.trace"
+done
+```
+
+`--trace-grid` 使用同一套正式策略及通關斷言，以 Grid 單獨輸出初始狀態、按指定間隔的狀態、勝利刻和續玩刻。完整 CTest 另在每刻用 `same_state()` 比較 Brute、Grid、Parallel；摘要重現驗證不能取代完整狀態比較。
 
 ## Performance
 
