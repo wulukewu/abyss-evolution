@@ -20,6 +20,11 @@ public:
     GameWindow() {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI);
         InitWindow(canvas_width, canvas_height, "Abyss: Evolution");
+#ifdef _WIN32
+        // A DPI-aware Win32 client and its framebuffer use the same pixels.
+        // Undo raylib's initial conversion back to the requested logical size.
+        SetMouseScale(1.0F, 1.0F);
+#endif
         SetWindowMinSize(640, 400);
         SetExitKey(KEY_NULL);
     }
@@ -153,9 +158,13 @@ void play(const Options& options) {
         const auto previous_menu = view.menu;
         view.time += elapsed;
         const auto frame = frame_layout(GetRenderWidth(), GetRenderHeight());
+#ifdef _WIN32
+        const Vector2 mouse = GetMousePosition();
+#else
         const Vector2 screen{static_cast<float>(std::max(1, GetScreenWidth())),
                              static_cast<float>(std::max(1, GetScreenHeight()))};
         const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
+#endif
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
         view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
         if (IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
@@ -319,8 +328,9 @@ int main(int argc, char** argv) try {
             return 0;
         }
         if (arg == "--font-license") {
-            std::cout.write(reinterpret_cast<const char*>(assets::abyss_font_license),
-                            sizeof(assets::abyss_font_license));
+            const auto bytes = assets::abyss_font_license();
+            std::cout.write(reinterpret_cast<const char*>(bytes.data()),
+                            static_cast<std::streamsize>(bytes.size()));
             return 0;
         }
         if (arg == "--quick-start") options.quick = true;

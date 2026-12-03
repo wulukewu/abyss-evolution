@@ -40,9 +40,32 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "windows-release",
+      "displayName": "Windows x64 Release (MSVC)",
+      "inherits": "desktop-debug",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "",
+        "CMAKE_CONFIGURATION_TYPES": "Release",
+        "CMAKE_MSVC_RUNTIME_LIBRARY": "MultiThreaded",
+        "BUILD_SHARED_LIBS": "OFF"
+      }
     }
   ],
   "buildPresets": [
+    {
+      "name": "windows-release",
+      "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
     {
       "name": "headless-debug",
       "configurePreset": "headless-debug"
@@ -61,6 +84,12 @@
     }
   ],
   "testPresets": [
+    {
+      "name": "windows-release",
+      "inherits": "headless-debug",
+      "configurePreset": "windows-release",
+      "configuration": "Release"
+    },
     {
       "name": "headless-debug",
       "configurePreset": "headless-debug",
