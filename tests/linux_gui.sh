@@ -29,9 +29,8 @@ await '^state=title tick=0 '
 xdotool mousemove --window "$window" 480 300
 sleep 0.5
 xdotool keydown Return
-sleep 0.2
-xdotool keyup Return
 await '^state=start tick=0 '
+xdotool keyup Return
 if [[ $mode == roam ]]; then
     # Follow a shallow patrol, including one deliberate encounter after the opening protection.
     reached=0
@@ -134,9 +133,8 @@ xdotool mousemove --window "$window" 760 300
 await '^meal tick=[1-9][0-9]* .* prey=0 '
 await '^state=playing tick=60 '
 xdotool keydown Escape
-sleep 0.15
-xdotool keyup Escape
 await '^state=paused tick=[1-9][0-9]* '
+xdotool keyup Escape
 if command -v xwd >/dev/null; then
     xwd -silent -id "$window" -out "$output/normal-paused.xwd"
 fi
