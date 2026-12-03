@@ -1,4 +1,5 @@
 #include "renderer.hpp"
+#include "audio.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -72,6 +73,11 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_ENTER)) return UiAction::start;
         if (IsKeyPressed(KEY_ESCAPE)) return UiAction::quit;
         break;
+    case Menu::guide:
+    case Menu::credits:
+    case Menu::atlas:
+        if (IsKeyPressed(KEY_ESCAPE)) return UiAction::back;
+        break;
     case Menu::playing:
         if (IsKeyPressed(KEY_ESCAPE)) return UiAction::pause;
         break;
@@ -95,6 +101,7 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_TWO)) return UiAction::choice2;
         if (IsKeyPressed(KEY_THREE)) return UiAction::choice3;
         break;
+    case Menu::evolving: break;
     }
     return UiAction::none;
 }
@@ -113,13 +120,15 @@ struct Options {
     bool quick = false;
     bool trace = false;
     bool developer = false;
+    bool audio = true;
 };
 
-void trace_state(const Simulation& run, const char* state) {
+void trace_state(const Simulation& run, const char* state, int fps = 0) {
     const auto center = run.school_center();
     std::cout << "state=" << state << " tick=" << run.tick() << " population=" << run.population()
               << " level=" << run.level() << " satiety=" << run.satiety() << " x=" << center.x
-              << " y=" << center.y << " stamina=" << run.stamina() << std::endl;
+              << " y=" << center.y << " stamina=" << run.stamina()
+              << " fps=" << fps << std::endl;
 }
 
 void trace_hunter(const Simulation& run, Camera2D camera) {
@@ -145,6 +154,8 @@ void trace_hunter(const Simulation& run, Camera2D camera) {
 void play(const Options& options) {
     GameWindow window;
     GameCanvas canvas;
+    const UiFont font;
+    GameAudio audio(options.audio);
     SetTargetFPS(60);
     Simulation run(options.seed, options.execution);
     Camera2D camera = initial_camera(run);
@@ -158,6 +169,7 @@ void play(const Options& options) {
 
     while (!WindowShouldClose()) {
         const float elapsed = std::clamp(GetFrameTime(), 0.0F, 0.15F);
+        view.time += elapsed;
         const Rectangle viewport = viewport_for_window();
         const Vector2 mouse = GetMousePosition();
         const bool inside = CheckCollisionPointRec(mouse, viewport);
@@ -166,6 +178,14 @@ void play(const Options& options) {
         if (!inside) view.mouse = {-1, -1};
         if (IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (IsKeyPressed(KEY_F)) view.hitboxes = !view.hitboxes;
+        if (options.trace || view.developer_info) view.fps = GetFPS();
+        if (IsKeyPressed(KEY_M)) audio.toggle_mute();
+        view.audio_status = !audio.available() ? "Unavailable" : audio.muted() ? "Muted" : "On";
+
+        if (view.menu == Menu::evolving) {
+            view.evolution_time = std::min(evolution_duration, view.evolution_time + elapsed);
+            if (view.evolution_time >= evolution_duration) view.menu = Menu::evolution;
+        }
 
         auto action = keyboard_action(view.menu);
         if (!IsWindowFocused() && view.menu == Menu::playing) action = UiAction::pause;
@@ -180,6 +200,10 @@ void play(const Options& options) {
             if (options.trace) trace_state(run, "start");
             break;
         case UiAction::fullscreen: ToggleBorderlessWindowed(); break;
+        case UiAction::guide: view.menu = Menu::guide; break;
+        case UiAction::credits: view.menu = Menu::credits; break;
+        case UiAction::atlas: view.menu = Menu::atlas; break;
+        case UiAction::back: view.menu = view.menu == Menu::atlas ? Menu::guide : Menu::title; break;
         case UiAction::pause:
             view.menu = Menu::paused;
             if (options.trace) trace_state(run, "paused");
@@ -216,13 +240,16 @@ void play(const Options& options) {
         if (view.menu == Menu::playing) {
             PlayerInput input;
             input.sprint = IsKeyDown(KEY_SPACE);
-            if (inside && !layout(view.menu, run).hovered(view.mouse)) {
+            if (inside) {
                 const auto point = GetScreenToWorld2D(view.mouse, camera);
                 input.target = Vec2{point.x, point.y};
             }
             accumulator += elapsed;
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
+                const bool sprinting = run.sprinting();
+                const auto population = run.population();
+                const auto level = run.level();
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()
                                                        : std::chrono::steady_clock::time_point{};
                 run.step(input);
@@ -232,6 +259,13 @@ void play(const Options& options) {
                 }
                 accumulator -= Simulation::step_seconds;
                 feedback.record(run);
+                if (run.sprinting() && !sprinting) audio.play(SoundCue::sprint);
+                if (!run.last_meals().empty()) audio.play(SoundCue::meal);
+                const auto losses = static_cast<std::size_t>(std::count_if(run.last_deaths().begin(),
+                    run.last_deaths().end(), [](const DeathEvent& death) { return death.species == Species::player; }));
+                if (losses > 0) audio.play(SoundCue::lost);
+                if (run.population() + losses > population) audio.play(SoundCue::birth);
+                if (run.level() > level) audio.play(SoundCue::evolved);
                 if (options.trace) {
                     for (const auto& meal : run.last_meals()) {
                         std::cout << "meal tick=" << run.tick() << " eater=" << meal.eater << " prey="
@@ -250,11 +284,18 @@ void play(const Options& options) {
                         }
                     }
                     if (run.tick() % 12 == 0) trace_hunter(run, camera);
-                    if (run.tick() % 60 == 0) trace_state(run, "playing");
+                    if (run.tick() % 60 == 0) trace_state(run, "playing", view.fps);
                 }
-                if (run.game_over()) view.menu = Menu::extinct;
-                else if (!won && run.won()) view.menu = Menu::victory;
-                else if (!run.evolution_options().empty()) view.menu = Menu::evolution;
+                if (run.game_over()) {
+                    view.menu = Menu::extinct;
+                    audio.play(SoundCue::extinct);
+                } else if (!won && run.won()) {
+                    view.menu = Menu::victory;
+                    audio.play(SoundCue::victory);
+                } else if (!run.evolution_options().empty()) {
+                    view.menu = Menu::evolving;
+                    view.evolution_time = 0;
+                }
                 if (view.menu != Menu::playing) break;
             }
             if (!run.game_over()) follow_school(camera, run, elapsed);
@@ -262,8 +303,9 @@ void play(const Options& options) {
         if (view.menu != Menu::playing) {
             accumulator = 0;
         }
+        audio.update(run, elapsed);
         view.feedback = feedback.entries();
-        draw_frame(run, camera, view, canvas.target, viewport);
+        draw_frame(font, run, camera, view, canvas.target, viewport);
     }
     if (options.trace) trace_state(run, "exit");
 }
@@ -274,13 +316,14 @@ int main(int argc, char** argv) try {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--help") {
-            std::cout << "Usage: abyss [--quick-start] [--seed=N] [--trace] [--dev-info]\n"
+            std::cout << "Usage: abyss [--quick-start] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
                          "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n";
             return 0;
         }
         if (arg == "--quick-start") options.quick = true;
         else if (arg == "--trace") options.trace = true;
         else if (arg == "--dev-info") options.developer = true;
+        else if (arg == "--no-audio") options.audio = false;
         else if (arg.starts_with("--seed=")) options.seed = number(arg.substr(7), "seed");
         else if (arg.starts_with("--workers=")) {
             options.execution.workers = number(arg.substr(10), "workers");

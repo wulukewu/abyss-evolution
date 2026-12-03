@@ -82,6 +82,10 @@ if(ABYSS_BUILD_GAME)
     )
     FetchContent_MakeAvailable(raylib)
 
-    add_executable(abyss src/main.cpp src/renderer.cpp src/ui.cpp src/feedback.cpp)
+    enable_language(ASM)
+    include(cmake/EmbedAssets.cmake)
+    add_executable(abyss src/main.cpp src/renderer.cpp src/creatures.cpp src/ui.cpp
+        src/feedback.cpp src/audio.cpp "${embedded_source}")
+    target_include_directories(abyss PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(abyss PRIVATE abyss_core raylib)
 endif()
