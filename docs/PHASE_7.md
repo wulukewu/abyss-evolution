@@ -683,3 +683,13 @@ Headless Debug 與 Desktop Debug 首輪和其他組態共用 CPU 時，各通過
 三組一般建置的兩條正式 CTest 路線在 Brute、Grid、Parallel 每刻 `same_state()` 都通過，勝利刻及續玩刻與摘要比對相同。4 種天真策略各 5 個種子均完成 3,600 刻；巡游被吃 23 次，4/5 種子在 60 秒內升到 2 級，首次升級刻為 `2104 / 未達 / 2064 / 581 / 3259`（種子依序為 `20261130 / 73 / 42 / 1729 / 314159`）。
 
 兩 vCPU 的本機 Linux 分片自 configure 到 CTest 完成分別為：核心組 **19.64 分鐘**、正常路線 **25.92 分鐘**、替代路線 **21.12 分鐘**；平行時取最慢一組再加啟動和合併檢查，這台 VM 的參考值約 **26 分鐘**。三組合計約 **66.67 runner-minutes**，不含 macOS、排隊或 checkout。最大耗時仍為完整通關中的循序 Brute 對照；作者接受此成本，維持標準 Release，未使用 `-march=native` 或 LTO。GitHub [run 47117259088](https://github.com/wulukewu/abyss-evolution/actions/runs/47117259088) 是主 agent 推送後的 hosted 驗證，與本機結果分開。
+
+## Windows 支援與三平台下載檔（2026-12-03 規劃）
+
+作者要求最終成品在 macOS 與 Windows 都能執行，而不只在 macOS／Linux 驗證。本小節為規劃，實作與驗證結果另行補記。
+
+- **建置：** 以 MSVC（Visual Studio 2022，CMake＋Ninja 或 VS generator）建置 `abyss_core`、測試與桌面版；raylib 5.5 沿用 FetchContent。浮點設定須等同 GCC／Clang 的 `-ffp-contract=off`（MSVC 以 `/fp:precise` 且不啟用 `/fp:contract`），並確認不使用 `/fp:fast`。
+- **確定性：** 兩條正式通關路線在 Windows 上須三後端勝利且通過 5–7 分鐘斷言；以 trace digest 與 Linux 比對，目標逐刻一致（可攜數學與平手排序已在 Linux／musl／libc++ 證明）。
+- **CI：** 新增 `windows-latest` job，建置 Release 桌面版並跑完整 CTest（含兩條通關）。
+- **下載檔：** CI 打包 Windows（`.exe`＋必要檔案的 zip）、macOS arm64、Linux x86_64 執行檔為 workflow artifact；不建立 GitHub Release。執行檔未簽章，README 說明 macOS 首次以右鍵「打開」、Windows SmartScreen「仍要執行」。
+- **實機：** CI 僅證明建置與測試；Windows 實際遊玩（HiDPI 縮放、音訊、全螢幕）由作者在實驗室 Windows 11 確認。
