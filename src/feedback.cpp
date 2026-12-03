@@ -9,7 +9,13 @@ void CombatFeedback::record(const Simulation& simulation, float previous_size) {
     const auto tick = simulation.tick();
     for (const auto& bite : simulation.last_bites()) {
         const auto* attacker = simulation.find_agent(bite.attacker);
-        if (attacker && attacker->player() && !bite.lethal) add({Cue::bite, bite.position, simulation.tick()});
+        if (!attacker || !attacker->player() || bite.lethal) continue;
+        if (simulation.sprinting() && (last_charge_ == 0 || tick - last_charge_ >= lifetime)) {
+            add({Cue::charge, bite.position, tick});
+            last_charge_ = tick;
+        } else if (!simulation.sprinting()) {
+            add({Cue::bite, bite.position, tick});
+        }
     }
     for (const auto& meal : simulation.last_meals()) {
         if (meal.prey == 0) {

@@ -43,8 +43,9 @@ void Simulation::resolve_combat(TickProfile* profile) {
             const bool instant = victim.player() || relation == FoodRelation::swallow;
             const bool counter = from.player() && victim.body_size > from.body_size &&
                 species_parameters(victim.species).diet != Diet::peaceful;
+            const float sprint_damage = from.player() && sprint_active_ && relation == FoodRelation::swarm ? 3.0F : 1.0F;
             const float damage = instant ? victim.wild_health.value_or(0.0F) :
-                from.body_size * 0.022F * (counter ? effects_.counter_damage : 1.0F);
+                from.body_size * 0.022F * (counter ? effects_.counter_damage : 1.0F) * sprint_damage;
             damage_[j] = instant ? lethal : damage_[j] + damage;
             const bool killed = instant || damage_[j] >= *victim.wild_health;
             if (killed) {

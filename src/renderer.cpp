@@ -298,6 +298,12 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
         } else if (cue.cue == Cue::streak) {
             font.text(TextFormat("%u kills", cue.count), cue.position.x - 23, cue.position.y - 39 - 32 * age,
                       20, Fade(plankton, 1 - age));
+        } else if (cue.cue == Cue::charge) {
+            const auto tint = Fade(Color{122, 221, 255, 255}, 1 - age);
+            const auto p = point(cue.position);
+            const float size = 14 + age * 28;
+            DrawRing(p, size, size + 2, 35, 300, 22, tint);
+            font.text("3x", p.x + 13 + 9 * age, p.y - 27 - 15 * age, 22, tint);
         } else if (cue.cue == Cue::impact) {
             const float ring = 11 + 63 * age;
             DrawRing(point(cue.position), ring, ring + 2.4F, 0, 360, 32, Fade(plankton, strength));
