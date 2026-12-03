@@ -693,3 +693,34 @@ Headless Debug 與 Desktop Debug 首輪和其他組態共用 CPU 時，各通過
 - **CI：** 新增 `windows-latest` job，建置 Release 桌面版並跑完整 CTest（含兩條通關）。
 - **下載檔：** CI 打包 Windows（`.exe`＋必要檔案的 zip）、macOS arm64、Linux x86_64 執行檔為 workflow artifact；不建立 GitHub Release。執行檔未簽章，README 說明 macOS 首次以右鍵「打開」、Windows SmartScreen「仍要執行」。
 - **實機：** CI 僅證明建置與測試；Windows 實際遊玩（HiDPI 縮放、音訊、全螢幕）由作者在實驗室 Windows 11 確認。
+
+### Windows 支援驗證紀錄
+
+`windows-release` 使用 Visual Studio 2022 x64，沿用固定的 raylib 5.5。它將 C/C++ 執行期及 raylib 靜態連結；字型和音訊由 Windows 資源編譯器（resource compiler）植入 `abyss.exe`。macOS、Linux 仍由組譯器植入原始位元組。Windows 執行檔使用視窗子系統（GUI subsystem），使用終端機重新導向可取得 CLI 輸出。
+
+**浮點稽核。** MSVC 的 `abyss_core` 和 C++ 呼叫端設定 `/fp:precise`，不啟用 `/fp:contract`、`/fp:fast` 或額外的 `/arch`。模擬不使用 `long double`、依賴 `long` 位寬的運算或 `size_t` 的 C 格式化。核心三角函式維持可攜實作；`sqrt`、`ceil`、`nextafter` 等保留在既有用途。摘要對 `float` 以固定 32 位元取值，整數轉為 64 位元後混合，不雜湊結構記憶體。未變更既有測試種子、通關門檻或三後端逐刻比較。
+
+**HiDPI。** Windows 程式宣告每螢幕第二版 DPI 感知（Per-Monitor V2）。raylib 5.5 會用 `FLAG_WINDOW_HIGHDPI` 開啟 GLFW 的 `SCALE_TO_MONITOR`，並在初始化時把滑鼠座標乘回最初要求的視窗尺寸。遊戲取消後者的滑鼠比例，將 GLFW 在 Win32 回報的客戶區像素（client pixels）以當前畫面緩衝區換算到選單與相機共用的畫面座標；也將 raylib 的視窗尺寸同步為像素，供離開無邊框全螢幕時還原。macOS 保留以視窗點數換算。CI 檢查 Windows 封裝檔的 DPI 資訊清單及嵌入字型授權；實際顯示、游標對齊、跨螢幕、全螢幕及音訊仍待作者在實驗室 Windows 11 確認。
+
+#### 自動驗證與下載
+
+驗證來源：[Draft PR #8 的 GitHub Actions run 47137360013](https://github.com/wulukewu/abyss-evolution/actions/runs/47137360013)，提交 `877db80`。後續僅調整無邊框全螢幕的視窗尺寸還原（`9cd4d94`）；該版的 [Windows x64 建置與封裝檢查](https://github.com/wulukewu/abyss-evolution/actions/runs/47141885944/job/144379334976)也已通過。
+
+| Release 環境 | 工具鏈 | CTest | 正常路線 `20261130` | 替代路線 `73` |
+|---|---|---|---:|---:|
+| Ubuntu 24.04 x86_64／glibc | GCC 13.3.0、CMake 3.31.6 | 48/48（三個分片） | 23,937 | 19,310 |
+| Alpine 3.22 x86_64／musl 1.2.5 | GCC 14.2.0、CMake 3.31.7 | Grid 摘要專項 | 23,937 | 19,310 |
+| macOS 15.8.2 arm64 | AppleClang 17.0.0、CMake 4.5.1 | 48/48（46＋2） | 23,937 | 19,310 |
+| Windows Server 2022 x64 | MSVC 19.44.35230.0、MSBuild 17.14.60、Windows SDK 10.0.26100.0、CMake 3.31.6 | 48/48（46＋2） | 23,937 | 19,310 |
+
+正式 CTest 在三個桌面平台逐刻驗證同一建置的 Brute、Grid、Parallel 完整狀態。另由 [四工具鏈摘要比較](https://github.com/wulukewu/abyss-evolution/actions/runs/47137360013/job/144382846637) 逐行對照四份 Grid 輸出（Windows CRLF 正規化為 LF）：正常路線 24,178 筆摘要、SHA-256 `f6cf7ca4d2d72b916d31bbc2c774b1c5e42effc85cdc8986767504c1b52b8c00`；替代路線 19,551 筆摘要、SHA-256 `afa0a6d118c8215cecf03afc9a725f6d009aef9d261cd846a3dbd179e7365c0d`。兩條皆從第 0 刻記錄至勝利後 240 刻。
+
+本機 Ubuntu 24.04 x86_64 容器（GCC 13.3.0、CMake 3.28.3、Ninja 1.11.1）關閉網路，以 `cmake --preset headless-release -B build/win-headless`、`cmake --build build/win-headless --parallel 6`、`ctest --test-dir build/win-headless --no-tests=error -V -j 4` 驗證 **48/48**（1,376.06 秒）。離線桌面 Release 重用本機固定版本 raylib 原始碼，解包後在 Xvfb 通過正常開局、攝食、暫停與退出；另將視窗縮放至 1200×750，滑鼠可點選 Start game 並指揮魚群攝食。
+
+| 下載成果 | 內層檔名 | GitHub artifact 大小（bytes） |
+|---|---|---:|
+| `abyss-linux-x86_64` | `abyss-linux-x86_64.tar.gz` | 26,796,590 |
+| `abyss-macos-arm64` | `abyss-macos-arm64.zip` | 26,759,965 |
+| `abyss-windows-x64` | `abyss-windows-x64.zip` | 26,517,720 |
+
+**下載限制。** 三包為 GitHub Actions 可下載成果，不是 GitHub Release。Windows 未簽章，macOS 無 Developer ID 簽章或公證。各包附 `HOW_TO_RUN.txt` 和字型授權。
