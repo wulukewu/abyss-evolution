@@ -70,7 +70,7 @@ void draw_guide(const UiFont& font, float time) {
     constexpr std::array notes{
         "Move the mouse to lead the whole school.\nHold Space to sprint; release to recharge.",
         "Green: swallow. Yellow: gang up. Red: flee.\nA pulsing red fish is chasing your school.",
-        "Eat to restore satiety and grow. A full school\ncan breed; each level unlocks larger prey.",
+        "Eat to fill Next fish and breed. Eating also\nboosts your level and unlocks larger prey.",
         "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",
     };
     for (std::size_t i = 0; i < cards.size(); ++i) {
@@ -197,7 +197,7 @@ void trait_icon(Upgrade trait, Vector2 center) {
     }
 }
 
-constexpr std::array trait_summaries{"12% faster swimming", "20% lower birth cost",
+constexpr std::array trait_summaries{"12% faster swimming", "25% faster breeding fill",
     "See and forage farther", "30% stronger counter-bites", "0.5 s longer sprint"};
 
 }  // namespace

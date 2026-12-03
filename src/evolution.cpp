@@ -11,7 +11,7 @@ constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::gl
                              Upgrade::tight_school, Upgrade::burst};
 constexpr std::array descriptions{
     UpgradeInfo{"Swift Fins", "Your school swims 12% faster."},
-    UpgradeInfo{"Fertile", "Birth costs 20% less satiety."},
+    UpgradeInfo{"Fertile", "Fill the breeding bar 25% faster."},
     UpgradeInfo{"Glow Eyes", "See farther and find food from farther away."},
     UpgradeInfo{"Tight School", "Bites against larger predators deal 30% more damage."},
     UpgradeInfo{"Burst", "Adds 0.5 seconds of sprint capacity."},
@@ -36,16 +36,13 @@ bool Simulation::newly_edible(Species species) const noexcept {
         food_relation(sizes[level_ - 2], species_parameters(species).size) != FoodRelation::swallow;
 }
 
-float Simulation::depth_cost(float depth) const noexcept {
-    return 1.0F + std::clamp(depth, 0.0F, 1.0F) * (4.5F / static_cast<float>(level_));
-}
-
-void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, float satiety) {
+void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding) {
     const float fraction = std::min(1.0F, size / (0.8F * body_size_));
     const float gained = level_ == max_level ? 0.0F : size * fraction * fraction;
     growth_ += gained;
-    world_.satiety = std::min(max_satiety, world_.satiety + satiety);
-    meals_.push_back({eater, prey, position, satiety, gained});
+    const float previous = world_.breeding;
+    world_.breeding = std::min(breeding_goal, previous + breeding * effects_.breeding_gain);
+    meals_.push_back({eater, prey, position, world_.breeding - previous, gained});
 }
 
 void Simulation::update_evolution() {
@@ -79,7 +76,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) {
     if (!choosing_ || std::ranges::find(offer_, upgrade) == offer_.end()) return false;
     switch (upgrade) {
         case Upgrade::swift_fins: effects_.speed *= 1.12F; break;
-        case Upgrade::fertile: effects_.birth_cost *= 0.8F; break;
+        case Upgrade::fertile: effects_.breeding_gain *= 1.25F; break;
         case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
         case Upgrade::tight_school: effects_.counter_damage *= 1.30F; break;
         case Upgrade::burst: effects_.sprint_capacity += 60; break;

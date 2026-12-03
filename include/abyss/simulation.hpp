@@ -29,7 +29,7 @@ struct UpgradeInfo {
 
 struct EvolutionEffects {
     float speed = 1.0F;
-    float birth_cost = 18.0F;
+    float breeding_gain = 1.0F;
     float perception = 1.0F;
     float counter_damage = 1.0F;
     unsigned sprint_capacity = 300;
@@ -86,17 +86,15 @@ struct MealEvent {
     AgentId eater;
     AgentId prey;  // Zero for plankton.
     Vec2 position;
-    float satiety;
+    float breeding;
     float growth;
     bool operator==(const MealEvent&) const = default;
 };
 
-enum class DeathCause { predation, starvation };
 struct DeathEvent {
     AgentId agent;
     Species species;
     Vec2 position;
-    DeathCause cause;
     bool operator==(const DeathEvent&) const = default;
 };
 
@@ -114,7 +112,7 @@ struct World {
     std::vector<Agent> agents;
     std::vector<Food> food{};
     bool replenish_npcs = false;
-    float satiety = 64.0F;
+    float breeding = 0.0F;
     std::optional<Vec2> nursery;
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
@@ -144,11 +142,9 @@ class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
     static constexpr std::uint32_t default_seed = 20261130u;
-    static constexpr float max_satiety = 100.0F;
+    static constexpr float breeding_goal = 50.0F;
     static constexpr std::size_t player_limit = 30;
     static constexpr std::size_t world_limit = 6530;
-    static constexpr unsigned starvation_interval = 180;
-    static constexpr unsigned birth_interval = 120;
     static constexpr unsigned replenishment_interval = 180;
     static constexpr unsigned predator_rest = 180;
     static constexpr unsigned nursery_ticks = 12 * 60;
@@ -177,14 +173,13 @@ public:
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
-    [[nodiscard]] float satiety() const noexcept { return world_.satiety; }
+    [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
     [[nodiscard]] float growth() const noexcept { return growth_; }
     [[nodiscard]] unsigned level() const noexcept { return level_; }
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     [[nodiscard]] float growth_needed() const noexcept;
     [[nodiscard]] FoodRelation relation_to(Species species) const noexcept;
     [[nodiscard]] bool newly_edible(Species species) const noexcept;
-    [[nodiscard]] float depth_cost(float depth) const noexcept;
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
     [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
@@ -192,6 +187,7 @@ public:
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
     [[nodiscard]] const std::vector<MealEvent>& last_meals() const noexcept { return meals_; }
     [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
+    [[nodiscard]] std::optional<AgentId> last_birth() const noexcept { return birth_; }
 
 private:
     struct WorkerScratch {
@@ -204,7 +200,7 @@ private:
                                    TickProfile* profile) const;
     void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);
-    void eat(AgentId eater, AgentId prey, Vec2 position, float size, float satiety);
+    void eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding);
     void update_population();
     void replenish_population();
     void update_evolution();
@@ -230,13 +226,12 @@ private:
     std::vector<BiteEvent> bites_;
     std::vector<MealEvent> meals_;
     std::vector<DeathEvent> deaths_;
+    std::optional<AgentId> birth_;
     std::mt19937 random_;
     std::uint64_t next_id_ = 1;
     std::size_t population_ = 0;
     unsigned stamina_ = 300;
     bool sprint_active_ = false;
-    unsigned birth_cooldown_ = 0;
-    unsigned empty_ticks_ = 0;
     float body_size_ = 14.0F;
     float growth_ = 0.0F;
     unsigned level_ = 1;

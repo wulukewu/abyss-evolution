@@ -16,6 +16,7 @@ constexpr unsigned continuation = 240;
 constexpr unsigned fastest_victory = 18'000;
 constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
+constexpr std::size_t minimum_patrol_losses = 3;
 constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
 
 void novice(std::string_view strategy) {
@@ -45,7 +46,7 @@ void novice(std::string_view strategy) {
             }
             run.step({target});
             eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
-                return death.species == Species::player && death.cause == DeathCause::predation;
+                return death.species == Species::player;
             });
             lowest = std::min(lowest, run.population());
             if (run.game_over()) break;
@@ -59,7 +60,9 @@ void novice(std::string_view strategy) {
         }
     }
     if (!survived) throw std::runtime_error("Novice school did not survive or complete the requested route");
-    if (strategy == "patrol" && eaten_total < 3) throw std::runtime_error("Patrol must encounter lethal predators");
+    if (strategy == "patrol" && eaten_total < minimum_patrol_losses) {
+        throw std::runtime_error("Patrol must encounter lethal predators");
+    }
 }
 
 class Controller {
@@ -67,7 +70,7 @@ public:
     PlayerInput input(const Simulation& run) {
         const Vec2 center = run.school_center();
         const auto& world = run.world();
-        if (!run.won() && run.level() == Simulation::max_level && run.population() >= 10 && run.satiety() > 35) {
+        if (!run.won() && run.level() == Simulation::max_level && run.population() >= 10) {
             for (const auto& fish : world.agents) {
                 if (fish.species == Species::leviathan) return {fish.position + fish.velocity * 0.17F};
             }
@@ -77,7 +80,6 @@ public:
                                                                                       : Zone::midnight;
         const auto& band = zone_parameters(hunting_band);
         const float size = run.body_size();
-        const float hunger = run.satiety() < 40 ? 1.4F : 1.0F;
         if (run.tick() % 15 == 0 || !target_) {
             double best_score = std::numeric_limits<double>::infinity();
             const auto consider = [&](Vec2 point, float reward, AgentId prey = 0) {
@@ -103,9 +105,8 @@ public:
             target_.reset();
             for (const auto& food : world.food) {
                 const auto zone = zone_at(world.depth_at(food.position));
-                if (!food.active() || (zone != hunting_band && hunger == 1.0F &&
-                    run.level() < Simulation::max_level)) continue;
-                consider(food.position, (run.level() <= 2 ? 1.1F : 0.55F) * hunger);
+                if (!food.active() || (zone != hunting_band && run.level() < Simulation::max_level)) continue;
+                consider(food.position, run.level() <= 2 ? 1.1F : 0.55F);
             }
             for (const auto& fish : world.agents) {
                 if (fish.player() || fish.species == Species::leviathan) continue;
@@ -188,7 +189,7 @@ void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t worker
             victory = run.tick();
             require(run.level() == Simulation::max_level, "Won before reaching maximum level", run);
             require(std::ranges::any_of(run.last_deaths(), [](const auto& death) {
-                return death.species == Species::leviathan && death.cause == DeathCause::predation;
+                return death.species == Species::leviathan;
             }), "Victory needs a Leviathan kill", run);
         }
         if (victory && run.tick() >= victory + continuation) break;

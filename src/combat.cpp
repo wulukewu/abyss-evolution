@@ -97,7 +97,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
                 }
                 if (fish.species == Species::leviathan) progress_.record(Milestone::victory);
             }
-            deaths_.push_back({fish.id, fish.species, fish.position, DeathCause::predation});
+            deaths_.push_back({fish.id, fish.species, fish.position});
         } else if (fish.wild_health) {
             *fish.wild_health -= damage_[j];
         }

@@ -260,9 +260,9 @@ Threats draw_agents(const Simulation& run, const ViewState& state, Rectangle vie
     return threats;
 }
 
-struct HudPulse { float meal = 0; float lost = 0; };
+struct HudPulse { float meal = 0; float lost = 0; float birth = 0; };
 
-HudPulse draw_feedback(std::span<const Feedback> cues, std::uint64_t tick, Rectangle view) {
+HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::uint64_t tick, Rectangle view) {
     HudPulse pulse;
     for (const auto& cue : cues) {
         if (cue.cue == Cue::none) continue;
@@ -271,12 +271,18 @@ HudPulse draw_feedback(std::span<const Feedback> cues, std::uint64_t tick, Recta
         const float strength = (1 - age) * (1 - age);
         if (cue.cue == Cue::meal) pulse.meal = std::max(pulse.meal, strength);
         if (cue.cue == Cue::lost) pulse.lost = std::max(pulse.lost, strength);
+        if (cue.cue == Cue::birth) pulse.birth = std::max(pulse.birth, 1 - age);
         if (!CheckCollisionCircleRec(point(cue.position), 48, view)) continue;
         if (cue.cue == Cue::lost) {
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 42 + 18 * age,
                                Fade(danger_light, .8F * strength), Fade(danger_light, 0));
             DrawRing(point(cue.position), 10 + 30 * age, 12 + 30 * age, 0, 360, 30,
                      Fade(danger_light, strength));
+        } else if (cue.cue == Cue::birth) {
+            DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 34,
+                               Fade(school_light, .6F * strength), Fade(school_light, 0));
+            font.text("+1", cue.position.x - 9, cue.position.y - 30 - 26 * age, 22,
+                      Fade(school_light, 1 - age));
         } else {
             const Color color = cue.cue == Cue::meal ? school_light : plankton;
             for (int i = 0; i < (cue.cue == Cue::meal ? 6 : 3); ++i) {
@@ -299,6 +305,9 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float d
     font.text(TextFormat("%zu", run.population()), 36, 47, 36,
               ColorLerp(school_light, danger_light, pulse.lost));
     font.text(TextFormat("/ %zu fish", Simulation::player_limit), 87, 59, 14, interface_muted);
+    if (pulse.birth > 0) {
+        font.text("+1", 118, 37 - 5 * (1 - pulse.birth), 15, Fade(school_light, pulse.birth));
+    }
     label("DEPTH", 156, 33);
     const auto pct = TextFormat("%.0f%%", depth * 100);
     font.text(pct, 294 - font.width(pct, 14), 31, 14, violet);
@@ -307,7 +316,7 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float d
     const auto growth = run.growth_needed();
     label(TextFormat("LEVEL %u", run.level()), 38, 94, violet);
     draw_meter({111, 100, 184, 5}, growth > 0 ? run.growth() / growth : 1, violet);
-    label("SATIETY", 38, 121);
+    label(run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", 38, 121);
     label(run.sprinting() ? "SPRINTING" : "STAMINA", 170, 121, run.sprinting() ? school_light : interface_muted);
     const auto meal = ColorLerp(school_light, WHITE, pulse.meal);
     if (pulse.meal > .01F) {
@@ -315,7 +324,7 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float d
                              1, 5, Fade(meal, .20F * pulse.meal));
     }
     draw_meter({38, 143 - 2 * pulse.meal, 120, 5 + 4 * pulse.meal},
-               run.satiety() / Simulation::max_satiety, meal);
+               run.breeding() / Simulation::breeding_goal, meal);
     draw_meter({170, 143, 125, 5}, static_cast<float>(run.stamina()) / run.effects().sprint_capacity,
                run.sprinting() ? school_light : Color{116, 206, 244, 255});
 }
@@ -339,7 +348,7 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     draw_boundaries(world, view, light, state.time);
     draw_food(world, view, light);
     const auto threats = draw_agents(run, state, view, light);
-    const auto pulse = draw_feedback(state.feedback, run.tick(), view);
+    const auto pulse = draw_feedback(font, state.feedback, run.tick(), view);
     EndMode2D();
     if (!run.game_over()) {
         draw_threats(threats, camera, state.time);

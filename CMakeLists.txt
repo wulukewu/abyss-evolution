@@ -36,7 +36,7 @@ if(BUILD_TESTING)
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_targeting wild_responses
                                 predator_digestion opening_nursery
-                                sprint_stamina ordered_starvation automatic_birth birth_cap growth_and_size
+                                sprint_stamina unfed_school_survives automatic_birth birth_cap growth_and_size
                                 growth_diminishes school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
                                 victory_and_continuation long_running_world bite_geometry)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})

@@ -4,7 +4,7 @@
 
 namespace abyss {
 
-enum class Cue { none, bite, meal, lost };
+enum class Cue { none, bite, meal, lost, birth };
 
 struct Feedback {
     Cue cue = Cue::none;

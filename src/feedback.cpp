@@ -11,6 +11,10 @@ void CombatFeedback::record(const Simulation& simulation) {
     for (const auto& death : simulation.last_deaths()) {
         if (death.species == Species::player) add({Cue::lost, death.position, simulation.tick()});
     }
+    if (const auto id = simulation.last_birth()) {
+        const auto* newborn = simulation.find_agent(*id);
+        if (newborn) add({Cue::birth, newborn->position, simulation.tick()});
+    }
 }
 
 void CombatFeedback::add(Feedback event) {
