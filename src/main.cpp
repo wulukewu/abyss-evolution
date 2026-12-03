@@ -28,27 +28,6 @@ public:
     GameWindow& operator=(const GameWindow&) = delete;
 };
 
-class GameCanvas {
-public:
-    GameCanvas() : target(LoadRenderTexture(canvas_width, canvas_height)) {
-        if (!IsRenderTextureValid(target)) throw std::runtime_error("Cannot create the game canvas");
-        SetTextureFilter(target.texture, TEXTURE_FILTER_BILINEAR);
-    }
-    ~GameCanvas() { UnloadRenderTexture(target); }
-    GameCanvas(const GameCanvas&) = delete;
-    GameCanvas& operator=(const GameCanvas&) = delete;
-    RenderTexture2D target;
-};
-
-Rectangle viewport_for_window() {
-    const float width = static_cast<float>(std::max(1, GetScreenWidth()));
-    const float height = static_cast<float>(std::max(1, GetScreenHeight()));
-    const float scale = std::min(width / canvas_width, height / canvas_height);
-    const float view_width = canvas_width * scale;
-    const float view_height = canvas_height * scale;
-    return {(width - view_width) * 0.5F, (height - view_height) * 0.5F, view_width, view_height};
-}
-
 Camera2D initial_camera(const Simulation& run) {
     const auto center = run.school_center();
     return {{canvas_width / 2.0F, canvas_height / 2.0F}, {center.x, center.y}, 0, 1};
@@ -154,7 +133,7 @@ void trace_hunter(const Simulation& run, Camera2D camera) {
 
 void play(const Options& options) {
     GameWindow window;
-    GameCanvas canvas;
+    FrameRenderer renderer;
     const UiFont font;
     GameAudio audio(options.audio);
     SetTargetFPS(60);
@@ -173,12 +152,12 @@ void play(const Options& options) {
         const float elapsed = std::clamp(GetFrameTime(), 0.0F, 0.15F);
         const auto previous_menu = view.menu;
         view.time += elapsed;
-        const Rectangle viewport = viewport_for_window();
-        const Vector2 mouse = GetMousePosition();
-        const bool inside = CheckCollisionPointRec(mouse, viewport);
-        view.mouse = {(mouse.x - viewport.x) * canvas_width / viewport.width,
-                      (mouse.y - viewport.y) * canvas_height / viewport.height};
-        if (!inside) view.mouse = {-1, -1};
+        const auto frame = frame_layout(GetRenderWidth(), GetRenderHeight());
+        const Vector2 screen{static_cast<float>(std::max(1, GetScreenWidth())),
+                             static_cast<float>(std::max(1, GetScreenHeight()))};
+        const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
+        const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
+        view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
         if (IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (IsKeyPressed(KEY_F)) view.hitboxes = !view.hitboxes;
         if (options.trace || view.developer_info) view.fps = GetFPS();
@@ -245,7 +224,7 @@ void play(const Options& options) {
             PlayerInput input;
             input.sprint = IsKeyDown(KEY_SPACE);
             if (inside) {
-                const auto point = GetScreenToWorld2D(view.mouse, camera);
+                const auto point = GetScreenToWorld2D(mouse, frame.world_camera(camera));
                 input.target = Vec2{point.x, point.y};
             }
             accumulator += elapsed;
@@ -287,7 +266,7 @@ void play(const Options& options) {
                                       << " population=" << run.population() << std::endl;
                         }
                     }
-                    if (run.tick() % 12 == 0) trace_hunter(run, camera);
+                    if (run.tick() % 12 == 0) trace_hunter(run, frame.world_camera(camera));
                     if (run.tick() % 60 == 0) trace_state(run, "playing", view.fps);
                 }
                 if (run.game_over()) {
@@ -314,6 +293,7 @@ void play(const Options& options) {
         const auto impact = feedback.take_impact();
         view.hold_picture = view.menu == Menu::playing && previous_menu == Menu::playing &&
                             impact == Impact::none && hit_hold > 0;
+        view.capture_impact = view.menu == Menu::playing && impact == Impact::kill;
         hit_hold = std::max(0.0F, hit_hold - elapsed);
         if (impact == Impact::kill) {
             view.shake = std::max(view.shake, .70F);
@@ -322,7 +302,7 @@ void play(const Options& options) {
             view.shake = view.loss_flash = 1;
             hit_hold = 0;
         }
-        draw_frame(font, run, camera, view, canvas.target, viewport);
+        renderer.draw(font, run, camera, view, frame_layout(GetRenderWidth(), GetRenderHeight()));
     }
     if (options.trace) trace_state(run, "exit");
 }

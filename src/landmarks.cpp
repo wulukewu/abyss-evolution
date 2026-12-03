@@ -140,7 +140,7 @@ void draw_landmarks(const World& world, Rectangle view, float time) {
 }
 
 void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, Camera2D camera,
-                          Rectangle view, Rectangle hud) {
+                          Rectangle view, Vector2 size) {
     const Hotspot* nearest = nullptr;
     double best = 1350.0 * 1350.0;
     for (const auto& site : world.hotspots) {
@@ -153,11 +153,12 @@ void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, C
     }
     if (!nearest) return;
     const auto p = GetWorldToScreen2D({nearest->center.x, nearest->center.y}, camera);
-    const float dx = p.x - canvas_width / 2.0F, dy = p.y - canvas_height / 2.0F;
-    const float horizontal = (canvas_width / 2.0F - 26) / std::max(1.0F, std::abs(dx));
-    const float vertical = (canvas_height / 2.0F - 34) / std::max(1.0F, std::abs(dy));
+    const Vector2 center{size.x * .5F, size.y * .5F};
+    const float dx = p.x - center.x, dy = p.y - center.y;
+    const float horizontal = (center.x - 26) / std::max(1.0F, std::abs(dx));
+    const float vertical = (center.y - (dy < 0 ? 46 : 34)) / std::max(1.0F, std::abs(dy));
     const float edge = std::min(horizontal, vertical);
-    Vector2 pin{canvas_width / 2.0F + dx * edge, canvas_height / 2.0F + dy * edge};
+    const Vector2 pin{center.x + dx * edge, center.y + dy * edge};
     const float angle = std::atan2(dy, dx);
     const auto place = [&](float forward, float across) {
         return Vector2{pin.x + std::cos(angle) * forward - std::sin(angle) * across,
@@ -167,20 +168,12 @@ void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, C
     const auto tint = ColorLerp(tints[kind], interface_text, .43F);
     const auto* label = names[kind];
     const auto w = font.width(label, 11, .75F);
-    const auto text_at = [&] {
-        const auto near = place(-66, 15);
-        return Rectangle{std::clamp(near.x - w / 2, 9.0F, canvas_width - 9 - w),
-                         std::clamp(near.y - 6, 9.0F, canvas_height - 20.0F), w, 13};
-    };
-    if (CheckCollisionCircleRec(pin, 21, hud) || CheckCollisionRecs(text_at(), hud)) {
-        if (horizontal < vertical) pin.y = hud.y + hud.height + 75;
-        else pin.x = hud.x + hud.width + 88;
-    }
     DrawCircleGradient(static_cast<int>(pin.x), static_cast<int>(pin.y), 24, Fade(tint, .37F), Fade(tint, 0));
     DrawLineEx(place(7, 0), place(-4, -6), 1.7F, tint);
     DrawLineEx(place(7, 0), place(-4, 6), 1.7F, tint);
-    const auto where = text_at();
-    font.text(label, where.x, where.y, 11, tint, .75F);
+    const auto near = place(-66, 15);
+    font.text(label, std::clamp(near.x - w / 2, 9.0F, size.x - 9 - w),
+              std::clamp(near.y - 6, 26.0F, size.y - 20.0F), 11, tint, .75F);
 }
 
 }  // namespace abyss
