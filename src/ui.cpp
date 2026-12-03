@@ -70,7 +70,7 @@ void draw_guide(const UiFont& font, float time) {
     constexpr std::array notes{
         "Move the mouse to lead the whole school.\nHold Space to sprint; release to recharge.",
         "Green: swallow. Yellow: gang up. Red: flee.\nA pulsing red fish is chasing your school.",
-        "Eat to fill Next fish and breed. Eating also\nboosts your level and unlocks larger prey.",
+        "Eat to fill Next fish and breed. Chain meals to\nlevel up faster and unlock larger prey.",
         "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",
     };
     for (std::size_t i = 0; i < cards.size(); ++i) {

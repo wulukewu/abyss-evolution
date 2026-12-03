@@ -17,16 +17,19 @@ constexpr unsigned fastest_victory = 18'000;
 constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
 constexpr std::size_t minimum_patrol_losses = 3;
+constexpr std::size_t minimum_patrol_level_ups = 4;
 constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
 
 void novice(std::string_view strategy) {
     std::size_t eaten_total = 0;
+    std::size_t level_ups = 0;
     bool survived = true;
     for (auto seed : survival_seeds) {
         Simulation run(seed, {Backend::grid});
         const auto start = run.school_center();
         std::size_t lowest = run.population();
         std::size_t eaten = 0;
+        std::uint64_t first_level_up = 0;
         for (unsigned tick = 0; tick < survival_ticks; ++tick) {
             while (!run.evolution_options().empty()) {
                 if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
@@ -45,6 +48,7 @@ void novice(std::string_view strategy) {
                 throw std::invalid_argument("Unknown novice strategy");
             }
             run.step({target});
+            if (first_level_up == 0 && run.level() >= 2) first_level_up = run.tick();
             eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
                 return death.species == Species::player;
             });
@@ -52,8 +56,10 @@ void novice(std::string_view strategy) {
             if (run.game_over()) break;
         }
         std::cout << "strategy=" << strategy << " seed=" << seed << " tick=" << run.tick()
-                  << " min_school=" << lowest << " survivors=" << run.population() << " eaten=" << eaten << std::endl;
+                  << " min_school=" << lowest << " survivors=" << run.population() << " eaten=" << eaten
+                  << " first_level_up_tick=" << first_level_up << std::endl;
         eaten_total += eaten;
+        level_ups += first_level_up != 0;
         if (run.game_over() || run.tick() != survival_ticks ||
             (strategy == "dive" && !run.progress().reached(Milestone::twilight))) {
             survived = false;
@@ -62,6 +68,9 @@ void novice(std::string_view strategy) {
     if (!survived) throw std::runtime_error("Novice school did not survive or complete the requested route");
     if (strategy == "patrol" && eaten_total < minimum_patrol_losses) {
         throw std::runtime_error("Patrol must encounter lethal predators");
+    }
+    if (strategy == "patrol" && level_ups < minimum_patrol_level_ups) {
+        throw std::runtime_error("At least four patrol seeds must reach level 2 by 3600 ticks");
     }
 }
 
