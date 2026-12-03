@@ -74,7 +74,7 @@ void novice(std::string_view strategy) {
     }
 }
 
-std::size_t lunge_encounter(std::uint32_t seed, bool dodge) {
+std::size_t lunge_encounter(std::uint32_t seed, bool dodge, bool pack) {
     const float offset = static_cast<float>(seed % 13) - 6;
     const Vec2 anchor{430, 420 + offset};
     World world{{1000, 1000}, {}};
@@ -83,13 +83,20 @@ std::size_t lunge_encounter(std::uint32_t seed, bool dodge) {
         world.agents.push_back({id, Species::player, anchor + formation});
     }
     world.agents.push_back({7, Species::barracuda, {anchor.x - 79, anchor.y}, {}, 42});
+    if (pack) {
+        world.agents.back().pursuit = 1;
+        world.agents.push_back({8, Species::barracuda, {anchor.x - 110, anchor.y + 100}, {}, 42});
+    }
     Simulation run(std::move(world), seed, {Backend::grid});
     std::optional<Vec2> escape;
     bool spread = false;
     bool warned = false;
+    bool saw_pack = false;
     std::size_t lost = 0;
     for (unsigned tick = 0; tick < 100 && !run.game_over(); ++tick) {
         const auto* hunter = run.find_agent(7);
+        saw_pack |= hunter && hunter->pack_leader != 0;
+        if (saw_pack) spread = false;
         if (hunter && hunter->attack.phase == AttackPhase::windup) {
             warned = true;
             if (dodge && !escape) {
@@ -104,17 +111,19 @@ std::size_t lunge_encounter(std::uint32_t seed, bool dodge) {
         });
     }
     if (!warned) throw std::runtime_error("Evasion encounter must visibly telegraph an attack");
+    if (saw_pack != pack) throw std::runtime_error("Evasion encounter must exercise the expected pack formation");
     return lost;
 }
 
-void evasion() {
+void evasion(bool pack) {
     std::size_t compact_losses = 0;
     std::size_t dodge_losses = 0;
     for (const auto seed : survival_seeds) {
-        const auto compact = lunge_encounter(seed, false);
-        const auto dodge = lunge_encounter(seed, true);
+        const auto compact = lunge_encounter(seed, false, pack);
+        const auto dodge = lunge_encounter(seed, true, pack);
         if (compact < minimum_compact_lunge_losses) throw std::runtime_error("Ignoring a telegraph must cost fish");
-        std::cout << "evasion seed=" << seed << " compact_losses=" << compact << " dodge_losses=" << dodge << '\n';
+        std::cout << "evasion seed=" << seed << " encounter=" << (pack ? "pack" : "solo")
+                  << " compact_losses=" << compact << " dodge_losses=" << dodge << '\n';
         compact_losses += compact;
         dodge_losses += dodge;
     }
@@ -296,7 +305,8 @@ std::uint32_t number(std::string_view argument) {
 
 int main(int argc, char** argv) try {
     if (argc == 2 && std::string_view(argv[1]) == "--evasion") {
-        evasion();
+        evasion(false);
+        evasion(true);
         return 0;
     }
     if (argc == 3 && std::string_view(argv[1]) == "--novice") {
