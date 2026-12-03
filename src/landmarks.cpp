@@ -15,32 +15,74 @@ void shelf(Vector2 p, float width, Color color) {
     DrawTriangle({p.x - width, p.y}, {p.x + width * .1F, p.y + 42}, {p.x + width, p.y}, color);
 }
 
-void coral(Vector2 p, float time, Color tint) {
-    shelf({p.x, p.y + 121}, 239, Color{13, 47, 66, 255});
+void rock(Vector2 center, float width, float height, int variation, Color stone, Color crest) {
+    constexpr int sides = 9;
+    std::array<Vector2, sides + 2> mesh{};
+    mesh[0] = center;
+    for (int i = 0; i < sides; ++i) {
+        const float angle = -(i + .25F) * 2.0F * PI / sides;
+        const float edge = .80F + .048F * ((i * 19 + variation * 11 + i * variation * 3) % 10);
+        mesh[i + 1] = {center.x + width * edge * std::cos(angle), center.y + height * edge * std::sin(angle)};
+    }
+    mesh.back() = mesh[1];
+    DrawTriangleFan(mesh.data(), mesh.size(), stone);
+    for (int i = 1; i <= 3; ++i) {
+        DrawTriangle(center, mesh[i + 1], mesh[i + 2], ColorLerp(stone, crest, .52F + i * .08F));
+    }
+}
+
+void rock_bed(Vector2 p, Color stone, Color crest) {
+    for (int i = 0; i < 8; ++i) {
+        const float x = p.x - 172 + i * 48;
+        const float y = p.y - (i * 13 % 29);
+        rock({x, y}, 30 + (i * 11 % 24), 19 + (i * 13 % 27), i, stone, crest);
+    }
     for (int i = 0; i < 9; ++i) {
-        const float x = p.x - 168 + i * 42;
-        const float baseline = p.y + 104 - (i * 11 % 32);
-        const float height = 96 + (i * 47 % 126);
-        const float sway = 5 * std::sin(time * .6F + i * .66F);
-        const auto paint = ColorLerp(tint, Color{197, 123, 167, 255}, .20F * (i % 4));
-        const Vector2 fork{x + 12 + sway, baseline - height * .52F};
-        DrawLineEx({x, baseline}, fork, 10, Fade(paint, .44F));
-        DrawLineEx(fork, {x + sway + 19, baseline - height}, 6, Fade(paint, .60F));
-        DrawLineEx(fork, {x - 17, fork.y - 21}, 5, Fade(paint, .44F));
-        DrawLineEx({x - 17, fork.y - 21}, {x - 27 + sway, fork.y - 60}, 3, Fade(paint, .59F));
-        DrawLineEx({x + 16 + sway, fork.y - 22}, {x + 47, fork.y - 59}, 4, Fade(paint, .46F));
-        DrawCircleV({x + sway + 19, baseline - height}, 4, Fade(paint, .66F));
-        for (int j = 0; j < 3; ++j) {
-            const float t = .27F + j * .22F;
-            const Vector2 inlet{fork.x + (7 + sway * .5F) * t, fork.y - height * .39F * t};
-            DrawLineEx(inlet, {inlet.x - 9 - 10 * t, inlet.y - 17 - j * 4}, 2.8F, Fade(paint, .56F));
-            DrawLineEx(inlet, {inlet.x + 15 + 7 * t, inlet.y - 13 - j * 4}, 2.8F, Fade(paint, .58F));
+        const float extent = i < 5 ? -1.0F : 1.0F;
+        const float x = p.x - 203 + i * 51;
+        const float y = p.y + 15 + i * 7 % 14;
+        rock({x, y}, 13 + (i * 7 % 20), 7 + (i * 7 % 11), i + 9,
+             ColorLerp(stone, crest, .17F), crest);
+        if (i == 0 || i == 8) rock({x + extent * 22, y + 12}, 8, 5, i + 16, crest, crest);
+    }
+}
+
+void round_branch(Vector2 from, Vector2 elbow, Vector2 tip, float width, Color color) {
+    DrawLineEx(from, elbow, width, color);
+    DrawCircleSector(elbow, width * .50F, 0, 360, 12, color);
+    DrawLineEx(elbow, tip, width * .77F, color);
+    DrawCircleSector(tip, width * .385F, 0, 360, 12, color);
+}
+
+void coral(Vector2 p, float time) {
+    constexpr Color stone{19, 57, 76, 255}, crest{35, 88, 100, 255};
+    constexpr std::array corals{Color{201, 123, 145, 255}, Color{222, 156, 112, 255}, Color{167, 120, 190, 255}};
+    rock_bed({p.x, p.y + 118}, stone, crest);
+    for (int i = 0; i < 8; ++i) {
+        const float x = p.x - 154 + i * 43;
+        const float root = p.y + 102 - (i * 11 % 24);
+        const float height = 55 + (i * 37 % 80);
+        const float lean = 9.0F * std::sin(.70F * time + i * .75F);
+        const auto paint = ColorLerp(corals[(i * 2 + 1) % corals.size()], crest, .23F);
+        const Vector2 base{x, root};
+        const Vector2 crown{x + lean * .56F, root - height * .59F};
+        round_branch(base, crown, {x + lean + 3, root - height}, 12, paint);
+        for (const float side : {-1.0F, 1.0F}) {
+            const float span = (22 + (i * 7 % 13)) * side;
+            const Vector2 fork{x + span * .66F + lean * .54F, root - height * .48F};
+            round_branch({x + lean * .18F, root - height * .27F}, fork,
+                         {x + span + lean * .90F, root - height * .82F}, 9, paint);
+            round_branch(crown, {crown.x + span * .39F, crown.y - height * .14F},
+                         {x + span * .53F + lean, root - height * .93F}, 7,
+                         ColorLerp(paint, interface_text, .08F));
+            round_branch(fork, {fork.x + span * .35F, fork.y - 5},
+                         {fork.x + span * .46F, fork.y - 17}, 5.3F, paint);
         }
     }
 }
 
 void kelp(Vector2 p, float time, Color tint) {
-    shelf({p.x, p.y + 142}, 235, Color{8, 27, 49, 255});
+    rock_bed({p.x, p.y + 146}, Color{9, 28, 47, 255}, Color{21, 53, 65, 255});
     for (int i = 0; i < 9; ++i) {
         const float x = p.x - 172 + i * 42;
         const float height = 151 + (i * 61 % 128);
@@ -90,7 +132,7 @@ void draw_landmarks(const World& world, Rectangle view, float time) {
         DrawCircleGradient(static_cast<int>(center.x), static_cast<int>(center.y), 323,
                            Fade(tint, site.zone == Zone::midnight ? .15F : .12F), Fade(tint, 0));
         switch (site.zone) {
-        case Zone::sunlight: coral(center, time, tint); break;
+        case Zone::sunlight: coral(center, time); break;
         case Zone::twilight: kelp(center, time, tint); break;
         case Zone::midnight: vents(center, time, tint); break;
         }
