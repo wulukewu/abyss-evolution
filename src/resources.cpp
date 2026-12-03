@@ -44,28 +44,14 @@ void Simulation::update_food(TickProfile* profile) {
         }
         if (winner == next_agents_.size()) continue;
         const auto zone = zone_at(world_.depth_at(food.position));
-        eat(next_agents_[winner].id, 0, food.position, 8.0F, zone_parameters(zone).food_satiety);
+        eat(next_agents_[winner].id, 0, food.position, 8.0F, zone_parameters(zone).food_breeding);
         food.cooldown_ticks = Food::respawn_ticks;
     }
 }
 
 void Simulation::update_population() {
-    constexpr float birth_threshold = 86.0F;
-    if (birth_cooldown_ > 0) --birth_cooldown_;
     for (auto i : player_indices_) {
         if (kill_credit_[i] != 0) --population_;
-    }
-    if (world_.satiety > 0) empty_ticks_ = 0;
-    else if (population_ > 0 && ++empty_ticks_ == starvation_interval) {
-        for (auto it = player_indices_.rbegin(); it != player_indices_.rend(); ++it) {
-            if (kill_credit_[*it] != 0) continue;
-            auto& fish = next_agents_[*it];
-            kill_credit_[*it] = fish.id;
-            deaths_.push_back({fish.id, fish.species, fish.position, DeathCause::starvation});
-            --population_;
-            break;
-        }
-        empty_ticks_ = 0;
     }
 
     std::size_t survivors = 0;
@@ -73,8 +59,8 @@ void Simulation::update_population() {
         if (kill_credit_[i] == 0) next_agents_[survivors++] = next_agents_[i];
     }
     next_agents_.resize(survivors);
-    if (population_ == 0 || population_ >= player_limit || world_.satiety <= birth_threshold ||
-        birth_cooldown_ != 0 || next_agents_.size() >= execution_.population_limit ||
+    if (population_ == 0 || population_ >= player_limit || world_.breeding < breeding_goal ||
+        next_agents_.size() >= execution_.population_limit ||
         next_id_ > std::numeric_limits<AgentId>::max()) return;
 
     Vec2 center{};
@@ -82,10 +68,10 @@ void Simulation::update_population() {
         if (fish.player()) center = center + fish.position;
     }
     center = center * (1.0F / static_cast<float>(population_));
-    next_agents_.push_back({static_cast<AgentId>(next_id_++), Species::player, center, {}, body_size_});
+    birth_ = static_cast<AgentId>(next_id_++);
+    next_agents_.push_back({*birth_, Species::player, center, {}, body_size_});
     ++population_;
-    world_.satiety -= effects_.birth_cost;
-    birth_cooldown_ = birth_interval;
+    world_.breeding = 0;
     progress_.record(Milestone::first_birth);
 }
 

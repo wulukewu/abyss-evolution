@@ -56,7 +56,7 @@ void invariants(const Simulation& simulation) {
         }
     }
     require(players == simulation.population() && players <= Simulation::player_limit && bosses <= 1, "Population");
-    require(simulation.satiety() >= 0 && simulation.satiety() <= Simulation::max_satiety, "Satiety range");
+    require(simulation.breeding() >= 0 && simulation.breeding() <= Simulation::breeding_goal, "Breeding range");
     require(std::isfinite(simulation.growth()) && simulation.growth() >= 0, "Growth range");
     for (const auto& food : world.food) require(is_finite(food.position), "Finite plankton position");
 }
@@ -66,7 +66,7 @@ void simulation_tick() {
     require(run.tick() == 0 && run.population() == 1, "Initial state");
     run.step();
     require(run.tick() == 1 && run.population() == 1, "Fixed tick");
-    require(run.satiety() < 64, "Metabolism occurs");
+    require(run.breeding() == 0, "Breeding starts empty and does not change on its own");
 }
 
 void vector_math() {
@@ -149,7 +149,8 @@ void feeding_contention() {
     run.step({Vec2{300, 200}});
     const auto& meals = run.last_meals();
     require(meals.size() == 1 && meals.front().eater == 1 && meals.front().prey == 0, "Tie resolved once by ID");
-    require(run.satiety() > world.satiety && run.growth() > 0, "Plankton feeds both resources");
+    near(run.breeding(), zone_parameters(Zone::sunlight).food_breeding, "One plankton fills breeding progress once");
+    require(meals.front().breeding == run.breeding() && run.growth() > 0, "Plankton also grants growth");
 }
 
 void food_regeneration() {
@@ -222,7 +223,7 @@ void lethal_predation() {
     Simulation run(fixture({fish(1, {317, 200}), small_hunter}));
     run.step({Vec2{380, 200}});
     require(run.game_over() && !run.find_agent(1) && run.last_deaths().size() == 1 &&
-        run.last_deaths()[0].cause == DeathCause::predation, "Even slightly larger hunter kills on contact");
+        run.last_deaths()[0].agent == 1, "Even slightly larger hunter kills on contact");
     run.step({Vec2{200, 200}, true});
     require(run.tick() == 1, "Extinction freezes the run");
 }
@@ -249,7 +250,7 @@ void wild_responses() {
 
     Simulation sting(fixture({fish(1, {300, 200}), fish(2, {312, 200}, Species::jellyfish)}));
     sting.step();
-    require(sting.game_over() && sting.last_deaths()[0].cause == DeathCause::predation &&
+    require(sting.game_over() && sting.last_deaths().size() == 1 && sting.last_deaths().front().agent == 1 &&
             sting.find_agent(2)->pursuit == 0 && sting.find_agent(2)->sated_ticks == Simulation::predator_rest,
         "Larger jellyfish stings on contact without pursuing");
 
@@ -314,7 +315,7 @@ void sprint_stamina() {
     fast.sprint = true;
     normal.step(swim);
     sprint.step(fast);
-    near(normal.satiety(), sprint.satiety(), "Sprint does not spend satiety");
+    require(normal.breeding() == sprint.breeding(), "Sprint does not spend breeding progress");
     require(sprint.sprinting() && sprint.stamina() == 298, "Sprint spends stamina immediately");
     advance(normal, 19, swim);
     advance(sprint, 19, fast);
@@ -332,42 +333,64 @@ void sprint_stamina() {
     require(sprint.sprinting(), "Can restart at sufficient stamina");
 }
 
-void ordered_starvation() {
-    auto world = fixture({fish(5, {315, 200}), fish(1, {300, 180}), fish(8, {310, 210})});
-    world.satiety = 0;
-    Simulation run(world);
-    advance(run, Simulation::starvation_interval - 1);
-    require(run.population() == 3, "No premature starvation");
-    for (auto id : {8u, 5u, 1u}) {
-        run.step();
-        require(run.last_deaths().size() == 1 && run.last_deaths().front().agent == id &&
-                run.last_deaths().front().cause == DeathCause::starvation, "Highest living ID starves first");
-        if (!run.game_over()) advance(run, Simulation::starvation_interval - 1);
+void unfed_school_survives() {
+    for (const float breeding : {0.0F, 22.0F}) {
+        auto world = fixture({fish(5, {315, 790}), fish(1, {300, 780}), fish(8, {310, 810})});
+        world.breeding = breeding;
+        Simulation run(world);
+        for (unsigned tick = 0; tick < 3600; ++tick) {
+            run.step({Vec2{300, 800}, tick % 120 < 40});
+            require(run.breeding() == breeding && run.population() == 3 &&
+                    run.last_deaths().empty() && !run.last_birth(), "Unfed school is safe without predators");
+        }
+        require(run.tick() == 3600 && zone_at(run.world().depth_at(run.school_center())) == Zone::midnight,
+                "Midnight does not drain progress or population");
     }
-    require(run.game_over() && run.tick() == 3 * Simulation::starvation_interval, "Starvation ends at extinction");
 }
 
 void automatic_birth() {
     auto world = fixture();
-    world.satiety = 100;
+    world.breeding = Simulation::breeding_goal - zone_parameters(Zone::sunlight).food_breeding;
+    world.food = {{{300, 200}, 1}};
     Simulation run(world);
     run.step();
-    near(run.satiety(), 100 - 18 - 0.23 / 60 * run.depth_cost(200.0F / 900),
-         "Birth spends shared satiety");
-    require(run.population() == 2 && run.find_agent(2)->position == run.find_agent(1)->position &&
-        run.progress().reached(Milestone::first_birth), "Birth at the school center");
-    invariants(run);
+    require(run.population() == 1 && !run.last_birth() && run.breeding() == world.breeding,
+            "No birth while there is free capacity in the bar");
+    world.food = {{{300, 200}}};
+    Simulation feeding(world);
+    feeding.step();
+    require(feeding.breeding() == 0 && feeding.last_birth() == 2 && feeding.population() == 2 &&
+        feeding.find_agent(2)->position == feeding.find_agent(1)->position &&
+        feeding.progress().reached(Milestone::first_birth), "Exact fill produces one birth at the school center");
+    feeding.step();
+    require(!feeding.last_birth(), "Birth event is only published on its own tick");
+    invariants(feeding);
 }
 
 void birth_cap() {
     auto world = fixture({});
-    for (AgentId id = 1; id < Simulation::player_limit; ++id) world.agents.push_back(fish(id, {300, 200}));
-    world.satiety = 100;
-    world.food.resize(30, {{300, 200}});
-    Simulation run(world);
-    advance(run, 2 * Simulation::birth_interval);
-    require(run.population() == Simulation::player_limit && !run.find_agent(31), "Autonomous births stop at 30");
-    invariants(run);
+    for (AgentId id = 1; id <= Simulation::player_limit; ++id) world.agents.push_back(fish(id, {300, 200}));
+    world.food.resize(12, {{300, 200}});
+    Simulation full(world);
+    full.step();
+    require(full.population() == Simulation::player_limit && !full.last_birth() &&
+            full.breeding() == Simulation::breeding_goal, "A capped school retains a full bar without overflow");
+    advance(full, 240);
+    require(full.population() == Simulation::player_limit && full.breeding() == Simulation::breeding_goal &&
+            !full.find_agent(31), "Capped progress persists without producing another fish");
+    invariants(full);
+
+    world.food.clear();
+    world.breeding = full.breeding();
+    world.agents[0].position = {317, 200};
+    for (std::size_t i = 1; i < world.agents.size(); ++i) world.agents[i].position = {700, 600};
+    world.agents.push_back(fish(31, {300, 200}, Species::shallow_hunter, 15));
+    Simulation replacement(world);
+    replacement.step({Vec2{380, 200}});
+    require(!replacement.find_agent(1) && replacement.last_birth() == 32 &&
+            replacement.population() == Simulation::player_limit && replacement.breeding() == 0,
+            "Stored progress replaces a lost fish after predation and clears");
+    invariants(replacement);
 }
 
 World feast(std::size_t slots) {
@@ -378,7 +401,6 @@ World feast(std::size_t slots) {
 
 void growth_and_size() {
     Simulation run(feast(90), 73);
-    const float deep = run.depth_cost(0.95F);
     run.step();
     require(run.level() == 2 && run.growth() > 0 && run.body_size() > 14 && run.population() == 3,
         "Threshold raises the level, keeps overflow and includes a same-tick newborn");
@@ -387,8 +409,7 @@ void growth_and_size() {
             run.relation_to(Species::shallow_hunter) == FoodRelation::swarm,
             "Level two unlocks puffer and still distinguishes swarm prey and danger");
     invariants(run);
-    require(run.depth_cost(0.95F) < deep && run.depth_cost(0.95F) > run.depth_cost(0.05F),
-        "Level reduces the depth surcharge; deep water costs more");
+    require(run.last_birth() == 3 && run.breeding() == 0, "Overflow fills at most one birth per step");
     const auto paused = run.digest();
     run.step({Vec2{680, 200}, true});
     require(run.digest() == paused, "Upgrade offer pauses the full simulation");
@@ -404,6 +425,8 @@ void growth_diminishes() {
     normal.step({Vec2{322, 200}});
     tiny.step({Vec2{322, 200}});
     require(normal.last_meals().size() == 1 && tiny.last_meals().size() == 1, "Both sizes are edible");
+    require(normal.breeding() == normal.last_meals().front().breeding &&
+            tiny.breeding() > 0 && tiny.breeding() < normal.breeding(), "Eating fish fills the bar");
     require(tiny.growth() * 20 < normal.growth(), "Tiny prey grants disproportionately less growth");
 }
 
@@ -411,7 +434,6 @@ void school_spacing() {
     for (const auto count : {3u, 10u, 30u}) {
         for (const auto grown : {false, true}) {
             World world{{3000, 2000}, {}};
-            world.satiety = 50;
             for (AgentId i = 0; i < count; ++i) {
                 world.agents.push_back(fish(i + 1, {1000.0F + static_cast<float>(i % 7),
                                                     500.0F + static_cast<float>(i / 7)}));
@@ -470,7 +492,7 @@ void trait_effects() {
             auto expected = run.effects();
             switch (trait) {
                 case Upgrade::swift_fins: expected.speed *= 1.12F; break;
-                case Upgrade::fertile: expected.birth_cost *= 0.8F; break;
+                case Upgrade::fertile: expected.breeding_gain *= 1.25F; break;
                 case Upgrade::glow_eyes: expected.perception *= 1.20F; break;
                 case Upgrade::tight_school: expected.counter_damage *= 1.30F; break;
                 case Upgrade::burst: expected.sprint_capacity += 60; break;
@@ -604,7 +626,7 @@ constexpr std::array tests{
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
     Test{"sprint_stamina", sprint_stamina},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
-    Test{"ordered_starvation", ordered_starvation}, Test{"automatic_birth", automatic_birth},
+    Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},

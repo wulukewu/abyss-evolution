@@ -69,7 +69,7 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
     : Simulation(World{ocean_size, {{1, Species::player, {1190, 440}},
                                    {2, Species::player, {1160, 461}},
                                    {3, Species::player, {1160, 419}}},
-                       {}, true, 74.0F, nursery}, seed, execution) {
+                       {}, true, 0.0F, nursery}, seed, execution) {
     constexpr float tau = 6.28318530718F;
     for (auto species : replenishable) {
         const auto& parameters = species_parameters(species);

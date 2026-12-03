@@ -35,22 +35,21 @@ bool Simulation::same_state(const Simulation& other) const {
     return world_ == other.world_ && execution_.population_limit == other.execution_.population_limit &&
         random_ == other.random_ && next_id_ == other.next_id_ && tick_ == other.tick_ &&
         population_ == other.population_ && stamina_ == other.stamina_ &&
-        sprint_active_ == other.sprint_active_ && birth_cooldown_ == other.birth_cooldown_ &&
-        empty_ticks_ == other.empty_ticks_ && body_size_ == other.body_size_ && growth_ == other.growth_ &&
+        sprint_active_ == other.sprint_active_ && body_size_ == other.body_size_ && growth_ == other.growth_ &&
         level_ == other.level_ && effects_ == other.effects_ && offer_ == other.offer_ &&
         choosing_ == other.choosing_ && progress_ == other.progress_ &&
-        bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_;
+        bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_ && birth_ == other.birth_;
 }
 
 std::uint64_t Simulation::digest() const {
     StateDigest out;
-    out.fields(world_.size, world_.replenish_npcs, world_.satiety, world_.nursery.has_value(),
+    out.fields(world_.size, world_.replenish_npcs, world_.breeding, world_.nursery.has_value(),
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
-        tick_, next_id_, population_, stamina_, sprint_active_, birth_cooldown_, empty_ticks_,
+        tick_, next_id_, population_, stamina_, sprint_active_, birth_.value_or(0),
         body_size_, growth_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
     for (auto upgrade : offer_) out.add(upgrade);
-    out.fields(effects_.speed, effects_.birth_cost, effects_.perception, effects_.counter_damage,
+    out.fields(effects_.speed, effects_.breeding_gain, effects_.perception, effects_.counter_damage,
         effects_.sprint_capacity);
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
@@ -63,9 +62,9 @@ std::uint64_t Simulation::digest() const {
     out.add(bites_.size());
     for (const auto& bite : bites_) out.fields(bite.attacker, bite.victim, bite.damage, bite.position, bite.lethal);
     out.add(meals_.size());
-    for (const auto& meal : meals_) out.fields(meal.eater, meal.prey, meal.position, meal.satiety, meal.growth);
+    for (const auto& meal : meals_) out.fields(meal.eater, meal.prey, meal.position, meal.breeding, meal.growth);
     out.add(deaths_.size());
-    for (const auto& death : deaths_) out.fields(death.agent, death.species, death.position, death.cause);
+    for (const auto& death : deaths_) out.fields(death.agent, death.species, death.position);
     auto random = random_;
     for (std::size_t i = 0; i < std::mt19937::state_size; ++i) out.add(random());
     return out.hash;

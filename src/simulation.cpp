@@ -14,7 +14,7 @@ namespace abyss {
 Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
     : world_(std::move(world)), execution_(execution), random_(seed) {
     if (!is_finite(world_.size) || world_.size.x <= 0 || world_.size.y <= 0 ||
-        !std::isfinite(world_.satiety) || world_.satiety < 0 || world_.satiety > max_satiety ||
+        !std::isfinite(world_.breeding) || world_.breeding < 0 || world_.breeding > breeding_goal ||
         world_.agents.size() > execution_.population_limit) {
         throw std::invalid_argument("Invalid world");
     }
@@ -81,6 +81,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     bites_.clear();
     meals_.clear();
     deaths_.clear();
+    birth_.reset();
     const Vec2 center = school_center();
     Vec2 target = input.target && is_finite(*input.target) ? *input.target : center;
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
@@ -89,8 +90,6 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     sprint_active_ = input.sprint && (sprint_active_ ? stamina_ > 0 : stamina_ >= sprint_restart);
     if (sprint_active_) stamina_ -= std::min(2u, stamina_);
     if (!input.sprint) stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
-    world_.satiety = std::max(0.0F, world_.satiety - static_cast<float>(step_seconds) *
-        0.23F * static_cast<float>(population_) * depth_cost(world_.depth_at(center)));
 
     const bool indexed = execution_.backend != Backend::brute;
     {

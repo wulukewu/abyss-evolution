@@ -126,7 +126,7 @@ struct Options {
 void trace_state(const Simulation& run, const char* state, int fps = 0) {
     const auto center = run.school_center();
     std::cout << "state=" << state << " tick=" << run.tick() << " population=" << run.population()
-              << " level=" << run.level() << " satiety=" << run.satiety() << " x=" << center.x
+              << " level=" << run.level() << " breeding=" << run.breeding() << " x=" << center.x
               << " y=" << center.y << " stamina=" << run.stamina()
               << " fps=" << fps << std::endl;
 }
@@ -248,7 +248,6 @@ void play(const Options& options) {
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
                 const bool sprinting = run.sprinting();
-                const auto population = run.population();
                 const auto level = run.level();
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()
                                                        : std::chrono::steady_clock::time_point{};
@@ -261,10 +260,10 @@ void play(const Options& options) {
                 feedback.record(run);
                 if (run.sprinting() && !sprinting) audio.play(SoundCue::sprint);
                 if (!run.last_meals().empty()) audio.play(SoundCue::meal);
-                const auto losses = static_cast<std::size_t>(std::count_if(run.last_deaths().begin(),
-                    run.last_deaths().end(), [](const DeathEvent& death) { return death.species == Species::player; }));
-                if (losses > 0) audio.play(SoundCue::lost);
-                if (run.population() + losses > population) audio.play(SoundCue::birth);
+                if (std::ranges::any_of(run.last_deaths(), [](const DeathEvent& death) {
+                    return death.species == Species::player;
+                })) audio.play(SoundCue::lost);
+                if (run.last_birth()) audio.play(SoundCue::birth);
                 if (run.level() > level) audio.play(SoundCue::evolved);
                 if (options.trace) {
                     for (const auto& meal : run.last_meals()) {
@@ -278,7 +277,7 @@ void play(const Options& options) {
                         }
                     }
                     for (const auto& death : run.last_deaths()) {
-                        if (death.species == Species::player && death.cause == DeathCause::predation) {
+                        if (death.species == Species::player) {
                             std::cout << "player_eaten tick=" << run.tick() << " id=" << death.agent
                                       << " population=" << run.population() << std::endl;
                         }
