@@ -1,6 +1,6 @@
 # Copy the original bytes with the platform assembler or Windows resource compiler.
 set(embedded_assembly "")
-set(embedded_resources "")
+set(embedded_resources "#pragma code_page(65001)\n")
 set(embedded_declarations "#pragma once\n\n#include <span>\n\nnamespace abyss::assets {\n")
 set(embedded_inputs "")
 set(embedded_id 100)
