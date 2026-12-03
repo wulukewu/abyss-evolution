@@ -56,13 +56,15 @@ std::uint64_t Simulation::digest() const {
         effects_.sprint_capacity);
     out.add(world_.hotspots.size());
     for (const auto& spot : world_.hotspots) out.fields(spot.center, spot.radius, spot.zone);
+    out.add(world_.ink.size());
+    for (const auto& cloud : world_.ink) out.fields(cloud.center, cloud.ticks);
     out.add(world_.agents.size());
     for (const auto& fish : world_.agents) {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
                    fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth,
                    fish.sated_ticks, fish.meal_position, fish.motion, fish.hotspot.has_value(), fish.hotspot.value_or(0));
         out.fields(fish.attack.phase, fish.attack.ticks, fish.attack.heading, fish.attack.prey_remaining,
-                   fish.pack_leader, fish.flank);
+                   fish.pack_leader, fish.flank, fish.trait_ticks, fish.paralysis_ticks, fish.camouflaged);
     }
     out.add(world_.food.size());
     for (const auto& food : world_.food) {

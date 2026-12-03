@@ -73,6 +73,13 @@ struct Attack {
 };
 
 struct Agent {
+    static constexpr unsigned inflation_duration = 180;
+    static constexpr unsigned inflation_cooldown = 360;
+    static constexpr unsigned ink_cooldown = 420;
+    static constexpr unsigned camouflage_cooldown = 360;
+    static constexpr unsigned sting_cooldown = 180;
+    static constexpr unsigned paralysis_duration = 180;
+
     AgentId id;
     Species species;
     Vec2 position;
@@ -89,11 +96,20 @@ struct Agent {
     Attack attack{};
     AgentId pack_leader = 0;
     unsigned flank = 0;
+    unsigned trait_ticks = 0;  // Species-specific active/recovery timer.
+    unsigned paralysis_ticks = 0;
+    bool camouflaged = false;
 
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
-    [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
+    [[nodiscard]] bool inflated() const noexcept {
+        return species == Species::puffer && trait_ticks > inflation_cooldown;
+    }
+    [[nodiscard]] float size() const noexcept { return inflated() ? body_size * 1.8F : body_size; }
+    [[nodiscard]] Pose pose() const noexcept { return {position, facing, size()}; }
     bool operator==(const Agent&) const = default;
 };
+
+[[nodiscard]] Vec2 angler_lure(const Agent& angler) noexcept;
 
 struct BiteEvent {
     AgentId attacker;
@@ -137,6 +153,14 @@ struct Hotspot {
     bool operator==(const Hotspot&) const = default;
 };
 
+struct InkCloud {
+    static constexpr float radius = 120.0F;
+    static constexpr unsigned duration = 240;
+    Vec2 center;
+    unsigned ticks = duration;
+    bool operator==(const InkCloud&) const = default;
+};
+
 struct World {
     Vec2 size;
     std::vector<Agent> agents;
@@ -145,6 +169,7 @@ struct World {
     float breeding = 0.0F;
     std::optional<Vec2> nursery;
     std::vector<Hotspot> hotspots{};
+    std::vector<InkCloud> ink{};
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
     bool operator==(const World&) const = default;
 };
@@ -244,6 +269,9 @@ private:
     [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order, WorkerScratch& scratch,
                                    TickProfile* profile) const;
     void plan_hunts();
+    void index_ink();
+    void update_species();
+    [[nodiscard]] bool visible_to(const Agent& target, Vec2 observer) const;
     void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);
     void eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding);
@@ -263,6 +291,8 @@ private:
     std::vector<std::size_t> player_indices_;
     std::vector<std::size_t> pack_hunters_;
     std::vector<HuntOrder> hunt_orders_;
+    std::vector<std::size_t> ink_cover_;
+    bool school_paralyzed_ = false;
     std::vector<float> brute_x_;
     std::vector<float> brute_y_;
     WorkerScratch scratch_;

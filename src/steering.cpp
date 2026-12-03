@@ -71,8 +71,21 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     const bool player = agent.player();
     float speed = parameters.speed * (player ? effects_.speed * (sprinting() ? 1.65F : 1.0F) : 1.0F);
     Agent moved = agent;
+    if (moved.trait_ticks > 0) --moved.trait_ticks;
+    if (moved.paralysis_ticks > 0) {
+        --moved.paralysis_ticks;
+        moved.velocity = {};
+        return moved;
+    }
+    if (player && school_paralyzed_) speed *= .92F;
     const auto tuning = predator_tuning(zone_at(world_.depth_at(agent.position)));
     if (agent.attack.phase != AttackPhase::idle && agent.sated_ticks == 0) {
+        if (agent.attack.phase == AttackPhase::windup && agent.pursuit != 0) {
+            const auto* pursuit = find_agent(agent.pursuit);
+            if (!pursuit || !visible_to(*pursuit, agent.position)) {
+                moved.attack = {AttackPhase::recovery, lunge_recovery + 1};
+            }
+        }
         if (moved.attack.ticks > 0) --moved.attack.ticks;
         if (moved.attack.ticks == 0 && moved.attack.phase == AttackPhase::windup) {
             moved.attack.phase = AttackPhase::lunge;
@@ -109,6 +122,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     Vec2 desired{};
     const Agent* prey = nullptr;
     const Agent* threat = nullptr;
+    std::optional<Vec2> lure;
     double prey_distance = static_cast<double>(radius) * radius;
     const float threat_radius = std::min(95.0F, radius);
     double threat_distance = static_cast<double>(threat_radius) * threat_radius;
@@ -121,15 +135,16 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             for (std::size_t i = 0; i < nearby.count; ++i) {
                 const auto& other = world_.agents[nearby[i]];
                 const double distance = length_squared(other.position - agent.position);
-                if (distance < prey_distance && other.body_size > agent.body_size &&
+                if (distance < prey_distance && other.size() > agent.size() && visible_to(other, agent.position) &&
                     species_parameters(other.species).diet != Diet::peaceful &&
-                    food_relation(agent.body_size, other.body_size) == FoodRelation::swarm) {
+                    food_relation(agent.size(), other.size()) == FoodRelation::swarm) {
                     prey = &other;
                     prey_distance = distance;
                 }
             }
         }
         if (prey) {
+            moved.pursuit = prey->id;
             target = prey->position + prey->velocity * 0.21F;
             formation = formation * (0.3F + 0.7F * spread());
         }
@@ -141,10 +156,21 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 const auto& other = world_.agents[nearby[i]];
                 if (other.player()) continue;
                 const double distance = length_squared(other.position - agent.position);
+                if (other.species == Species::angler && other.attack.phase == AttackPhase::idle &&
+                    other.sated_ticks == 0 && agent.size() < other.size()) {
+                    const auto point = angler_lure(other);
+                    const auto gap = length_squared(point - agent.position);
+                    if (gap < prey_distance && length_squared(point - target) < forage * forage) {
+                        prey_distance = gap;
+                        lure = point;
+                        prey = nullptr;
+                    }
+                }
                 if (distance < prey_distance && length_squared(other.position - target) < forage * forage &&
-                    food_relation(agent.body_size, other.body_size) != FoodRelation::danger) {
+                    visible_to(other, agent.position) && food_relation(agent.size(), other.size()) != FoodRelation::danger) {
                     prey = &other;
                     prey_distance = distance;
+                    lure.reset();
                 }
             }
             std::vector<std::size_t>& food_indices = scratch.neighbors;
@@ -162,13 +188,19 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 }
             }
             if (best_food) target = best_food->position;
+            else if (lure) target = *lure;
             else if (prey) {
                 // Aim through the front surface so a moving prey cannot sit in the mouth's blind spot.
                 target = prey->position + prey->velocity * 0.28F;
+                moved.pursuit = prey->id;
                 formation = formation * (0.55F + 0.45F * spread());
             }
         }
         desired = limited((target + formation - agent.position) * 2.7F, speed);
+    } else if (agent.species == Species::jellyfish) {
+        const float flow = (static_cast<int>((tick_ / 90 + agent.id) % 9) - 4) * 2.8F;
+        desired = {speed * .29F, flow + std::clamp((world_.size.y * parameters.preferred_depth -
+                                                   agent.position.y) * .04F, -13.0F, 13.0F)};
     } else if (agent.sated_ticks != 0) {
         --moved.sated_ticks;
         const auto away = normalized(moved.position - agent.meal_position);
@@ -184,7 +216,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
         const bool can_hunt = parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
         const auto* site = agent.hotspot ? &world_.hotspots[*agent.hotspot] : nullptr;
         const float prey_tether = site ? site->radius * 1.12F : 0;
-        const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.65F : radius;
+        const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.70F : radius;
         prey_distance = static_cast<double>(pursuit_radius) * pursuit_radius;
         for (std::size_t i = 0; i < nearby.count; ++i) {
             const auto& other = world_.agents[nearby[i]];
@@ -192,16 +224,28 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             const float dx = other.position.x - agent.position.x;
             if (std::abs(dx) >= radius) continue;
             const double distance = length_squared(other.position - agent.position);
+            if ((!world_.ink.empty() || other.camouflaged) &&
+                (distance < threat_distance || distance < pursuit_radius * pursuit_radius) &&
+                !visible_to(other, agent.position)) continue;
             if (distance < threat_distance &&
-                ((other.player() && food_relation(other.body_size, agent.body_size) == FoodRelation::swallow) ||
-                 (!other.player() && other.body_size > agent.body_size * 1.25F &&
+                ((other.player() && food_relation(other.size(), agent.size()) != FoodRelation::danger &&
+                  (agent.species == Species::puffer || agent.species == Species::squid ||
+                   food_relation(other.size(), agent.size()) == FoodRelation::swallow)) ||
+                 (!other.player() && other.size() > agent.size() * 1.25F &&
                   species_parameters(other.species).diet != Diet::peaceful))) {
                 threat = &other;
                 threat_distance = distance;
             }
+            if (!other.player() && other.species == Species::angler && agent.size() < other.size() &&
+                other.sated_ticks == 0 && other.attack.phase == AttackPhase::idle) {
+                const auto point = angler_lure(other);
+                if (length_squared(point - agent.position) < 95.0 * 95.0) lure = point;
+            }
             if (!can_hunt || distance >= static_cast<double>(pursuit_radius) * pursuit_radius) continue;
+            if (agent.species == Species::angler &&
+                length_squared(other.position - angler_lure(agent)) > 64.0 * 64.0) continue;
             if (other.player()) {
-                if (other.body_size >= agent.body_size) continue;
+                if (other.size() >= agent.size()) continue;
                 const float guard_radius = 60.0F + other.body_size * 2.7F;
                 unsigned guards = 0;
                 for (auto index : player_indices_) {
@@ -214,30 +258,34 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                     prey_distance = distance;
                     fewest_guards = guards;
                 }
-            } else if (fewest_guards == std::numeric_limits<unsigned>::max() && distance < prey_distance &&
+            } else if (!agent.camouflaged && fewest_guards == std::numeric_limits<unsigned>::max() && distance < prey_distance &&
                        agent.species != Species::leviathan &&
                        (!site || length_squared(other.position - site->center) < prey_tether * prey_tether) &&
-                       food_relation(agent.body_size, other.body_size) != FoodRelation::danger) {
+                       food_relation(agent.size(), other.size()) != FoodRelation::danger) {
                 prey = &other;
                 prey_distance = distance;
             }
         }
-        if (order.target && order.target->body_size < agent.body_size) {
+        if (order.target && order.target->size() < agent.size() && visible_to(*order.target, agent.position)) {
             prey = order.target;
             prey_distance = length_squared(prey->position - agent.position);
         }
-        if (prey && prey->player()) threat = nullptr;
+        if (prey && prey->player() && !(agent.species == Species::squid && threat == prey)) threat = nullptr;
         if (threat) {
             moved.motion = Motion::fleeing;
             speed *= 1.30F;
+            if (agent.species == Species::squid) {
+                if (agent.trait_ticks == 0) moved.trait_ticks = Agent::ink_cooldown;
+                if (moved.trait_ticks > Agent::ink_cooldown - 12) speed *= 1.85F;
+            }
             Vec2 away = normalized(agent.position - threat->position);
             if (away == Vec2{}) away = agent.facing * -1.0F;
             desired = away * speed;
         } else if (prey) {
             moved.pursuit = prey->id;
             Vec2 aim = prey->position + prey->velocity * 0.12F;
-            if (prey->player()) {
-                moved.motion = Motion::hunting_player;
+            if (prey->player() || agent.species == Species::angler) {
+                if (prey->player()) moved.motion = Motion::hunting_player;
                 speed *= tuning.speed_multiplier;
                 bool ready = true;
                 if (order.flank != 0) {
@@ -251,11 +299,13 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                     ready = ready && length_squared(aim - agent.position) < agent.body_size * agent.body_size;
                 }
                 const float trigger = agent.body_size * 2.2F;
-                if (ready && prey_distance < trigger * trigger) {
+                if (ready && prey_distance < trigger * trigger && (!agent.camouflaged || prey->player())) {
                     Vec2 heading = normalized(prey->position - agent.position);
                     if (heading == Vec2{}) heading = agent.facing;
                     moved.attack = {AttackPhase::windup, tuning.windup_ticks, heading,
-                                    lunge_appetite(agent.species, agent.body_size, body_size_)};
+                                    prey->player() ? lunge_appetite(agent.species, agent.body_size, body_size_) : 1u};
+                    if (agent.camouflaged) moved.trait_ticks = Agent::camouflage_cooldown;
+                    moved.camouflaged = false;
                     moved.facing = heading;
                     moved.velocity = {};
                     return moved;
@@ -264,6 +314,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 speed *= 1.75F;
             }
             desired = normalized(aim - agent.position) * speed;
+        } else if (lure) {
+            desired = normalized(*lure - agent.position) * (speed * .72F);
         } else {
             // Stable per-ID drift gives schools a heading without worker RNG.
             const float drift = static_cast<float>(static_cast<int>(agent.id % 13) - 6) * 0.07F;
@@ -296,6 +348,12 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
             }
         }
+        if (agent.species == Species::octopus && moved.trait_ticks == 0) {
+            moved.camouflaged = std::ranges::any_of(world_.hotspots, [&](const Hotspot& spot) {
+                return spot.zone == Zone::midnight && length_squared(spot.center - agent.position) <
+                    spot.radius * spot.radius * .36;
+            });
+        }
     }
 
     if (player || parameters.schooling != Schooling::none) {
@@ -314,8 +372,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     const PhaseTimer timer(profile, Phase::movement);
     if (!player) desired = turn_from_walls(world_, agent.position, desired, speed);
     desired = limited(desired, speed);
+    const bool ink_escape = moved.species == Species::squid && moved.motion == Motion::fleeing &&
+                            moved.trait_ticks > Agent::ink_cooldown - 12;
+    const float acceleration = ink_escape ? 4.0F : player && sprinting() ? 1.6F : 1.0F;
     moved.velocity = limited(agent.velocity + limited(desired - agent.velocity,
-        parameters.acceleration * dt * (player && sprinting() ? 1.6F : 1.0F)), speed);
+        parameters.acceleration * dt * acceleration), speed);
     if (length_squared(moved.velocity) > 0.25) moved.facing = normalized(moved.velocity);
     move_axis(moved.position.x, moved.velocity.x, world_.size.x);
     move_axis(moved.position.y, moved.velocity.y, world_.size.y);

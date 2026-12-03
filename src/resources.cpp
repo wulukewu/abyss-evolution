@@ -32,7 +32,8 @@ void Simulation::update_food(TickProfile* profile) {
         std::size_t winner = next_agents_.size();
         double nearest = std::numeric_limits<double>::infinity();
         for (const auto i : player_indices_) {
-            if (kill_credit_[i] != 0) continue;
+            if (kill_credit_[i] != 0 || world_.agents[i].paralysis_ticks != 0 ||
+                next_agents_[i].paralysis_ticks != 0) continue;
             if (profile) ++profile->contact_candidates;
             const auto& fish = next_agents_[i];
             const double distance = length_squared(food.position - fish.position);
