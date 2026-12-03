@@ -61,6 +61,8 @@ std::uint64_t Simulation::digest() const {
         out.fields(fish.id, fish.species, fish.position, fish.velocity, fish.body_size, fish.facing,
                    fish.wild_health.has_value(), fish.wild_health.value_or(0), fish.pursuit, fish.patrol_depth,
                    fish.sated_ticks, fish.meal_position, fish.motion, fish.hotspot.has_value(), fish.hotspot.value_or(0));
+        out.fields(fish.attack.phase, fish.attack.ticks, fish.attack.heading, fish.attack.prey_remaining,
+                   fish.pack_leader, fish.flank);
     }
     out.add(world_.food.size());
     for (const auto& food : world_.food) {

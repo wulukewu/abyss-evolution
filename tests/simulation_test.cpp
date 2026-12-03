@@ -262,10 +262,57 @@ void lethal_predation() {
     auto small_hunter = fish(2, {300, 200}, Species::shallow_hunter, 15);
     Simulation run(fixture({fish(1, {317, 200}), small_hunter}));
     run.step({Vec2{380, 200}});
+    require(run.population() == 1 && run.find_agent(2)->attack.phase == AttackPhase::windup,
+            "Close contact is harmless until the telegraph finishes");
+    advance(run, predator_tuning(Zone::sunlight).windup_ticks, {Vec2{317, 200}});
     require(run.game_over() && !run.find_agent(1) && run.last_deaths().size() == 1 &&
         run.last_deaths()[0].agent == 1, "Even slightly larger hunter kills on contact");
+    const auto death_tick = run.tick();
     run.step({Vec2{200, 200}, true});
-    require(run.tick() == 1, "Extinction freezes the run");
+    require(run.tick() == death_tick, "Extinction freezes the run");
+}
+
+void predator_lunge() {
+    require(lunge_appetite(Species::shallow_hunter, 22, 14) == 1 &&
+            lunge_appetite(Species::barracuda, 28, 14) == 3 &&
+            lunge_appetite(Species::gulper, 35, 14) == 4 &&
+            lunge_appetite(Species::leviathan, 110, 82) == 6, "Appetite changes at the documented size boundaries");
+    auto hunter = fish(20, {350, 400}, Species::barracuda);
+    hunter.attack = {AttackPhase::windup, 1, {1, 0}, 4};
+    std::vector<Agent> agents{hunter};
+    for (AgentId id = 1; id <= 6; ++id) agents.push_back(fish(id, {395, 400}));
+    Simulation compact(fixture(agents), 73, {Backend::grid});
+    compact.step({Vec2{395, 400}});
+    const auto* predator = compact.find_agent(20);
+    require(compact.last_deaths().size() == 4 && compact.population() == 2 &&
+            predator->sated_ticks == Simulation::predator_rest, "A lunge hits multiple fish and stops at its quota");
+    for (AgentId id = 1; id <= 4; ++id) {
+        require(compact.last_deaths()[id - 1].agent == id, "Multi-hit claims follow stable IDs");
+    }
+    agents = {hunter, fish(1, {395, 485})};
+    Simulation miss(fixture(agents), 73, {Backend::grid});
+    advance(miss, Simulation::lunge_ticks, {Vec2{395, 485}});
+    require(miss.find_agent(20)->position.y == 400 && miss.find_agent(20)->attack.ticks == 1,
+            "A lunge travels straight for its full duration");
+    miss.step({Vec2{395, 485}});
+    require(miss.find_agent(20)->attack.phase == AttackPhase::recovery &&
+            miss.find_agent(20)->attack.ticks == Simulation::lunge_recovery && miss.population() == 1,
+            "A miss leaves the predator in recovery");
+}
+
+void pack_hunt() {
+    auto leader = fish(8, {340, 480}, Species::barracuda);
+    leader.pursuit = 1;
+    auto world = fixture({fish(1, {465, 480}), fish(9, {345, 515}, Species::barracuda), leader,
+                          fish(10, {355, 443}, Species::barracuda)});
+    Simulation run(world, 73), parallel(world, 73, {Backend::parallel, 128, 2});
+    run.step({Vec2{465, 480}});
+    parallel.step({Vec2{465, 480}});
+    require(run.same_state(parallel) && run.digest() == parallel.digest(), "Pack orders reproduce on worker threads");
+    require(run.find_agent(8)->pack_leader == 8 && run.find_agent(8)->flank == 0 &&
+            run.find_agent(9)->pack_leader == 8 && run.find_agent(9)->flank == 1 &&
+            run.find_agent(10)->pack_leader == 8 && run.find_agent(10)->flank == 2 &&
+            run.find_agent(9)->pursuit == 1 && run.find_agent(10)->pursuit == 1, "Stable leader and opposing flanks share prey");
 }
 
 void predator_targeting() {
@@ -301,7 +348,8 @@ void wild_responses() {
 
 void predator_digestion() {
     for (Species prey_species : {Species::player, Species::shoal}) {
-        const auto hunter = fish(9, {300, 200}, Species::shallow_hunter);
+        auto hunter = fish(9, {300, 200}, Species::shallow_hunter);
+        if (prey_species == Species::player) hunter.attack = {AttackPhase::windup, 1, {1, 0}, 1};
         Simulation run(fixture({fish(1, {326, 198}, prey_species), fish(2, {327, 211}, prey_species),
                                 fish(3, {740, 700}), hunter}));
         run.step({Vec2{326, 198}});
@@ -478,6 +526,7 @@ void birth_cap() {
     world.agents[0].position = {317, 200};
     for (std::size_t i = 1; i < world.agents.size(); ++i) world.agents[i].position = {700, 600};
     world.agents.push_back(fish(31, {300, 200}, Species::shallow_hunter, 15));
+    world.agents.back().attack = {AttackPhase::windup, 1, {1, 0}, 1};
     Simulation replacement(world);
     replacement.step({Vec2{380, 200}});
     require(!replacement.find_agent(1) && replacement.last_birth() == 32 &&
@@ -797,6 +846,7 @@ constexpr std::array tests{
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
+    Test{"predator_lunge", predator_lunge}, Test{"pack_hunt", pack_hunt},
     Test{"sprint_stamina", sprint_stamina}, Test{"spread_transition", spread_transition},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},

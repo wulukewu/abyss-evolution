@@ -11,7 +11,8 @@ find_package(Threads REQUIRED)
 
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
-    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp src/portable_math.cpp)
+    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp src/portable_math.cpp
+    src/hunting.cpp)
 target_link_libraries(abyss_core PRIVATE Threads::Threads)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
@@ -36,7 +37,7 @@ if(BUILD_TESTING)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
-                                swallow_contention wild_food_chain lethal_predation predator_targeting wild_responses
+                                swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge pack_hunt wild_responses
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment

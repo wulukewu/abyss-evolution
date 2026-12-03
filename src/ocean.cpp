@@ -16,6 +16,10 @@ constexpr std::array zones{
     ZoneParameters{"Midnight Zone", "Find the Leviathan near the seafloor.", midnight_start, 1.0F, 24.0F},
 };
 
+constexpr std::size_t predator_population(std::size_t base, Zone habitat) {
+    return base * (4 + static_cast<unsigned>(habitat)) / 4;
+}
+
 constexpr std::array species_table{
     SpeciesParameters{"Your school", 14, 214, 610, 140, 0.10F, Zone::sunlight, Diet::peaceful, 0, 0},
     SpeciesParameters{"Sunlight shoal", 9, 102, 310, 108, 0.13F, Zone::sunlight, Diet::peaceful, 3250, 4000, Schooling::shoal},
@@ -23,12 +27,18 @@ constexpr std::array species_table{
     SpeciesParameters{"Puffer", 15, 62, 130, 100, 0.17F, Zone::sunlight, Diet::peaceful, 135, 170},
     SpeciesParameters{"Shallow hunter", 23, 135, 345, 165, 0.17F, Zone::sunlight, Diet::hunter, 85, 110},
     SpeciesParameters{"Lanternfish", 20, 110, 310, 122, 0.38F, Zone::twilight, Diet::peaceful, 340, 420, Schooling::shoal},
-    SpeciesParameters{"Jellyfish", 30, 39, 90, 115, 0.43F, Zone::twilight, Diet::stinger, 70, 90},
-    SpeciesParameters{"Squid", 34, 96, 420, 150, 0.42F, Zone::twilight, Diet::pouncer, 55, 70},
-    SpeciesParameters{"Barracuda", 42, 149, 365, 182, 0.49F, Zone::twilight, Diet::hunter, 54, 70},
-    SpeciesParameters{"Angler", 49, 129, 440, 178, 0.69F, Zone::midnight, Diet::ambusher, 31, 40},
-    SpeciesParameters{"Gulper eel", 61, 141, 350, 190, 0.83F, Zone::midnight, Diet::hunter, 31, 40},
-    SpeciesParameters{"Deep octopus", 65, 148, 460, 200, 0.87F, Zone::midnight, Diet::ambusher, 26, 35},
+    SpeciesParameters{"Jellyfish", 30, 39, 90, 115, 0.43F, Zone::twilight, Diet::stinger,
+                      predator_population(70, Zone::twilight), predator_population(90, Zone::twilight)},
+    SpeciesParameters{"Squid", 34, 96, 420, 150, 0.42F, Zone::twilight, Diet::pouncer,
+                      predator_population(55, Zone::twilight), predator_population(70, Zone::twilight)},
+    SpeciesParameters{"Barracuda", 42, 149, 365, 182, 0.49F, Zone::twilight, Diet::hunter,
+                      predator_population(54, Zone::twilight), predator_population(70, Zone::twilight)},
+    SpeciesParameters{"Angler", 49, 129, 440, 178, 0.69F, Zone::midnight, Diet::ambusher,
+                      predator_population(31, Zone::midnight), predator_population(40, Zone::midnight)},
+    SpeciesParameters{"Gulper eel", 61, 141, 350, 190, 0.83F, Zone::midnight, Diet::hunter,
+                      predator_population(31, Zone::midnight), predator_population(40, Zone::midnight)},
+    SpeciesParameters{"Deep octopus", 65, 148, 460, 200, 0.87F, Zone::midnight, Diet::ambusher,
+                      predator_population(26, Zone::midnight), predator_population(35, Zone::midnight)},
     SpeciesParameters{"Leviathan", 110, 91, 250, 240, 0.955F, Zone::midnight, Diet::hunter, 0, 1},
 };
 static_assert(species_table.size() == static_cast<std::size_t>(Species::count));

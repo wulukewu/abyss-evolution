@@ -51,7 +51,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
             if (killed) {
                 kill_credit_[j] = from.id;
                 damage_[j] = lethal;
-                if (!from.player()) {
+                if (!from.player() && to.attack.phase != AttackPhase::lunge) {
                     to.sated_ticks = predator_rest;
                     to.meal_position = next_agents_[j].position;
                     to.pursuit = 0;
@@ -74,13 +74,27 @@ void Simulation::resolve_combat(TickProfile* profile) {
                 if (!victim.player() && length_squared(offset) <= reach * reach &&
                     food_relation(from.body_size, victim.body_size) != FoodRelation::danger && attempt(j)) break;
             }
+        } else if (to.attack.phase == AttackPhase::lunge) {
+            for (auto j : player_indices_) {
+                if (previous[j].body_size >= from.body_size || !attempt(j)) continue;
+                to.meal_position = next_agents_[j].position;
+                if (--to.attack.prey_remaining == 0) {
+                    to.attack = {};
+                    to.sated_ticks = predator_rest;
+                    to.pursuit = 0;
+                    to.motion = Motion::cruise;
+                    to.pack_leader = 0;
+                    to.flank = 0;
+                    break;
+                }
+            }
         } else if (species_parameters(from.species).diet == Diet::stinger && from.sated_ticks == 0) {
             for (auto j : player_indices_) {
                 if (previous[j].body_size < from.body_size && attempt(j, true)) break;
             }
         } else if (to.pursuit != 0) {
             const auto victim = std::ranges::lower_bound(previous, to.pursuit, {}, &Agent::id);
-            if (victim != previous.end() && victim->id == to.pursuit) {
+            if (victim != previous.end() && victim->id == to.pursuit && !victim->player()) {
                 if (profile) ++profile->contact_candidates;
                 attempt(static_cast<std::size_t>(victim - previous.begin()));
             }
