@@ -1,6 +1,250 @@
 #include "ui.hpp"
 
+#include "creatures.hpp"
+#include "embedded_assets.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
 namespace abyss {
+namespace {
+
+constexpr Color green = school_light;
+constexpr Color violet = interface_violet;
+constexpr Color muted = interface_muted;
+constexpr Rectangle back_button{760, 32, 144, 37};
+constexpr std::array zone_colors{Color{126, 232, 219, 255}, Color{151, 190, 255, 255}, violet};
+
+void eyebrow(const UiFont& font, const char* value, float x, float y, Color tint = muted) {
+    font.text(value, x, y, 12, tint, 1.55F);
+}
+
+void field_header(const UiFont& font, const char* section, const char* title) {
+    eyebrow(font, section, 56, 34, green);
+    font.text(title, 53, 51, 39);
+    DrawLineEx({56, 105}, {904, 105}, 1, Fade(muted, .30F));
+}
+
+void specimen(Species species, float x, float y, float size, float time, Color tint,
+              FoodRelation relation = FoodRelation::swallow) {
+    const Agent sample{static_cast<AgentId>(species) + 17, species, {x, y}, {72, 0}, size};
+    draw_relation(sample, relation, time);
+    draw_creature(sample, time, tint);
+}
+
+void draw_title(const UiFont& font, float time, const char* audio_status) {
+    DrawCircleGradient(691, 283, 305, Color{43, 40, 95, 220}, Fade(interface_ink, 0));
+    const Vector2 center{685, 282};
+    for (const int radius : {101, 145, 190, 219}) {
+        DrawRing(center, radius, radius + 1.0F, 0, 360, 96, Fade(violet, .13F));
+    }
+    DrawLineEx({466, 282}, {904, 282}, 1, Fade(violet, .16F));
+    DrawLineEx({685, 63}, {685, 501}, 1, Fade(violet, .16F));
+    DrawRing(center, 189, 191, 210, 284, 24, Fade(violet, .53F));
+    DrawRing(center, 218, 220, 28, 74, 20, Fade(violet, .49F));
+    const float tide = 5 * std::sin(time * .8F);
+    specimen(Species::leviathan, 720, 281 + tide, 83, time, Color{170, 149, 241, 255});
+    specimen(Species::player, 836, 231, 10, time, green);
+    specimen(Species::player, 859, 249, 8, time, green);
+    specimen(Species::player, 818, 250, 7, time, green);
+    eyebrow(font, "LEVIATHAN", 645, 474, violet);
+    font.text("Midnight Zone", 633, 493, 15, muted);
+
+    eyebrow(font, "ABYSS: EVOLUTION", 55, 44, green);
+    font.text("ABYSS", 46, 96, 92, interface_text, -1.7F);
+    font.text("E V O L U T I O N", 56, 204, 26, violet);
+    font.text("Lead a school into the deep.", 57, 257, 21);
+    font.text("Feed, evolve and take on the Leviathan.", 57, 288, 16, muted);
+    DrawLineEx({56, 537}, {904, 537}, 1, Fade(muted, .28F));
+    eyebrow(font, "M  /  AUDIO", 56, 552);
+    font.text(audio_status, 180, 550, 15, violet);
+}
+
+void draw_guide(const UiFont& font, float time) {
+    field_header(font, "FIELD GUIDE", "How to play");
+    constexpr std::array<Rectangle, 4> cards{{
+        {56, 124, 414, 186}, {490, 124, 414, 186}, {56, 326, 414, 186}, {490, 326, 414, 186},
+    }};
+    constexpr std::array titles{"Swim together", "Read the food chain", "Feed and evolve", "Take on the Leviathan"};
+    constexpr std::array notes{
+        "Move the mouse to lead the whole school.\nHold Space to sprint; release to recharge.",
+        "Green: swallow. Yellow: gang up. Red: flee.\nA pulsing red fish is chasing your school.",
+        "Eat to restore satiety and grow. A full school\ncan breed; each level unlocks larger prey.",
+        "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",
+    };
+    for (std::size_t i = 0; i < cards.size(); ++i) {
+        const auto card = cards[i];
+        draw_panel(card);
+        eyebrow(font, TextFormat("0%zu", i + 1), card.x + 18, card.y + 15, violet);
+        font.text(titles[i], card.x + 18, card.y + 92, 24);
+        font.text(notes[i], card.x + 18, card.y + 128, 16, muted);
+    }
+    for (int i = 0; i < 3; ++i) {
+        specimen(Species::player, 167 + 25 * i, 174 + (i % 2) * 18, 10, time, green);
+    }
+    DrawLineEx({250, 180}, {301, 180}, 1.5F, muted);
+    DrawRing({318, 180}, 10, 11.4F, 0, 360, 24, green);
+    DrawCircleV({318, 180}, 2, green);
+    specimen(Species::shoal, 613, 180, 12, time, prey_light);
+    specimen(Species::puffer, 692, 180, 15, time, swarm_light, FoodRelation::swarm);
+    specimen(Species::shallow_hunter, 776, 180, 19, time, danger_light, FoodRelation::danger);
+    draw_meter({155, 374, 153, 5}, .67F, green);
+    draw_meter({155, 390, 153, 5}, .84F, violet);
+    DrawRing({334, 386}, 9, 10.6F, 0, 360, 24, violet);
+    DrawLineEx({330, 386}, {338, 386}, 1.5F, violet);
+    DrawLineEx({334, 382}, {334, 390}, 1.5F, violet);
+    specimen(Species::leviathan, 728, 384, 32, time, violet);
+}
+
+struct Credit { const char* title; const char* author; const char* source = "OpenGameArt"; };
+constexpr std::array music_credits{
+    Credit{"Aquaria", "cynicmusic"},
+    Credit{"Dark Fog", "Kevin MacLeod", "Incompetech"},
+    Credit{"Ancient caverns", "congusbongus"},
+    Credit{"Last One Standing (6low)", "Centurion_of_war"},
+};
+constexpr std::array effect_credits{
+    Credit{"bubbles 'pop'", "farfadet46"},
+    Credit{"Low Thud", "Qvantor", "Freesound"},
+    Credit{"Shine Chime", "Qvantor", "Freesound"},
+    Credit{"CC0 Deep Monster Roar", "trazzz123"},
+    Credit{"bubble bursting", "florianreichelt", "Freesound"},
+    Credit{"health_restore", "Spring Spring"},
+    Credit{"Win Jingle", "Fupi"},
+    Credit{"Lose Game Short Music Clip", "Robin Lamb"},
+};
+
+void draw_credits(const UiFont& font) {
+    field_header(font, "PRODUCTION NOTES", "Credits");
+    const auto column = [&](const auto& items, const char* name, float x, bool music) {
+        draw_panel({x, 124, 414, music ? 182.0F : 312.0F});
+        eyebrow(font, name, x + 17, 137, violet);
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            const float y = 164 + 32 * i;
+            const char* license = music && i == 1 ? "CC BY 4.0" : "CC0";
+            font.text(items[i].title, x + 17, y - 2, 15);
+            font.text(items[i].source, x + 17, y + 12, 11, muted);
+            font.text(items[i].author, x + 235, y + 2, 13, muted);
+            font.text(license, x + 398 - font.width(license, 12), y + 2, 12, muted);
+            DrawLineEx({x + 17, y + 26}, {x + 397, y + 26}, 1, Fade(muted, .16F));
+        }
+    };
+    column(music_credits, "MUSIC", 56, true);
+    column(effect_credits, "SOUND EFFECTS", 490, false);
+    draw_panel({56, 320, 414, 116});
+    eyebrow(font, "TYPEFACE", 73, 336, violet);
+    font.text("Inter", 73, 361, 24);
+    font.text("The Inter Project Authors  /  SIL OFL 1.1", 73, 391, 15, muted);
+    font.text("Google Fonts", 73, 410, 11, muted);
+    draw_panel({56, 450, 848, 79});
+    font.text("\"Dark Fog\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons:", 73, 464, 16);
+    font.text("By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/", 73, 489, 16, muted);
+    font.text("Source links and full asset references: docs/REFERENCES.md", 56, 549, 14, muted);
+}
+
+void draw_atlas(const UiFont& font, float time) {
+    field_header(font, "FIELD GUIDE", "Species atlas");
+    for (int row = 0; row < 3; ++row) {
+        const float y = 128 + row * 137;
+        const auto tint = zone_colors[row];
+        eyebrow(font, zone_parameters(static_cast<Zone>(row)).name, 56, y, tint);
+        for (int col = 0; col < 4; ++col) {
+            const float x = 56 + col * 214;
+            const auto kind = static_cast<Species>(1 + col + row * 4);
+            draw_panel({x, y + 20, 205, 103});
+            specimen(kind, x + 105, y + 56, 22 + col * 1.7F, time, tint);
+            font.text(species_parameters(kind).name, x + 12, y + 95, 17);
+        }
+    }
+    font.text("Silhouettes shown at similar scale for comparison.", 56, 550, 14, muted);
+}
+
+void trait_icon(Upgrade trait, Vector2 center) {
+    const auto line = [&](float x1, float y1, float x2, float y2) {
+        DrawLineEx({center.x + x1, center.y + y1}, {center.x + x2, center.y + y2}, 1.8F, violet);
+    };
+    switch (trait) {
+    case Upgrade::swift_fins:
+        for (float x : {-13.0F, -4.0F, 5.0F}) {
+            line(x, -9, x + 8, 0);
+            line(x + 8, 0, x, 9);
+        }
+        break;
+    case Upgrade::fertile:
+        DrawRing(center, 10, 11.6F, 0, 360, 32, violet);
+        line(-5, 0, 5, 0);
+        line(0, -5, 0, 5);
+        break;
+    case Upgrade::glow_eyes:
+        line(-15, 0, 0, -10);
+        line(0, -10, 15, 0);
+        line(15, 0, 0, 10);
+        line(0, 10, -15, 0);
+        DrawCircleV(center, 3.4F, violet);
+        break;
+    case Upgrade::tight_school:
+        for (float x : {-10.0F, 0.0F, 10.0F}) {
+            const float y = x == 0 ? -5 : 5;
+            DrawCircleV({center.x + x, center.y + y}, 3.8F, violet);
+        }
+        break;
+    case Upgrade::burst:
+        line(4, -14, -8, 3);
+        line(-8, 3, 7, -2);
+        line(7, -2, -4, 14);
+        break;
+    }
+}
+
+constexpr std::array trait_summaries{"12% faster swimming", "20% lower birth cost",
+    "See and forage farther", "30% stronger counter-bites", "0.5 s longer sprint"};
+
+}  // namespace
+
+UiFont::UiFont() {
+    // The English UI only needs ASCII. The unused vertical bar is taller than the body atlas rows.
+    std::array<int, 94> ascii{};
+    for (int i = 0, ch = 32; i < static_cast<int>(ascii.size()); ++i, ++ch) {
+        if (ch == '|') ++ch;
+        ascii[i] = ch;
+    }
+    body_ = LoadFontFromMemory(".ttf", assets::abyss_font, sizeof(assets::abyss_font),
+                               32, ascii.data(), ascii.size());
+    // raylib's default row packer runs out of space at 96 px. Pack the display glyphs by skyline.
+    display_.baseSize = 96;
+    display_.glyphCount = static_cast<int>(ascii.size());
+    display_.glyphPadding = 3;
+    display_.glyphs = LoadFontData(assets::abyss_font, sizeof(assets::abyss_font), display_.baseSize,
+                                   ascii.data(), display_.glyphCount, FONT_DEFAULT);
+    const auto image = GenImageFontAtlas(display_.glyphs, &display_.recs, display_.glyphCount,
+                                        display_.baseSize, display_.glyphPadding, 1);
+    if (IsImageValid(image)) {
+        display_.texture = LoadTextureFromImage(image);
+        UnloadImage(image);
+    }
+    if (body_.texture.id == GetFontDefault().texture.id || !IsTextureValid(body_.texture) ||
+        !IsTextureValid(display_.texture)) {
+        UnloadFont(body_);
+        UnloadFont(display_);
+        throw std::runtime_error("Cannot load the embedded Inter font");
+    }
+    SetTextureFilter(body_.texture, TEXTURE_FILTER_BILINEAR);
+    SetTextureFilter(display_.texture, TEXTURE_FILTER_BILINEAR);
+}
+
+UiFont::~UiFont() {
+    UnloadFont(display_);
+    UnloadFont(body_);
+}
+
+void UiFont::text(const char* value, float x, float y, float size, Color color, float spacing) const {
+    DrawTextEx(atlas(size), value, {x, y}, size, spacing, color);
+}
+
+float UiFont::width(const char* value, float size, float spacing) const {
+    return MeasureTextEx(atlas(size), value, size, spacing).x;
+}
 
 const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
     for (std::size_t index = 0; index < count; ++index) {
@@ -9,28 +253,42 @@ const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
     return nullptr;
 }
 
+bool is_front_page(Menu menu) noexcept {
+    return menu == Menu::title || menu == Menu::guide || menu == Menu::credits || menu == Menu::atlas;
+}
+
 UiLayout layout(Menu menu, const Simulation& simulation) {
     UiLayout result;
-    const auto add = [&](Rectangle rect, UiAction action, const char* label, const char* detail = "") {
-        result.buttons[result.count++] = {rect, action, label, detail};
+    const auto add = [&](Rectangle rect, UiAction action, const char* label,
+                         std::optional<Upgrade> upgrade = std::nullopt) {
+        result.buttons[result.count++] = {rect, action, label, upgrade};
     };
     switch (menu) {
     case Menu::title:
-        add({104, 351, 272, 45}, UiAction::start, "Start game");
-        add({104, 411, 164, 34}, UiAction::fullscreen,
+        add({56, 350, 344, 48}, UiAction::start, "Start game");
+        add({56, 410, 166, 37}, UiAction::guide, "How to play");
+        add({234, 410, 166, 37}, UiAction::credits, "Credits");
+        add({56, 458, 166, 35}, UiAction::fullscreen,
             IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ? "Windowed" : "Fullscreen");
-        add({283, 411, 93, 34}, UiAction::quit, "Quit");
+        add({234, 458, 166, 35}, UiAction::quit, "Quit");
         break;
-    case Menu::playing: add({24, 182, 108, 30}, UiAction::pause, "Pause"); break;
+    case Menu::guide:
+        add({56, 535, 169, 36}, UiAction::atlas, "Species atlas");
+        [[fallthrough]];
+    case Menu::credits:
+    case Menu::atlas:
+        add(back_button, UiAction::back, menu == Menu::atlas ? "How to play" : "Main menu");
+        break;
+    case Menu::playing:
+    case Menu::evolving: break;
     case Menu::evolution: {
         constexpr std::array choices{UiAction::choice1, UiAction::choice2, UiAction::choice3};
         const auto offers = simulation.evolution_options();
         for (std::size_t index = 0; index < offers.size(); ++index) {
             const auto& info = upgrade_info(offers[index]);
-            add({211, 226.0F + static_cast<float>(index) * 72.0F, 538, 61},
-                 choices[index], info.name, info.description);
+            add({96.0F + static_cast<float>(index) * 261.0F, 394, 246, 116}, choices[index],
+                info.name, offers[index]);
         }
-        add({652, 441, 97, 25}, UiAction::quit, "Quit");
         break;
     }
     case Menu::paused:
@@ -51,29 +309,87 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     return result;
 }
 
-void draw_buttons(const UiLayout& layout, Vector2 mouse) {
-    const auto* hovered = layout.hovered(mouse);
-    for (std::size_t index = 0; index < layout.count; ++index) {
-        const auto& button = layout.buttons[index];
-        const bool highlighted = &button == hovered;
+void draw_panel(Rectangle bounds, Color fill, Color rim) {
+    DrawRectangleRounded(bounds, .13F, 6, fill);
+    DrawRectangleRoundedLinesEx(bounds, .13F, 6, 1, rim);
+}
+
+void draw_meter(Rectangle bounds, float amount, Color color) {
+    DrawRectangleRounded(bounds, 1, 5, Color{38, 56, 79, 255});
+    bounds.width *= std::clamp(amount, 0.0F, 1.0F);
+    if (bounds.width > 0) DrawRectangleRounded(bounds, 1, 5, color);
+}
+
+void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
+    const auto* hovered = controls.hovered(mouse);
+    for (std::size_t i = 0; i < controls.count; ++i) {
+        const auto& button = controls.buttons[i];
+        const bool highlight = &button == hovered;
         const bool primary = button.action == UiAction::start;
-        DrawRectangleRec(button.bounds, primary ? Color{151, 230, 203, 255} :
-            highlighted ? Color{27, 66, 78, 255} : Color{15, 43, 58, 255});
-        DrawRectangleLinesEx(button.bounds, 1,
-                             highlighted ? Color{164, 247, 213, 255} : Color{62, 103, 116, 255});
-        const int x = static_cast<int>(button.bounds.x);
-        const int y = static_cast<int>(button.bounds.y);
-        if (button.detail[0] != '\0') {
-            DrawText(TextFormat("%d  %s", static_cast<int>(index + 1), button.title), x + 13, y + 9, 20,
-                     Color{164, 247, 213, 255});
-            DrawText(button.detail, x + 13, y + 35, 16, RAYWHITE);
+        const auto r = button.bounds;
+        const Color fill = primary ? ColorLerp(green, RAYWHITE, highlight ? .35F : 0.0F)
+            : highlight ? Color{25, 45, 68, 255} : interface_panel;
+        draw_panel(r, fill, highlight || primary ? green : Color{63, 88, 112, 255});
+        if (button.upgrade) {
+            DrawCircleV({r.x + 35, r.y + 37}, 22, Fade(violet, .11F));
+            trait_icon(*button.upgrade, {r.x + 35, r.y + 37});
+            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 26, r.y + 11, violet);
+            font.text(button.title, r.x + 70, r.y + 24, 23);
+            font.text(trait_summaries[static_cast<std::size_t>(*button.upgrade)],
+                      r.x + 15, r.y + 76, 16, muted);
         } else {
-            const int width = MeasureText(button.title, 16);
-            DrawText(button.title, x + (static_cast<int>(button.bounds.width) - width) / 2,
-                     y + (static_cast<int>(button.bounds.height) - 16) / 2, 16,
-                     primary ? Color{8, 39, 48, 255} : RAYWHITE);
+            const float size = primary ? 19.0F : 16.0F;
+            font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,
+                      r.y + (r.height - size) * .48F - 1, size, primary ? interface_ink : interface_text);
         }
     }
+}
+
+void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status) {
+    DrawRectangleGradientV(0, 0, canvas_width, canvas_height, {12, 32, 52, 255}, interface_ink);
+    for (unsigned i = 0; i < 105; ++i) {
+        const unsigned hash = (i + 5) * 2654435761u;
+        const float x = (hash >> 7) % canvas_width;
+        const float y = (hash >> 17) % canvas_height;
+        DrawCircleSector({x + 3 * std::sin(time * .32F + i), y}, i % 7 == 0 ? 1.25F : .6F,
+                         0, 360, 6, Fade(zone_colors[i % 3], i % 7 == 0 ? .24F : .12F));
+    }
+    switch (menu) {
+    case Menu::title: draw_title(font, time, audio_status); break;
+    case Menu::guide: draw_guide(font, time); break;
+    case Menu::credits: draw_credits(font); break;
+    case Menu::atlas: draw_atlas(font, time); break;
+    default: break;
+    }
+}
+
+void draw_evolution(const UiFont& font, const Simulation& run) {
+    DrawRectangle(0, 0, canvas_width, canvas_height, Fade(interface_ink, .77F));
+    draw_panel({71, 51, 818, 507});
+    eyebrow(font, "SCHOOL EVOLUTION", 96, 68, green);
+    font.text(TextFormat("Level %u", run.level()), 93, 87, 57);
+    font.text("Your whole school grew.", 96, 147, 18, muted);
+
+    const auto list = [&](const char* label, Color color, float y, auto matches) {
+        draw_panel({96, y, 768, 65}, {18, 35, 55, 255});
+        font.text(label, 111, y + 21, 16, color);
+        unsigned icon = 0;
+        for (unsigned i = 1; i < static_cast<unsigned>(Species::count); ++i) {
+            const auto species = static_cast<Species>(i);
+            if (!matches(species)) continue;
+            const float x = 308 + 79 * icon++;
+            DrawCircleV({x, y + 24}, 20, Fade(color, .085F));
+            specimen(species, x + 3, y + 24, 11, 0, color);
+            const auto name = species_parameters(species).name;
+            font.text(name, x - font.width(name, 10) / 2, y + 46, 10, muted);
+        }
+        if (icon == 0) font.text("None", 290, y + 22, 16, muted);
+    };
+    list("Now you can eat:", green, 184, [&](Species species) { return run.newly_edible(species); });
+    list("Still dangerous:", danger_light, 261,
+         [&](Species species) { return run.relation_to(species) == FoodRelation::danger; });
+    eyebrow(font, "CHOOSE A TRAIT", 96, 366, violet);
+    font.text("Click or press 1 / 2 / 3", 702, 363, 14, muted);
 }
 
 }  // namespace abyss

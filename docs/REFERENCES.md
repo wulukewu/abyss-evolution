@@ -63,3 +63,29 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 
 - 作者提出原型問題並與 OpenCode 規劃新版玩法。OpenCode 的 AI 助手依定案實作模擬、桌面接線、測試與 Linux 驗證；作者原生 macOS 試玩及專題驗收待完成。
 - 群游、網格、工作池及繪圖沿用既有專案與上述引用。7A 未新增外部函式庫、字型、圖片或音效。
+
+## Phase 7C 字型與音訊
+
+字型、音樂與音效的下列授權均於 **2026-12-03** 核對（音訊由主工作階段逐一核對作者原頁）。所有檔案直接嵌入桌面執行檔。除 Freesound 提供的高品質預覽本身已是 Ogg 版本外，均使用表中來源所提供的原檔；專案未轉檔、剪輯或改寫素材。播放音量、淡入淡出與循環是執行期混音。
+
+| 用途 | 素材／作者與原頁 | 授權 | 儲存庫檔案／修改 |
+|---|---|---|---|
+| 全遊戲字型 | [Inter](https://github.com/google/fonts/tree/main/ofl/inter)／The Inter Project Authors | [SIL OFL 1.1](../assets/fonts/OFL.txt) | `assets/fonts/Inter.ttf`，未修改 |
+| 日照帶 | [Aquaria](https://opengameart.org/content/aquaria)／cynicmusic | CC0 1.0 | `aquaria.wav`，未修改 |
+| 暮光帶 | [Dark Fog](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300031)／Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `dark-fog.mp3`，未修改 |
+| 午夜帶 | [Ancient caverns](https://opengameart.org/content/ancient-caverns-horror-ambient-loop)／congusbongus | CC0 1.0 | `caverns.ogg`，未修改 |
+| 巨獸戰 | [Last One Standing (6low)](https://opengameart.org/content/last-one-standing)／Centurion_of_war | CC0 1.0 | `last-one.ogg`，未修改 |
+| 攝食 | [bubbles 'pop'](https://opengameart.org/content/bubbles-pop)／farfadet46 | CC0 1.0 | `pop.ogg`，未修改 |
+| 失魚 | [Low Thud](https://freesound.org/people/Qvantor/sounds/879272/)／Qvantor | CC0 1.0 | `low-thud.ogg`，站方 HQ 預覽，未修改 |
+| 升級 | [Shine Chime](https://freesound.org/people/Qvantor/sounds/879797/)／Qvantor | CC0 1.0 | `shine.ogg`，站方 HQ 預覽，未修改 |
+| 巨獸預警 | [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar)／trazzz123 | CC0 1.0 | `roar.wav`，未修改；觸發留至 7D |
+| 衝刺 | [bubble bursting](https://freesound.org/people/florianreichelt/sounds/683097/)／florianreichelt | CC0 1.0 | `burst.ogg`，站方 HQ 預覽，未修改 |
+| 出生 | [health_restore](https://opengameart.org/content/magic-words-healing-sound-effect)／Spring Spring | CC0 1.0 | `birth.wav`，未修改 |
+| 勝利 | [Win Jingle](https://opengameart.org/content/win-jingle)／Fupi | CC0 1.0 | `win.ogg`，未修改 |
+| 滅絕 | [Lose Game Short Music Clip](https://opengameart.org/content/lose-game-short-music-clip)／Robin Lamb | CC0 1.0 | `lose.ogg`，未修改 |
+
+音檔均位於 `assets/audio/`。Dark Fog 的完整署名：
+
+> "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+
+作者挑選音樂、音效並決定呈現方向。OpenCode 的 AI 助手協助實作輪廓、介面、美術、音訊與 Linux 驗證；所有生物輪廓由本專案程式生成，未使用外部角色圖片。

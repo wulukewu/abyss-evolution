@@ -12,12 +12,18 @@ struct ViewState {
     Menu menu = Menu::playing;
     bool hitboxes = false;
     bool developer_info = false;
+    int fps = 0;
     std::optional<double> last_tick_ms;
     Vector2 mouse{};
     std::span<const Feedback> feedback;
+    float time = 0;
+    float evolution_time = 0;
+    const char* audio_status = "";
 };
 
-void draw_frame(const Simulation& simulation, Camera2D camera, const ViewState& state,
+inline constexpr float evolution_duration = 0.72F;
+
+void draw_frame(const UiFont& font, const Simulation& simulation, Camera2D camera, const ViewState& state,
                 RenderTexture2D canvas, Rectangle viewport);
 
 }  // namespace abyss
