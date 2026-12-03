@@ -18,6 +18,8 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
+Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具鏈逐刻比較。三平台下載檔與限制見 [Windows 支援驗證紀錄](PHASE_7.md#windows-支援驗證紀錄)；Windows 11 實機試玩與高解析度縮放仍待作者確認。
+
 ## Phase 1 驗證紀錄
 
 - Ubuntu Server VM 22.04.5 LTS（x86_64，Linux 5.15.0-204）：GCC 11.4.0、Git 2.34.1；CMake／CTest 3.22.6、Ninja 1.13.0 裝在隔離目錄。原 VM 未安裝 X11／OpenGL 開發套件。
