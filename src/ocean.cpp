@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/portable_math.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -40,6 +41,11 @@ constexpr Vec2 nursery{1170, 440};
 constexpr float tau = 6.28318530718F;
 constexpr unsigned sites_per_zone = 4;
 
+// All callers use finite, nonnegative endpoints and a weight in [0, 1).
+float interpolate(float start, float end, float weight) noexcept {
+    return start + weight * (end - start);
+}
+
 bool near_nursery(const World& world, Species species, Vec2 position, float clearance) {
     const auto& parameters = species_parameters(species);
     return world.nursery && parameters.diet != Diet::peaceful &&
@@ -61,7 +67,7 @@ std::vector<Hotspot> make_hotspots(unsigned seed) {
         const auto& band = zones[static_cast<std::size_t>(zone)];
         for (unsigned i = 0; i < sites_per_zone; ++i) {
             const float x = ocean_size.x * (i * .25F + .075F + .09F * sample(layout));
-            const float y = ocean_size.y * std::lerp(band.top, band.bottom, .24F + .52F * sample(layout));
+            const float y = ocean_size.y * interpolate(band.top, band.bottom, .24F + .52F * sample(layout));
             const float radius = 540.0F + 140.0F * sample(layout);
             // One reef follows the opening eastward route without moving the nursery.
             const bool first_reef = zone == Zone::sunlight && i == 0;
@@ -75,7 +81,8 @@ std::vector<Hotspot> make_hotspots(unsigned seed) {
 Vec2 scatter(const Hotspot& spot, float radius_fraction, std::mt19937& generator) {
     const float angle = tau * sample(generator);
     const float radius = spot.radius * radius_fraction * std::sqrt(sample(generator));
-    return spot.center + Vec2{std::cos(angle), std::sin(angle)} * radius;
+    const auto heading = portable_math::sin_cos(angle);
+    return spot.center + Vec2{static_cast<float>(heading.cos), static_cast<float>(heading.sin)} * radius;
 }
 
 bool on_nursery_shelf(Vec2 point) {
@@ -153,8 +160,8 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
 
 Vec2 Simulation::sample_in(Zone zone) {
     const auto& band = zone_parameters(zone);
-    return {world_.size.x * std::lerp(0.02F, 0.98F, sample(random_)),
-            world_.size.y * std::lerp(band.top, band.bottom, std::lerp(0.03F, 0.97F, sample(random_)))};
+    return {world_.size.x * interpolate(0.02F, 0.98F, sample(random_)),
+            world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)))};
 }
 
 Vec2 Simulation::sample_hotspot(std::size_t index, float radius_fraction) {
@@ -181,7 +188,7 @@ Vec2 Simulation::sample_spawn(Species species, std::optional<std::size_t> hotspo
     if (hotspot) return sample_hotspot(*hotspot, .88F);
     const auto& parameters = species_parameters(species);
     Vec2 position = sample_in(parameters.habitat);
-    position.y = std::lerp(position.y, world_.size.y * parameters.preferred_depth, 0.25F);
+    position.y = interpolate(position.y, world_.size.y * parameters.preferred_depth, 0.25F);
     return position;
 }
 
@@ -190,7 +197,8 @@ void Simulation::add_wild(Species species, Vec2 position, float direction, std::
     const auto& band = zone_parameters(parameters.habitat);
     position.x = std::clamp(position.x, 0.0F, world_.size.x);
     position.y = std::clamp(position.y, world_.size.y * band.top, world_.size.y * (band.bottom - 0.001F));
-    const Vec2 heading{std::cos(direction), std::sin(direction)};
+    const auto rotation = portable_math::sin_cos(direction);
+    const Vec2 heading{static_cast<float>(rotation.cos), static_cast<float>(rotation.sin)};
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
         heading * (parameters.speed * 0.45F), parameters.size, heading,
         species == Species::leviathan ? 420.0F : 0.85F * parameters.size, 0, world_.depth_at(position)});

@@ -11,7 +11,7 @@ find_package(Threads REQUIRED)
 
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
-    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp)
+    src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp src/portable_math.cpp)
 target_link_libraries(abyss_core PRIVATE Threads::Threads)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
@@ -31,7 +31,7 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_tests PRIVATE abyss_core)
     add_executable(abyss_playthrough tests/playthrough.cpp)
     target_link_libraries(abyss_playthrough PRIVATE abyss_core)
-    foreach(test_case IN ITEMS simulation_tick vector_math world_bounds player_movement
+    foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_targeting wild_responses
@@ -51,7 +51,12 @@ if(BUILD_TESTING)
     # Run the three backends in lockstep so they share one exact brute oracle per seed.
     add_test(NAME normal_playthrough COMMAND abyss_playthrough 20261130 all 4 ${playthrough_prefix})
     add_test(NAME alternate_playthrough COMMAND abyss_playthrough 73 all 4 ${playthrough_prefix})
-    set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES LABELS playthrough TIMEOUT 3600)
+    set(playthrough_timeout 2400)
+    if(ABYSS_SANITIZER_PREFIX)
+        set(playthrough_timeout 3600)
+    endif()
+    set_tests_properties(normal_playthrough alternate_playthrough PROPERTIES
+        LABELS playthrough TIMEOUT ${playthrough_timeout})
     foreach(strategy IN ITEMS still circle patrol dive)
         add_test(NAME novice_${strategy} COMMAND abyss_playthrough --novice ${strategy})
         set_tests_properties(novice_${strategy} PROPERTIES LABELS novice TIMEOUT 3600)

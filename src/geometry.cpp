@@ -1,7 +1,7 @@
 #include "abyss/geometry.hpp"
+#include "abyss/portable_math.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 namespace abyss {
 namespace {
@@ -44,10 +44,11 @@ Vec2 unit_facing(Vec2 facing) noexcept {
     return unit == Vec2{} ? Vec2{1.0F, 0.0F} : unit;
 }
 
-Vec2 turn_between(Vec2 from, Vec2 to, float fraction) noexcept {
-    const double radians = std::atan2(cross(from, to), dot(from, to)) * fraction;
-    const auto sine = static_cast<float>(std::sin(radians));
-    const auto cosine = static_cast<float>(std::cos(radians));
+Vec2 turn(Vec2 from, double radians) noexcept {
+    if (radians == 0) return from;
+    const auto rotation = portable_math::sin_cos(radians);
+    const auto sine = static_cast<float>(rotation.sin);
+    const auto cosine = static_cast<float>(rotation.cos);
     return {from.x * cosine - from.y * sine, from.x * sine + from.y * cosine};
 }
 
@@ -89,15 +90,19 @@ bool mouth_contact(Pose from, Pose to, Pose prey_from, Pose prey_to) noexcept {
     const Vec2 final_facing = unit_facing(to.facing);
     const Vec2 initial_prey_facing = unit_facing(prey_from.facing);
     const Vec2 final_prey_facing = unit_facing(prey_to.facing);
+    const double attacker_turn = portable_math::atan2(cross(initial_facing, final_facing),
+                                                       dot(initial_facing, final_facing));
+    const double prey_turn = portable_math::atan2(cross(initial_prey_facing, final_prey_facing),
+                                                   dot(initial_prey_facing, final_prey_facing));
     const int slices = initial_facing == final_facing && initial_prey_facing == final_prey_facing ? 1 : 8;
     Vec2 mouth = fish_geometry({start, initial_facing, from.size}).mouth;
     for (int slice = 0; slice < slices; ++slice) {
         const float upper = static_cast<float>(slice + 1) / slices;
         const float mid = upper - 0.5F / slices;
-        const auto body = fish_geometry({{}, turn_between(initial_prey_facing, final_prey_facing, mid),
+        const auto body = fish_geometry({{}, turn(initial_prey_facing, prey_turn * mid),
                                          prey_from.size});
         const auto next_mouth = fish_geometry({start + (end - start) * upper,
-            turn_between(initial_facing, final_facing, upper), from.size});
+            turn(initial_facing, attacker_turn * upper), from.size});
         const double radius = body.body_radius + next_mouth.mouth_radius;
         if (segment_distance(mouth, next_mouth.mouth, body.back, body.front) <= radius * radius) {
             return true;
