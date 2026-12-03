@@ -17,6 +17,18 @@
 
 目前只有正式開局，**Demo 場景於 7D 重做**。
 
+## 下載桌面版
+
+登入 GitHub，打開 [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml)，選擇欲下載分支的一筆成功執行紀錄，捲到 **Artifacts**。Windows 支援開發期間可從 [Draft PR #8 的檢查](https://github.com/wulukewu/abyss-evolution/pull/8/checks)進入該次執行。
+
+| 平台 | 選擇的 Artifact | 解壓縮後執行 |
+|---|---|---|
+| Windows x64 | `abyss-windows-x64` | 解開內層 ZIP，雙擊 `abyss.exe`。 |
+| Apple Silicon macOS | `abyss-macos-arm64` | 解開內層 ZIP，在該目錄執行 `./abyss`。 |
+| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | `tar -xzf abyss-linux-x86_64.tar.gz`，再執行 `./abyss`。 |
+
+各包附 `HOW_TO_RUN.txt`。若系統因未簽章或未經公證而阻擋，確認來源後，Windows 可在 SmartScreen 按「其他資訊 → 仍要執行」；macOS 可在 Finder 按右鍵「打開」，或在終端機執行 `xattr -d com.apple.quarantine ./abyss` 後重試。
+
 ## Ubuntu：無圖形建置與測試
 
 需要支援 C++20 的編譯器、CMake 3.22 以上及 Ninja。安裝工具後，從儲存庫根目錄執行：
@@ -56,6 +68,26 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 
 預期 CTest 48/48。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
 
+## Windows x64：原生建置與試玩
+
+安裝 Visual Studio 2022 或 Build Tools 2022 的 **使用 C++ 的桌面開發**（含 MSVC v143 x64 工具及 Windows SDK），以及 CMake 3.22 以上。從 PowerShell 在儲存庫根目錄執行：
+
+```powershell
+cmake --preset windows-release
+cmake --build --preset windows-release --parallel 4
+ctest --preset windows-release --output-on-failure
+.\build\windows-release\Release\abyss.exe
+```
+
+預期 CTest 48/48。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
+
+```powershell
+Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
+Get-Content help.txt
+```
+
+Windows 11 實機試玩待確認：在 100% 和 150% 顯示縮放下點擊選單、確認魚群跟著滑鼠移動，往返全螢幕並測試音訊。
+
 ## Ubuntu：選擇性建置圖形版
 
 圖形版使用 X11。先安裝開發套件，再使用與 macOS 相同的建置及測試指令：
@@ -68,7 +100,7 @@ ctest --preset desktop-debug --output-on-failure
 ./build/desktop-debug/abyss
 ```
 
-執行視窗需有支援 OpenGL 的 X11 工作階段；純伺服器環境請用無圖形版。兩平台的圖形版皆在首次設定時下載固定版本的 raylib；建置完成後，啟動程式不需連網。
+執行視窗需有支援 OpenGL 的 X11 工作階段；純伺服器環境請用無圖形版。三平台的圖形版皆在首次設定時下載固定版本的 raylib；建置完成後，啟動程式不需連網。
 正式展示改用 `desktop-release`，同樣有 configure、build 和 test preset。字型與音訊已嵌入執行檔，沒有執行期資料檔需要搬移；舊版候選包流程保留於 [Phase 6 紀錄](docs/delivery/RELEASE_CANDIDATE.md)。
 
 ## 專案結構與文件
