@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <random>
 #include <stdexcept>
@@ -33,6 +34,8 @@ void grid_edges() {
         grid.rebuild(std::vector<Agent>{a});
         require(grid.query(a.position, 0, scratch).count == 1, "Singleton must be found at radius zero");
         grid.rebuild(agents);
+        require(grid.query(a.position, std::numeric_limits<double>::max(), scratch).count == agents.size(),
+                "Radius outside the float range scans all candidates without narrowing");
         for (float radius : {0.0F, 1.0F, 127.99999F, 128.0F, 215.0F, 1000.0F}) {
             for (const auto& subject : agents) {
                 const auto nearby = grid.query(subject.position, radius, scratch);

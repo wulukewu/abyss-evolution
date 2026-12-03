@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/portable_math.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -37,7 +38,8 @@ void novice(std::string_view strategy) {
             Vec2 target = start;
             if (strategy == "circle") {
                 const float angle = static_cast<float>(tick) * 0.006F;
-                target = start + Vec2{160 * std::cos(angle), 120 * std::sin(angle)};
+                const auto heading = portable_math::sin_cos(angle);
+                target = start + Vec2{160 * static_cast<float>(heading.cos), 120 * static_cast<float>(heading.sin)};
             } else if (strategy == "patrol") {
                 const bool outbound = (tick / 430) % 2 == 0;
                 target = start + (outbound ? Vec2{1000, 470} : Vec2{-430, 80});
@@ -155,18 +157,32 @@ void require(bool condition, const char* message, const Simulation& run) {
         "," + std::to_string(run.school_center().y));
 }
 
-void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t workers, unsigned prefix = 0) {
+void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t workers, unsigned prefix = 0,
+          unsigned digest_interval = 0) {
     std::vector<Simulation> runs;
-    runs.emplace_back(seed);
-    if (!backend || *backend == Backend::grid) runs.emplace_back(seed, Execution{Backend::grid});
-    if (!backend || *backend == Backend::parallel) runs.emplace_back(seed, Execution{Backend::parallel, 128, workers});
+    if (digest_interval != 0) {
+        // The CTest playthrough separately proves that Grid matches both other backends.
+        runs.emplace_back(seed, Execution{Backend::grid});
+    } else {
+        runs.emplace_back(seed);
+        if (!backend || *backend == Backend::grid) runs.emplace_back(seed, Execution{Backend::grid});
+        if (!backend || *backend == Backend::parallel) {
+            runs.emplace_back(seed, Execution{Backend::parallel, 128, workers});
+        }
+    }
     auto& run = runs.front();
+    const auto trace = [&] {
+        if (digest_interval != 0 && (run.tick() % digest_interval == 0 || run.won() || run.game_over())) {
+            std::cout << "seed=" << seed << " tick=" << run.tick() << " digest=" << run.digest() << '\n';
+        }
+    };
     const auto compare = [&] {
         for (std::size_t i = 1; i < runs.size(); ++i) {
             require(run.same_state(runs[i]), "Backend disagrees with brute", run);
         }
     };
     compare();
+    trace();
     Controller controller;
     std::uint64_t victory = 0;
     std::size_t peak = run.population();
@@ -188,6 +204,7 @@ void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t worker
         for (auto& backend_run : runs) backend_run.step(input);
         require(run.tick() == previous_tick + 1, "Simulation must advance each tick", run);
         compare();
+        trace();
         require(!run.game_over(), "School went extinct", run);
         if (prefix != 0 && run.tick() == prefix) {
             std::cout << "seed=" << seed << " exact_prefix_ticks=" << prefix << " backends=" << runs.size() << '\n';
@@ -196,6 +213,7 @@ void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t worker
         peak = std::max(peak, run.population());
         if (run.won() && victory == 0) {
             victory = run.tick();
+            if (digest_interval != 0) std::cout << "seed=" << seed << " victory_tick=" << victory << '\n';
             require(run.level() == Simulation::max_level, "Won before reaching maximum level", run);
             require(std::ranges::any_of(run.last_deaths(), [](const auto& death) {
                 return death.species == Species::leviathan;
@@ -234,7 +252,16 @@ int main(int argc, char** argv) try {
         novice(argv[2]);
         return 0;
     }
-    if (argc > 5) throw std::invalid_argument("Usage: abyss_playthrough [seed [backend|all [workers [prefix]]]]");
+    if ((argc == 3 || argc == 4) && std::string_view(argv[1]) == "--trace-grid") {
+        const unsigned interval = argc == 4 ? number(argv[3]) : 1;
+        if (interval == 0) throw std::invalid_argument("Digest interval must be positive");
+        play(number(argv[2]), abyss::Backend::grid, 0, 0, interval);
+        return 0;
+    }
+    if (argc > 5 || (argc > 1 && std::string_view(argv[1]) == "--trace-grid")) {
+        throw std::invalid_argument("Usage: abyss_playthrough [seed [backend|all [workers [prefix]]]]"
+                                    " | --trace-grid seed [interval] | --novice strategy");
+    }
     const auto seed = argc > 1 ? number(argv[1]) : abyss::Simulation::default_seed;
     const bool all = argc > 2 && std::string_view(argv[2]) == "all";
     const auto backend = argc > 2 ? abyss::parse_backend(argv[2]) : abyss::Backend::brute;

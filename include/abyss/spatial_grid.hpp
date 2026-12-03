@@ -53,6 +53,7 @@ public:
 
     [[nodiscard]] Candidates query(Vec2 center, double radius, std::vector<std::size_t>& scratch) const {
         if (indices_.empty() || !is_finite(center) || !std::isfinite(radius) || radius < 0) return {};
+        if (radius >= std::numeric_limits<float>::max()) return {{}, indices_.size()};
         // Exact filters subtract float coordinates; include the rounding fringe at cell boundaries.
         const double reach = std::nextafter(static_cast<float>(radius), std::numeric_limits<float>::infinity());
         const auto x0 = axis(center.x - reach, columns_);
@@ -79,7 +80,7 @@ public:
         if (scratch.empty() && single.size() <= 1) return {single, single.size()};
         if (scratch.empty()) scratch.assign(single.begin(), single.end());
         if (scratch.size() == indices_.size()) return {{}, scratch.size()};
-        std::ranges::sort(scratch);
+        std::ranges::sort(scratch);  // Each original index occurs in exactly one bin.
         return {scratch, scratch.size()};
     }
 

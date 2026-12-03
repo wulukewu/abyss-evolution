@@ -1,4 +1,5 @@
 #include "abyss/boids.hpp"
+#include "abyss/portable_math.hpp"
 
 #include <algorithm>
 #include <array>
@@ -77,6 +78,37 @@ void vector_math() {
     near(length_squared(limited({3, 4}, 2)), 4, "Bounded vector");
 }
 
+void portable_trigonometry() {
+    double sine_error = 0, cosine_error = 0, angle_error = 0;
+    for (int i = -65'536; i <= 65'536; ++i) {
+        const double radians = i / 512.0;
+        const auto pair = portable_math::sin_cos(radians);
+        sine_error = std::max(sine_error, std::abs(pair.sin - std::sin(radians)));
+        cosine_error = std::max(cosine_error, std::abs(pair.cos - std::cos(radians)));
+        const double ratio = i / 65'536.0;
+        for (const double axis : {-1.0, 1.0}) {
+            angle_error = std::max({angle_error,
+                std::abs(portable_math::atan2(ratio, axis) - std::atan2(ratio, axis)),
+                std::abs(portable_math::atan2(axis, ratio) - std::atan2(axis, ratio))});
+        }
+    }
+    const auto negative_zero = portable_math::sin_cos(-0.0);
+    require(negative_zero.sin == 0 && std::signbit(negative_zero.sin) && negative_zero.cos == 1,
+            "Sine keeps the sign of zero");
+    for (const double y : {-0.0, 0.0, -1.0, 1.0}) {
+        for (const double x : {-0.0, 0.0, -1.0, 1.0}) {
+            const double angle = portable_math::atan2(y, x);
+            const double expected = std::atan2(y, x);
+            require(std::abs(angle - expected) < 1e-15 && std::signbit(angle) == std::signbit(expected),
+                    "atan2 agrees at the axes and in each quadrant");
+        }
+    }
+    std::cout << "maximum_absolute_error sin=" << sine_error << " cos=" << cosine_error
+              << " atan2=" << angle_error << '\n';
+    require(std::max({sine_error, cosine_error, angle_error}) < 1e-15,
+            "Portable trigonometry must be accurate far below binary32 precision");
+}
+
 void world_bounds() {
     auto edge = fish(1, {899, 220});
     edge.velocity = {214, 80};
@@ -86,6 +118,14 @@ void world_bounds() {
             run.find_agent(1)->velocity.y > 0, "Wall removes outward velocity only");
     run.step({Vec2{std::numeric_limits<float>::infinity(), 0}});
     invariants(run);
+    auto invalid = fixture();
+    invalid.food.push_back({{std::numeric_limits<float>::quiet_NaN(), 0}});
+    try {
+        Simulation invalid_run(std::move(invalid), 1, {Backend::grid});
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    require(false, "Nonfinite food coordinates must be rejected before grid indexing");
 }
 
 void player_movement() {
@@ -721,6 +761,7 @@ struct Test {
 
 constexpr std::array tests{
     Test{"simulation_tick", simulation_tick}, Test{"vector_math", vector_math}, Test{"world_bounds", world_bounds},
+    Test{"portable_trigonometry", portable_trigonometry},
     Test{"player_movement", player_movement}, Test{"brute_force_neighbors", brute_force_neighbors},
     Test{"boids_forces", boids_forces_test}, Test{"schooling_tick", schooling_tick},
     Test{"foraging_tether", foraging_tether}, Test{"feeding_contention", feeding_contention},

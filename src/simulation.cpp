@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/portable_math.hpp"
 
 #include "profiling.hpp"
 #include "thread_pool.hpp"
@@ -28,8 +29,10 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
         }
     }
     for (const auto& food : world_.food) {
+        if (!is_finite(food.position)) throw std::invalid_argument("Invalid food position");
         if (food.hotspot && *food.hotspot >= world_.hotspots.size()) throw std::invalid_argument("Invalid food hotspot");
     }
+    // IDs are unique in every accepted world; duplicate sort keys are rejected below.
     std::ranges::sort(world_.agents, {}, &Agent::id);
     unsigned bosses = 0;
     for (auto& agent : world_.agents) {
@@ -144,7 +147,9 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         for (std::size_t rank = 0; rank < population_; ++rank) {
             const auto index = static_cast<float>(rank);
             const float angle = index * 2.39996323F;
-            slots[rank] = Vec2{std::cos(angle), std::sin(angle)} * (spacing * std::sqrt(index));
+            const auto heading = portable_math::sin_cos(angle);
+            slots[rank] = Vec2{static_cast<float>(heading.cos), static_cast<float>(heading.sin)} *
+                          (spacing * std::sqrt(index));
             mean_slot = mean_slot + slots[rank];
         }
         mean_slot = mean_slot * (1.0F / static_cast<float>(population_));
