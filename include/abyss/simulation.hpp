@@ -20,6 +20,7 @@ enum class Diet { peaceful, hunter, ambusher, stinger, pouncer };
 enum class Schooling { none, shoal, swarm };
 enum class FoodRelation { swallow, swarm, danger };
 enum class Motion { cruise, hunting_player, fleeing };
+enum class AttackPhase { idle, windup, lunge, recovery };
 enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
 
 struct UpgradeInfo {
@@ -54,6 +55,23 @@ struct SpeciesParameters {
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
 [[nodiscard]] FoodRelation food_relation(float attacker_size, float victim_size) noexcept;
 
+struct PredatorTuning {
+    float speed_multiplier;
+    unsigned windup_ticks;
+    unsigned pack_limit;
+};
+
+[[nodiscard]] PredatorTuning predator_tuning(Zone zone) noexcept;
+[[nodiscard]] unsigned lunge_appetite(Species species, float size, float school_size) noexcept;
+
+struct Attack {
+    AttackPhase phase = AttackPhase::idle;
+    unsigned ticks = 0;
+    Vec2 heading{};
+    unsigned prey_remaining = 0;
+    bool operator==(const Attack&) const = default;
+};
+
 struct Agent {
     AgentId id;
     Species species;
@@ -68,6 +86,9 @@ struct Agent {
     Vec2 meal_position{};
     Motion motion = Motion::cruise;
     std::optional<std::size_t> hotspot{};
+    Attack attack{};
+    AgentId pack_leader = 0;
+    unsigned flank = 0;
 
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, body_size}; }
@@ -158,6 +179,8 @@ public:
     static constexpr std::size_t world_limit = 6530;
     static constexpr unsigned replenishment_interval = 180;
     static constexpr unsigned predator_rest = 180;
+    static constexpr unsigned lunge_ticks = 24;
+    static constexpr unsigned lunge_recovery = 36;
     static constexpr unsigned nursery_ticks = 12 * 60;
     static constexpr float nursery_radius = 620.0F;
     static constexpr unsigned max_level = 7;
@@ -207,14 +230,20 @@ public:
     [[nodiscard]] std::optional<AgentId> last_birth() const noexcept { return birth_; }
 
 private:
+    struct HuntOrder {
+        const Agent* leader = nullptr;
+        const Agent* target = nullptr;
+        unsigned flank = 0;
+    };
     struct WorkerScratch {
         std::vector<std::size_t> candidates;
         std::vector<std::size_t> neighbors;
         std::vector<std::uint8_t> broad_mask;
         TickProfile profile;
     };
-    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, WorkerScratch& scratch,
+    [[nodiscard]] Agent move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order, WorkerScratch& scratch,
                                    TickProfile* profile) const;
+    void plan_hunts();
     void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);
     void eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding);
@@ -232,6 +261,8 @@ private:
     Execution execution_;
     std::vector<Agent> next_agents_;
     std::vector<std::size_t> player_indices_;
+    std::vector<std::size_t> pack_hunters_;
+    std::vector<HuntOrder> hunt_orders_;
     std::vector<float> brute_x_;
     std::vector<float> brute_y_;
     WorkerScratch scratch_;

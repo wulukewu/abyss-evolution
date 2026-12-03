@@ -141,6 +141,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             }
         }
     }
+    plan_hunts();
     std::array<Vec2, player_limit> slots{};
     Vec2 mean_slot{};
     if (population_ > 3 || (population_ > 1 && spread_ticks_ != 0)) {
@@ -165,7 +166,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
                 offset = slots[static_cast<std::size_t>(player_index - player_indices_.begin())] - mean_slot;
                 ++player_index;
             }
-            next_agents_[i] = move_agent(world_.agents[i], target, offset, local, detail);
+            next_agents_[i] = move_agent(world_.agents[i], target, offset, hunt_orders_[i], local, detail);
         }
     };
     if (pool_) {

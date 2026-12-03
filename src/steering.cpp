@@ -64,18 +64,46 @@ Candidates brute_nearby(std::span<const float> x, std::span<const float> y, Vec2
 
 }  // namespace
 
-Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, WorkerScratch& scratch,
+Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, HuntOrder order, WorkerScratch& scratch,
                              TickProfile* profile) const {
     const PhaseTimer steering_timer(profile, Phase::steering);
     const auto& parameters = species_parameters(agent.species);
     const bool player = agent.player();
     float speed = parameters.speed * (player ? effects_.speed * (sprinting() ? 1.65F : 1.0F) : 1.0F);
+    Agent moved = agent;
+    const auto tuning = predator_tuning(zone_at(world_.depth_at(agent.position)));
+    if (agent.attack.phase != AttackPhase::idle && agent.sated_ticks == 0) {
+        if (moved.attack.ticks > 0) --moved.attack.ticks;
+        if (moved.attack.ticks == 0 && moved.attack.phase == AttackPhase::windup) {
+            moved.attack.phase = AttackPhase::lunge;
+            moved.attack.ticks = lunge_ticks;
+            moved.velocity = moved.attack.heading * (speed * tuning.speed_multiplier * 2.5F);
+        } else if (moved.attack.ticks == 0 && moved.attack.phase == AttackPhase::lunge) {
+            moved.attack = {AttackPhase::recovery, lunge_recovery};
+        }
+        if (moved.attack.ticks != 0) {
+            if (moved.attack.phase == AttackPhase::lunge) {
+                move_axis(moved.position.x, moved.velocity.x, world_.size.x);
+                move_axis(moved.position.y, moved.velocity.y, world_.size.y);
+                if (moved.species == Species::leviathan) moved.position.y = std::max(moved.position.y, world_.size.y * .90F);
+            } else {
+                moved.velocity = {};
+            }
+            if (moved.attack.phase == AttackPhase::recovery) {
+                moved.pursuit = 0;
+                moved.motion = Motion::cruise;
+            }
+            return moved;
+        }
+    }
+    moved.attack = {};
+    moved.pack_leader = order.leader ? order.leader->id : 0;
+    moved.flank = order.flank;
     const float radius = parameters.perception * (player ? effects_.perception : 1.0F);
     const bool indexed = execution_.backend != Backend::brute;
     const auto nearby = indexed ? agents_grid_.query(agent.position, radius, scratch.candidates)
         : brute_nearby(brute_x_, brute_y_, agent.position, radius, scratch.broad_mask, scratch.candidates);
     const auto inspected = indexed ? nearby.count : world_.agents.size();
-    Agent moved = agent;
     moved.pursuit = 0;
     moved.motion = Motion::cruise;
     Vec2 desired{};
@@ -194,6 +222,10 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
                 prey_distance = distance;
             }
         }
+        if (order.target && order.target->body_size < agent.body_size) {
+            prey = order.target;
+            prey_distance = length_squared(prey->position - agent.position);
+        }
         if (prey && prey->player()) threat = nullptr;
         if (threat) {
             moved.motion = Motion::fleeing;
@@ -203,9 +235,35 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
             desired = away * speed;
         } else if (prey) {
             moved.pursuit = prey->id;
-            if (prey->player()) moved.motion = Motion::hunting_player;
-            if (parameters.diet == Diet::pouncer && prey_distance < 95.0 * 95.0) speed *= 1.75F;
-            desired = normalized(prey->position + prey->velocity * 0.12F - agent.position) * speed;
+            Vec2 aim = prey->position + prey->velocity * 0.12F;
+            if (prey->player()) {
+                moved.motion = Motion::hunting_player;
+                speed *= tuning.speed_multiplier;
+                bool ready = true;
+                if (order.flank != 0) {
+                    const Vec2 facing = prey->facing;
+                    const float side = order.flank % 2 == 1 ? -1.0F : 1.0F;
+                    aim = aim - facing * (agent.body_size * (order.flank == 3 ? 1.7F : .65F)) +
+                          Vec2{-facing.y, facing.x} * (side * agent.body_size * 1.2F);
+                    const auto& attack = order.leader->attack;
+                    ready = attack.phase == AttackPhase::recovery || (attack.phase == AttackPhase::lunge &&
+                        attack.ticks <= lunge_ticks - order.flank * 5);
+                    ready = ready && length_squared(aim - agent.position) < agent.body_size * agent.body_size;
+                }
+                const float trigger = agent.body_size * 2.2F;
+                if (ready && prey_distance < trigger * trigger) {
+                    Vec2 heading = normalized(prey->position - agent.position);
+                    if (heading == Vec2{}) heading = agent.facing;
+                    moved.attack = {AttackPhase::windup, tuning.windup_ticks, heading,
+                                    lunge_appetite(agent.species, agent.body_size, body_size_)};
+                    moved.facing = heading;
+                    moved.velocity = {};
+                    return moved;
+                }
+            } else if (parameters.diet == Diet::pouncer && prey_distance < 95.0 * 95.0) {
+                speed *= 1.75F;
+            }
+            desired = normalized(aim - agent.position) * speed;
         } else {
             // Stable per-ID drift gives schools a heading without worker RNG.
             const float drift = static_cast<float>(static_cast<int>(agent.id % 13) - 6) * 0.07F;
