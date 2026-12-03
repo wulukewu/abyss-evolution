@@ -247,6 +247,7 @@ private:
     std::size_t population_ = 0;
     unsigned stamina_ = 300;
     bool sprint_active_ = false;
+    bool sprint_held_ = false;
     float body_size_ = 14.0F;
     float growth_ = 0.0F;
     unsigned feeding_combo_ = 0;

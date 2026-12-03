@@ -107,9 +107,11 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
 
-    sprint_active_ = input.sprint && (sprint_active_ ? stamina_ > 0 : stamina_ >= sprint_restart);
+    sprint_active_ = input.sprint && (sprint_active_ ? stamina_ > 0 :
+                                     !sprint_held_ && stamina_ >= sprint_restart);
+    sprint_held_ = input.sprint;
     if (sprint_active_) stamina_ -= std::min(2u, stamina_);
-    if (!input.sprint) stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
+    else stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
 
     const bool indexed = execution_.backend != Backend::brute;
     {
