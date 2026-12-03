@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 #include "audio.hpp"
+#include "embedded_assets.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -316,7 +317,13 @@ int main(int argc, char** argv) try {
         const std::string_view arg(argv[i]);
         if (arg == "--help") {
             std::cout << "Usage: abyss [--quick-start] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
-                         "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n";
+                         "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n"
+                         "       abyss --font-license\n";
+            return 0;
+        }
+        if (arg == "--font-license") {
+            std::cout.write(reinterpret_cast<const char*>(assets::abyss_font_license),
+                            sizeof(assets::abyss_font_license));
             return 0;
         }
         if (arg == "--quick-start") options.quick = true;

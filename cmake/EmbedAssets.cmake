@@ -15,6 +15,7 @@ macro(embed_asset name relative_path)
 endmacro()
 
 embed_asset(font fonts/Inter.ttf)
+embed_asset(font_license fonts/OFL.txt)
 embed_asset(aquaria audio/aquaria.wav)
 embed_asset(dark_fog audio/dark-fog.mp3)
 embed_asset(caverns audio/caverns.ogg)

@@ -84,7 +84,7 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 | 勝利 | [Win Jingle](https://opengameart.org/content/win-jingle)／Fupi | CC0 1.0 | `win.ogg`，未修改 |
 | 滅絕 | [Lose Game Short Music Clip](https://opengameart.org/content/lose-game-short-music-clip)／Robin Lamb | CC0 1.0 | `lose.ogg`，未修改 |
 
-音檔均位於 `assets/audio/`。Dark Fog 的完整署名：
+音檔均位於 `assets/audio/`。單獨取得執行檔時，可用 `abyss --font-license` 離線查看完整字型授權。Dark Fog 的完整署名：
 
 > "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
 
