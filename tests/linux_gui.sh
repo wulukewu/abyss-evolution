@@ -63,7 +63,7 @@ if [[ $mode == roam ]]; then
         sleep 0.13
     done
     [[ $reached -gt 0 ]]
-    xdotool mousemove --window "$window" 180 90
+    xdotool mousemove --window "$window" 250 14
     await "^state=playing tick=$reached "
     await "^state=playing tick=$((reached + 60)) "
     xdotool keydown q
@@ -94,7 +94,6 @@ if [[ $mode == hunter ]]; then
             read -r x y <<< "$(awk -v x="$x" -v y="$y" 'BEGIN {
                 x = x < 40 ? 40 : (x > 920 ? 920 : x)
                 y = y < 30 ? 30 : (y > 520 ? 520 : y)
-                if ((x < 280 && y < 185) || (x > 660 && y > 77 && y < 122)) y = 195
                 printf "%d %d\n", x, y
             }')"
             xdotool mousemove --window "$window" "$x" "$y"

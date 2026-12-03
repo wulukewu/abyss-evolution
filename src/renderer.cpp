@@ -27,9 +27,9 @@ static_assert(species_tints.size() == static_cast<std::size_t>(Species::count));
 
 Vector2 point(Vec2 position) { return {position.x, position.y}; }
 
-Rectangle camera_view(Camera2D camera) {
+Rectangle camera_view(Camera2D camera, Vector2 size) {
     const Vector2 corner = GetScreenToWorld2D({0, 0}, camera);
-    return {corner.x, corner.y, canvas_width / camera.zoom, canvas_height / camera.zoom};
+    return {corner.x, corner.y, size.x / camera.zoom, size.y / camera.zoom};
 }
 
 float smooth(float lower, float upper, float value) {
@@ -49,7 +49,7 @@ struct WaterLight {
     }
 };
 
-void draw_light_shafts(float surface, float world_x, float time) {
+void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
     constexpr float spacing = 196;
     const float drift = std::fmod(world_x * .27F, spacing);
     const auto vertex = [](float x, float y, unsigned char alpha) {
@@ -57,9 +57,9 @@ void draw_light_shafts(float surface, float world_x, float time) {
         rlVertex2f(x, y);
     };
     rlBegin(RL_TRIANGLES);
-    for (int i = -2; i < 7; ++i) {
+    for (int i = -static_cast<int>(size.y / spacing) - 2; i < size.x / spacing + 2; ++i) {
         const float x = i * spacing - drift + 12 * std::sin(time * .28F + i * .3F);
-        const float y = 430 + 54 * (i & 3);
+        const float y = size.y * (.72F + .09F * (i & 3));
         const float width = 51 + 8 * (i & 3);
         const auto alpha = static_cast<unsigned char>(25 * surface);
         const float end = x + y * .40F;
@@ -79,19 +79,22 @@ void draw_light_shafts(float surface, float world_x, float time) {
     rlEnd();
 }
 
-void draw_water(const World& world, Rectangle view, Camera2D camera, const WaterLight& light, float time) {
-    const auto sample = [&](int y) {
-        const float depth = (view.y + y * view.height / canvas_height) / world.size.y;
+void draw_water(const World& world, Rectangle view, Camera2D camera, const WaterLight& light, float time,
+                Vector2 size) {
+    const auto sample = [&](float y) {
+        const float depth = (view.y + y * view.height / size.y) / world.size.y;
         auto color = ColorLerp(sea_light, sea_twilight, smooth(.04F, .31F, depth));
         color = ColorLerp(color, Color{14, 20, 47, 255}, smooth(.32F, .58F, depth));
-        color = ColorLerp(color, Color{7, 30, 53, 255}, .25F * static_cast<float>(y) / canvas_height);
+        color = ColorLerp(color, Color{7, 30, 53, 255}, .25F * y / size.y);
         return ColorLerp(color, sea_midnight, light.darkness);
     };
-    for (int y = 0; y < canvas_height; y += 30) {
-        DrawRectangleGradientV(0, y, canvas_width, 30, sample(y), sample(y + 30));
+    for (float y = 0; y < size.y; y += 30) {
+        const float height = std::min(30.0F, size.y - y);
+        const auto top = sample(y), bottom = sample(y + height);
+        DrawRectangleGradientEx({0, y, size.x, height}, top, bottom, bottom, top);
     }
     const float surface = 1 - smooth(0, .32F, light.center.y / world.size.y);
-    if (surface > 0) draw_light_shafts(surface, view.x, time);
+    if (surface > 0) draw_light_shafts(surface, view.x, time, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
         constexpr Color halo{53, 123, 138, 255};
@@ -192,30 +195,16 @@ void register_threat(Threats& threats, const Agent& fish, Rectangle view, Vec2 c
     if (distance < threats[side].distance) threats[side] = {fish.position, distance};
 }
 
-Rectangle hud_bounds(const Simulation& run) {
-    auto bounds = school_panel;
-    if (run.feeding_combo() > 1) bounds.height += 23;
-    return bounds;
-}
-
-void draw_threats(const Threats& threats, Camera2D camera, float time, Rectangle hud) {
-    const Vector2 origin{canvas_width * .5F, canvas_height * .5F};
+void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 size) {
+    const Vector2 origin{size.x * .5F, size.y * .5F};
     for (const auto& threat : threats) {
         if (!std::isfinite(threat.distance)) continue;
         const auto p = GetWorldToScreen2D(point(threat.position), camera);
         const float dx = p.x - origin.x, dy = p.y - origin.y;
-        const float across = 462.0F / std::max(1.0F, std::abs(dx));
-        const float down = 277.0F / std::max(1.0F, std::abs(dy));
+        const float across = (origin.x - 18) / std::max(1.0F, std::abs(dx));
+        const float down = (origin.y - (dy < 0 ? 45 : 23)) / std::max(1.0F, std::abs(dy));
         const float hit = std::min(across, down);
-        Vector2 edge{origin.x + dx * hit, origin.y + dy * hit};
-        // Slide along the same edge when it intersects a HUD card. Keep the true heading.
-        if (CheckCollisionCircleRec(edge, 16, hud)) {
-            if (across < down) {
-                edge.y = hud.y + hud.height + 18;
-            } else {
-                edge.x = hud.x + hud.width + 18;
-            }
-        }
+        const Vector2 edge{origin.x + dx * hit, origin.y + dy * hit};
         const float angle = std::atan2(dy, dx);
         const auto arrow = [&](float forward, float side) {
             return Vector2{edge.x + forward * std::cos(angle) - side * std::sin(angle),
@@ -329,70 +318,93 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
     return pulse;
 }
 
-void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float depth) {
-    const auto label = [&](const char* value, float x, float y, Color color = interface_muted) {
-        font.text(value, x, y, 12, color, 1.05F);
-    };
-    draw_panel(hud_bounds(run));
-    label("SCHOOL", 38, 33);
-    font.text(TextFormat("%zu", run.population()), 36, 47, 36,
-              ColorLerp(school_light, danger_light, pulse.lost));
-    font.text(TextFormat("/ %zu fish", Simulation::player_limit), 87, 59, 14, interface_muted);
-    if (pulse.birth > 0) {
-        font.text("+1", 118, 37 - 5 * (1 - pulse.birth), 15, Fade(school_light, pulse.birth));
+constexpr float hud_text_size = 15;
+constexpr float hud_spacing = .7F;
+
+void draw_hud_text(const UiFont& font, const char* label, float x, float y, Color color) {
+    const Color outline{3, 9, 19, static_cast<unsigned char>(color.a * .86F)};
+    for (const Vector2 offset : {Vector2{-1, 0}, Vector2{1, 0}, Vector2{0, -1}, Vector2{0, 1}}) {
+        font.text(label, x + offset.x, y + offset.y, hud_text_size, outline, hud_spacing);
     }
-    label("DEPTH", 156, 33);
-    const auto pct = TextFormat("%.0f%%", depth * 100);
-    font.text(pct, 294 - font.width(pct, 14), 31, 14, violet);
-    font.text(zone_parameters(zone_at(depth)).name, 155, 54, 18);
-    DrawLineEx({38, 84}, {296, 84}, 1, Fade(interface_muted, .19F));
+    font.text(label, x, y, hud_text_size, color, hud_spacing);
+}
+
+void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, float depth, float width) {
+    constexpr float margin = 16, gap = 23, meter_gap = 8, meter_width = 48;
     const auto growth = run.growth_needed();
-    label(TextFormat("LEVEL %u", run.level()), 38, 94, violet);
-    draw_meter({111, 100, 184, 5}, growth > 0 ? run.growth() / growth : 1, violet);
-    label(run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", 38, 121);
-    label(run.sprinting() ? "SPRINTING" : "STAMINA", 170, 121, run.sprinting() ? school_light : interface_muted);
-    const auto meal = ColorLerp(school_light, WHITE, pulse.meal);
-    if (pulse.meal > .01F) {
-        DrawRectangleRounded({37, 139 - 2 * pulse.meal, 122, 11 + 4 * pulse.meal},
-                             1, 5, Fade(meal, .20F * pulse.meal));
+    const auto zone = zone_at(depth);
+    const char* zone_label = zone == Zone::sunlight ? "SUNLIGHT" : zone == Zone::twilight ? "TWILIGHT" : "MIDNIGHT";
+    struct Status {
+        const char* label;
+        Color color;
+        float progress = 0;
+        Color meter{};
+    };
+    const std::array items{
+        Status{TextFormat("SCHOOL %zu/%zu", run.population(), Simulation::player_limit),
+               ColorLerp(school_light, danger_light, pulse.lost)},
+        Status{TextFormat("LEVEL %u", run.level()), violet, growth > 0 ? run.growth() / growth : 1, violet},
+        Status{run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
+               run.breeding() / Simulation::breeding_goal, ColorLerp(school_light, WHITE, pulse.meal)},
+        Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? school_light : interface_text,
+               static_cast<float>(run.stamina()) / run.effects().sprint_capacity, {116, 206, 244, 255}},
+        Status{TextFormat("%s ZONE %.0f%%", zone_label, depth * 100), interface_text},
+        Status{TextFormat("COMBO x%.1f", run.growth_multiplier()), violet},
+    };
+    const std::size_t count = run.feeding_combo() > 1 ? items.size() : items.size() - 1;
+    const auto text_width = [&](const char* label) { return font.width(label, hud_text_size, hud_spacing); };
+    const float birth_space = text_width("+1") + meter_gap;
+    float occupied = birth_space + gap * (count - 1);
+    for (std::size_t i = 0; i < count; ++i) {
+        occupied += text_width(items[i].label) + (items[i].meter.a ? meter_gap + meter_width : 0);
     }
-    draw_meter({38, 143 - 2 * pulse.meal, 120, 5 + 4 * pulse.meal},
-               run.breeding() / Simulation::breeding_goal, meal);
-    draw_meter({170, 143, 125, 5}, static_cast<float>(run.stamina()) / run.effects().sprint_capacity,
-               run.sprinting() ? school_light : Color{116, 206, 244, 255});
-    if (run.feeding_combo() > 1) {
-        label(TextFormat("COMBO  %u", run.feeding_combo()), 38, 163, violet);
-        const char* multiplier = TextFormat("%.1fx growth", run.growth_multiplier());
-        font.text(multiplier, 295 - font.width(multiplier, 13), 161, 13, interface_text);
+    const float fit = std::min(1.0F, (width - 2 * margin) / occupied);
+    rlPushMatrix();
+    rlTranslatef((width - occupied * fit) * .5F, 7, 0);
+    rlScalef(fit, fit, 1);
+    float x = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& item = items[i];
+        draw_hud_text(font, item.label, x, 0, item.color);
+        x += text_width(item.label);
+        if (i == 0) {
+            if (pulse.birth > 0) draw_hud_text(font, "+1", x + meter_gap, 0, Fade(school_light, pulse.birth));
+            x += birth_space;
+        }
+        if (item.meter.a) {
+            draw_meter({x + meter_gap, 7, meter_width, 4}, item.progress, item.meter);
+            x += meter_gap + meter_width;
+        }
+        x += gap;
     }
+    rlPopMatrix();
 }
 
 void draw_overlay(const UiFont& font, const char* title, const char* detail) {
-    DrawRectangle(0, 0, canvas_width, canvas_height, Fade(interface_ink, .74F));
     draw_panel({219, 212, 522, 181});
     font.text(title, 243, 225, 47);
     font.text(detail, 246, 284, 17, interface_muted);
 }
 
-void draw_pressure(bool pursued, const ViewState& state) {
+void draw_pressure(bool pursued, const ViewState& state, Vector2 size) {
     if (!pursued && state.loss_flash <= 0) return;
     const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
     const Color red = Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash);
     const Color clear = Fade(red, 0);
     constexpr int rim = 101;
-    DrawRectangleGradientV(0, 0, canvas_width, rim, red, clear);
-    DrawRectangleGradientV(0, canvas_height - rim, canvas_width, rim, clear, red);
-    DrawRectangleGradientH(0, 0, rim, canvas_height, red, clear);
-    DrawRectangleGradientH(canvas_width - rim, 0, rim, canvas_height, clear, red);
+    DrawRectangleGradientEx({0, 0, size.x, rim}, red, clear, clear, red);
+    DrawRectangleGradientEx({0, size.y - rim, size.x, rim}, clear, red, red, clear);
+    DrawRectangleGradientEx({0, 0, rim, size.y}, red, red, clear, clear);
+    DrawRectangleGradientEx({size.x - rim, 0, rim, size.y}, clear, clear, red, red);
 }
 
-void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state) {
+void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state, Vector2 size) {
     const auto& world = run.world();
     const auto center = run.game_over() ? Vec2{camera.target.x, camera.target.y} : run.school_center();
     const auto depth = world.depth_at(center);
     const WaterLight light{center, smooth(.58F, .60F, depth), 258.0F * run.effects().perception};
-    const auto view = camera_view(camera);
-    draw_water(world, view, camera, light, state.time);
+    const auto view = camera_view(camera, size);
+    draw_water(world, view, camera, light, state.time, size);
     BeginMode2D(camera);
     draw_water_marks(view, light, state.time);
     draw_boundaries(world, view, light, state.time);
@@ -403,22 +415,27 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     draw_agents(run, state, view, light, threats, pursued);
     const auto pulse = draw_feedback(font, state.feedback, run.tick(), view);
     EndMode2D();
-    draw_pressure(pursued, state);
+    rlLoadIdentity(); // The frame projection already accounts for framebuffer scaling.
+    draw_pressure(pursued, state, size);
     if (!run.game_over()) {
-        draw_landmark_marker(font, world, center, camera, view, hud_bounds(run));
-        draw_threats(threats, camera, state.time, hud_bounds(run));
-        draw_hud(font, run, pulse, depth);
+        draw_landmark_marker(font, world, center, camera, view, size);
+        draw_threats(threats, camera, state.time, size);
+        draw_hud(font, run, pulse, depth, size.x);
     }
     if (state.developer_info) {
-        draw_panel(developer_panel);
+        const float x = size.x - 268;
+        draw_panel({x - 12, 34, 256, 49});
         const auto& config = run.execution();
         const auto backend = backend_names[static_cast<std::size_t>(config.backend)];
         font.text(TextFormat("%s / %zu workers / %zu fish", backend.data(), config.workers, world.agents.size()),
-                  680, 110, 14);
+                  x, 41, 14);
         font.text(TextFormat("%d FPS / %.2f ms per tick", state.fps, state.last_tick_ms.value_or(0)),
-                  680, 130, 14, interface_muted);
+                  x, 61, 14, interface_muted);
     }
-    switch (state.menu) {
+}
+
+void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
+    switch (menu) {
     case Menu::evolution: draw_evolution(font, run); break;
     case Menu::paused: draw_overlay(font, "Paused", "Esc to resume."); break;
     case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
@@ -428,27 +445,106 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     }
 }
 
+void frame_projection(int width, int height, Vector2 size) {
+    rlViewport(0, 0, width, height);
+    rlMatrixMode(RL_PROJECTION);
+    rlLoadIdentity();
+    rlOrtho(0, size.x, size.y, 0, 0, 1);
+    rlMatrixMode(RL_MODELVIEW);
+    rlLoadIdentity();
+}
+
+void draw_scene(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state,
+                const FrameLayout& frame) {
+    frame_projection(frame.width, frame.height, frame.size);
+    ClearBackground(interface_ink);
+    const bool front = is_front_page(state.menu);
+    if (!front) {
+        camera = frame.world_camera(camera);
+        // Only the drawing camera shakes. The pointer always uses the stable camera.
+        camera.offset.x += 5.0F * state.shake * std::sin(state.time * 89.0F);
+        camera.offset.y += 4.0F * state.shake * std::cos(state.time * 111.0F);
+        draw_game(font, run, camera, state, frame.size);
+        switch (state.menu) {
+        case Menu::evolution: case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct:
+            DrawRectangleRec({0, 0, frame.size.x, frame.size.y},
+                             Fade(interface_ink, state.menu == Menu::evolution ? .77F : .74F));
+            break;
+        default: break;
+        }
+    }
+
+    rlPushMatrix();
+    rlTranslatef(frame.menu_origin.x, frame.menu_origin.y, 0);
+    if (front) {
+        draw_front_page(font, state.menu, state.time, state.audio_status,
+                        {-frame.menu_origin.x, -frame.menu_origin.y, frame.size.x, frame.size.y});
+    } else {
+        draw_game_menu(font, run, state.menu);
+    }
+    draw_buttons(font, layout(state.menu, run), state.mouse);
+    rlPopMatrix();
+}
+
 }  // namespace
 
-void draw_frame(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state,
-                RenderTexture2D canvas, Rectangle viewport) {
-    if (!state.hold_picture) {
-        BeginTextureMode(canvas);
-        if (is_front_page(state.menu)) draw_front_page(font, state.menu, state.time, state.audio_status);
-        else {
-            // Only this camera copy shakes; input always uses the unshaken camera.
-            camera.offset.x += 5.0F * state.shake * std::sin(state.time * 89.0F);
-            camera.offset.y += 4.0F * state.shake * std::cos(state.time * 111.0F);
-            draw_game(font, run, camera, state);
+FrameLayout frame_layout(int width, int height) {
+    width = std::max(1, width);
+    height = std::max(1, height);
+    const float scale = std::min(static_cast<float>(width) / canvas_width,
+                                 static_cast<float>(height) / canvas_height);
+    const Vector2 size{width / scale, height / scale};
+    return {width, height, size, {(size.x - canvas_width) * .5F, (size.y - canvas_height) * .5F}};
+}
+
+Vector2 FrameLayout::mouse_position(Vector2 point, Vector2 window_size) const {
+    // GLFW reports mouse positions in window coordinates, which are points on macOS.
+    return {point.x * (size.x / window_size.x), point.y * (size.y / window_size.y)};
+}
+
+Camera2D FrameLayout::world_camera(Camera2D camera) const {
+    camera.offset = {size.x * .5F, size.y * .5F};
+    // Preserve the original view at 8:5, with extra ocean at other aspect ratios.
+    // Cap that extra view so very wide or very tall windows still show distinct fish.
+    camera.zoom *= std::max({1.0F, size.x / 1440.0F, size.y / 1000.0F});
+    return camera;
+}
+
+FrameRenderer::~FrameRenderer() {
+    if (impact_.id) UnloadRenderTexture(impact_);
+}
+
+void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state,
+                         const FrameLayout& frame) {
+    if (impact_.texture.width != frame.width || impact_.texture.height != frame.height) {
+        if (impact_.id) UnloadRenderTexture(impact_);
+        impact_ = {};
+        impact_valid_ = false;
+    }
+    if (state.capture_impact) {
+        if (!impact_.id) impact_ = LoadRenderTexture(frame.width, frame.height);
+        impact_valid_ = IsRenderTextureValid(impact_);
+        if (impact_valid_) {
+            BeginTextureMode(impact_);
+            draw_scene(font, run, camera, state, frame);
+            EndTextureMode();
         }
-        draw_buttons(font, layout(state.menu, run), state.mouse);
-        EndTextureMode();
     }
 
     BeginDrawing();
-    ClearBackground(interface_ink);
-    DrawTexturePro(canvas.texture, {0, 0, static_cast<float>(canvas_width), -static_cast<float>(canvas_height)},
-                   viewport, {}, 0, WHITE);
+    if (impact_valid_ && (state.capture_impact || state.hold_picture)) {
+        // Reuse the impact frame at exactly one framebuffer pixel per texel.
+        frame_projection(frame.width, frame.height, {static_cast<float>(frame.width),
+                                                     static_cast<float>(frame.height)});
+        rlDisableColorBlend();
+        DrawTextureRec(impact_.texture, {0, 0, static_cast<float>(frame.width), -static_cast<float>(frame.height)},
+                       {}, WHITE);
+        rlDrawRenderBatchActive();
+        rlEnableColorBlend();
+    } else {
+        impact_valid_ = false;
+        draw_scene(font, run, camera, state, frame);
+    }
     EndDrawing();
 }
 

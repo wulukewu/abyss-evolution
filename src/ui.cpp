@@ -68,7 +68,7 @@ void draw_guide(const UiFont& font, float time) {
     }};
     constexpr std::array titles{"Swim together", "Read the food chain", "Feed and evolve", "Take on the Leviathan"};
     constexpr std::array notes{
-        "Move the mouse. Hold Space to sprint.\nSprint through yellow prey for 3x damage.",
+        "Hold Space to sprint; release and press again to restart.\nSprint through yellow prey for 3x damage.",
         "Green: swallow. Yellow: gang up. Red: flee.\nA pulsing red fish is chasing your school.",
         "Eat to fill Next fish and breed. Chain meals to\nlevel up faster and unlock larger prey.",
         "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",
@@ -203,34 +203,35 @@ constexpr std::array trait_summaries{"12% faster swimming", "25% faster breeding
 }  // namespace
 
 UiFont::UiFont() {
-    // The English UI only needs ASCII. The unused vertical bar is taller than the body atlas rows.
-    std::array<int, 94> ascii{};
-    for (int i = 0, ch = 32; i < static_cast<int>(ascii.size()); ++i, ++ch) {
-        if (ch == '|') ++ch;
-        ascii[i] = ch;
-    }
-    body_ = LoadFontFromMemory(".ttf", assets::abyss_font, sizeof(assets::abyss_font),
-                               32, ascii.data(), ascii.size());
-    // raylib's default row packer runs out of space at 96 px. Pack the display glyphs by skyline.
-    display_.baseSize = 96;
-    display_.glyphCount = static_cast<int>(ascii.size());
-    display_.glyphPadding = 3;
-    display_.glyphs = LoadFontData(assets::abyss_font, sizeof(assets::abyss_font), display_.baseSize,
-                                   ascii.data(), display_.glyphCount, FONT_DEFAULT);
-    const auto image = GenImageFontAtlas(display_.glyphs, &display_.recs, display_.glyphCount,
-                                        display_.baseSize, display_.glyphPadding, 1);
-    if (IsImageValid(image)) {
-        display_.texture = LoadTextureFromImage(image);
-        UnloadImage(image);
-    }
-    if (body_.texture.id == GetFontDefault().texture.id || !IsTextureValid(body_.texture) ||
-        !IsTextureValid(display_.texture)) {
+    std::array<int, 95> ascii{};
+    for (int i = 0; i < static_cast<int>(ascii.size()); ++i) ascii[i] = 32 + i;
+    const auto load_atlas = [&](int size) {
+        Font font{};
+        font.baseSize = size;
+        font.glyphCount = static_cast<int>(ascii.size());
+        font.glyphPadding = 4;
+        font.glyphs = LoadFontData(assets::abyss_font, sizeof(assets::abyss_font), size,
+                                   ascii.data(), font.glyphCount, FONT_DEFAULT);
+        if (!font.glyphs) return font;
+        const auto image = GenImageFontAtlas(font.glyphs, &font.recs, font.glyphCount,
+                                             size, font.glyphPadding, 1);
+        if (IsImageValid(image)) {
+            font.texture = LoadTextureFromImage(image);
+            UnloadImage(image);
+        }
+        if (IsTextureValid(font.texture)) {
+            GenTextureMipmaps(&font.texture);
+            SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);
+        }
+        return font;
+    };
+    body_ = load_atlas(128);
+    display_ = load_atlas(320);
+    if (!IsTextureValid(body_.texture) || !IsTextureValid(display_.texture)) {
         UnloadFont(body_);
         UnloadFont(display_);
         throw std::runtime_error("Cannot load the embedded Inter font");
     }
-    SetTextureFilter(body_.texture, TEXTURE_FILTER_BILINEAR);
-    SetTextureFilter(display_.texture, TEXTURE_FILTER_BILINEAR);
 }
 
 UiFont::~UiFont() {
@@ -345,12 +346,12 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
     }
 }
 
-void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status) {
-    DrawRectangleGradientV(0, 0, canvas_width, canvas_height, {12, 32, 52, 255}, interface_ink);
+void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status, Rectangle bounds) {
+    DrawRectangleGradientEx(bounds, {12, 32, 52, 255}, interface_ink, interface_ink, {12, 32, 52, 255});
     for (unsigned i = 0; i < 105; ++i) {
         const unsigned hash = (i + 5) * 2654435761u;
-        const float x = (hash >> 7) % canvas_width;
-        const float y = (hash >> 17) % canvas_height;
+        const float x = bounds.x + (hash >> 7) % static_cast<unsigned>(bounds.width);
+        const float y = bounds.y + (hash >> 17) % static_cast<unsigned>(bounds.height);
         DrawCircleSector({x + 3 * std::sin(time * .32F + i), y}, i % 7 == 0 ? 1.25F : .6F,
                          0, 360, 6, Fade(zone_colors[i % 3], i % 7 == 0 ? .24F : .12F));
     }
@@ -364,7 +365,6 @@ void draw_front_page(const UiFont& font, Menu menu, float time, const char* audi
 }
 
 void draw_evolution(const UiFont& font, const Simulation& run) {
-    DrawRectangle(0, 0, canvas_width, canvas_height, Fade(interface_ink, .77F));
     draw_panel({71, 51, 818, 507});
     eyebrow(font, "SCHOOL EVOLUTION", 96, 68, green);
     font.text(TextFormat("Level %u", run.level()), 93, 87, 57);

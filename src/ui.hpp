@@ -8,8 +8,6 @@ namespace abyss {
 
 inline constexpr int canvas_width = 960;
 inline constexpr int canvas_height = 600;
-inline constexpr Rectangle school_panel{24, 22, 286, 142};
-inline constexpr Rectangle developer_panel{668, 22, 268, 49};
 inline constexpr Color interface_ink{7, 15, 31, 255};
 inline constexpr Color interface_panel{11, 24, 42, 245};
 inline constexpr Color interface_text{232, 246, 248, 255};
@@ -54,7 +52,7 @@ struct UiLayout {
 void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = {49, 73, 96, 255});
 void draw_meter(Rectangle bounds, float amount, Color color);
 void draw_buttons(const UiFont& font, const UiLayout& layout, Vector2 mouse);
-void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status);
+void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status, Rectangle bounds);
 void draw_evolution(const UiFont& font, const Simulation& simulation);
 
 }  // namespace abyss
