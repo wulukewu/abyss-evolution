@@ -333,6 +333,29 @@ void sprint_stamina() {
     require(sprint.sprinting(), "Can restart at sufficient stamina");
 }
 
+void sprint_bite() {
+    for (const auto victim : {fish(2, {317, 200}, Species::puffer), fish(2, {317, 200}, Species::shoal)}) {
+        const auto world = fixture({fish(1, {300, 200}), victim});
+        Simulation swim(world), sprint(world);
+        constexpr Vec2 target{360, 200};
+        swim.step({target, false});
+        sprint.step({target, true});
+        const auto& normal = swim.last_bites();
+        const auto& boosted = sprint.last_bites();
+        require(normal.size() == 1 && boosted.size() == 1 && normal.front().attacker == 1 &&
+                boosted.front().victim == 2 && sprint.stamina() == 298, "Both modes bite and sprint uses its usual stamina");
+        if (victim.species == Species::puffer) {
+            require(!normal.front().lethal && !boosted.front().lethal, "Both swarm bites leave this prey alive");
+            near(boosted.front().damage, 3 * normal.front().damage, "Sprint triples a swarm bite");
+            near(*sprint.find_agent(2)->wild_health, 0.85 * victim.body_size - boosted.front().damage,
+                 "The boosted bite is applied to prey health");
+        } else {
+            require(normal.front().lethal && boosted.front().lethal, "Edible prey is swallowed in either mode");
+            near(boosted.front().damage, normal.front().damage, "Sprint does not change a swallow");
+        }
+    }
+}
+
 void unfed_school_survives() {
     for (const float breeding : {0.0F, 22.0F}) {
         auto world = fixture({fish(5, {315, 790}), fish(1, {300, 780}), fish(8, {310, 810})});
@@ -644,7 +667,7 @@ constexpr std::array tests{
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
     Test{"sprint_stamina", sprint_stamina},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
-    Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
+    Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
     Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
