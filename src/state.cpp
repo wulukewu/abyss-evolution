@@ -35,7 +35,8 @@ bool Simulation::same_state(const Simulation& other) const {
     return world_ == other.world_ && execution_.population_limit == other.execution_.population_limit &&
         random_ == other.random_ && next_id_ == other.next_id_ && tick_ == other.tick_ &&
         population_ == other.population_ && stamina_ == other.stamina_ &&
-        sprint_active_ == other.sprint_active_ && body_size_ == other.body_size_ && growth_ == other.growth_ &&
+        sprint_active_ == other.sprint_active_ && sprint_held_ == other.sprint_held_ &&
+        body_size_ == other.body_size_ && growth_ == other.growth_ &&
         feeding_combo_ == other.feeding_combo_ && last_meal_tick_ == other.last_meal_tick_ &&
         level_ == other.level_ && effects_ == other.effects_ && offer_ == other.offer_ &&
         choosing_ == other.choosing_ && progress_ == other.progress_ &&
@@ -46,7 +47,7 @@ std::uint64_t Simulation::digest() const {
     StateDigest out;
     out.fields(world_.size, world_.replenish_npcs, world_.breeding, world_.nursery.has_value(),
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
-        tick_, next_id_, population_, stamina_, sprint_active_, birth_.value_or(0),
+        tick_, next_id_, population_, stamina_, sprint_active_, sprint_held_, birth_.value_or(0),
         body_size_, growth_, feeding_combo_, last_meal_tick_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
     for (auto upgrade : offer_) out.add(upgrade);

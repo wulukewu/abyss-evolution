@@ -322,13 +322,15 @@ void sprint_stamina() {
     require(sprint.school_center().x > normal.school_center().x + 10, "Sprint increases speed");
     advance(sprint, 130, fast);
     require(sprint.sprinting() && sprint.stamina() == 0, "Full sprint lasts 150 ticks");
-    advance(sprint, 60, fast);
-    require(!sprint.sprinting() && sprint.stamina() == 0, "Held input does not recharge");
-    advance(sprint, 35, swim);
+    advance(sprint, 32, fast);
+    require(!sprint.sprinting() && sprint.stamina() == 32, "Exhausted sprint recharges while held");
+    sprint.step(swim);
     sprint.step(fast);
-    require(!sprint.sprinting() && sprint.stamina() == 35, "Cannot restart below threshold");
-    advance(sprint, 265, swim);
-    require(sprint.stamina() == 300, "Released input fully recharges after 300 ticks");
+    require(!sprint.sprinting() && sprint.stamina() == 34, "A new press below threshold still recharges");
+    advance(sprint, 266, fast);
+    require(!sprint.sprinting() && sprint.stamina() == 300, "A held press cannot restart at any charge");
+    sprint.step(swim);
+    require(!sprint.sprinting() && sprint.stamina() == 300, "Release only rearms sprint");
     sprint.step(fast);
     require(sprint.sprinting(), "Can restart at sufficient stamina");
 }
