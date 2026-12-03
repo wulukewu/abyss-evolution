@@ -7,7 +7,7 @@
 namespace abyss {
 
 inline constexpr Color school_light{175, 255, 114, 255};
-inline constexpr Color prey_light{142, 207, 174, 255};
+inline constexpr Color prey_light{116, 229, 171, 255};
 inline constexpr Color swarm_light{255, 213, 112, 255};
 inline constexpr Color danger_light{255, 87, 107, 255};
 

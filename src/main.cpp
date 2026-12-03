@@ -164,12 +164,14 @@ void play(const Options& options) {
     view.menu = options.quick ? Menu::playing : Menu::title;
     view.developer_info = options.developer;
     CombatFeedback feedback;
+    float hit_hold = 0;
     Menu restart_from = Menu::paused;
     double accumulator = 0;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
 
     while (!WindowShouldClose()) {
         const float elapsed = std::clamp(GetFrameTime(), 0.0F, 0.15F);
+        const auto previous_menu = view.menu;
         view.time += elapsed;
         const Rectangle viewport = viewport_for_window();
         const Vector2 mouse = GetMousePosition();
@@ -219,6 +221,7 @@ void play(const Options& options) {
             run = Simulation(options.seed, options.execution);
             camera = initial_camera(run);
             feedback = {};
+            hit_hold = view.shake = view.loss_flash = 0;
             accumulator = 0;
             view.last_tick_ms.reset();
             view.menu = Menu::playing;
@@ -250,6 +253,7 @@ void play(const Options& options) {
                 const bool won = run.won();
                 const bool sprinting = run.sprinting();
                 const auto level = run.level();
+                const auto size = run.body_size();
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()
                                                        : std::chrono::steady_clock::time_point{};
                 run.step(input);
@@ -258,7 +262,7 @@ void play(const Options& options) {
                         std::chrono::steady_clock::now() - start).count();
                 }
                 accumulator -= Simulation::step_seconds;
-                feedback.record(run);
+                feedback.record(run, size);
                 if (run.sprinting() && !sprinting) audio.play(SoundCue::sprint);
                 if (!run.last_meals().empty()) audio.play(SoundCue::meal);
                 if (std::ranges::any_of(run.last_deaths(), [](const DeathEvent& death) {
@@ -305,6 +309,19 @@ void play(const Options& options) {
         }
         audio.update(run, elapsed);
         view.feedback = feedback.entries();
+        view.shake = std::max(0.0F, view.shake - 5 * elapsed);
+        view.loss_flash = std::max(0.0F, view.loss_flash - 6 * elapsed);
+        const auto impact = feedback.take_impact();
+        view.hold_picture = view.menu == Menu::playing && previous_menu == Menu::playing &&
+                            impact == Impact::none && hit_hold > 0;
+        hit_hold = std::max(0.0F, hit_hold - elapsed);
+        if (impact == Impact::kill) {
+            view.shake = std::max(view.shake, .70F);
+            hit_hold = .040F;
+        } else if (impact == Impact::loss) {
+            view.shake = view.loss_flash = 1;
+            hit_hold = 0;
+        }
         draw_frame(font, run, camera, view, canvas.target, viewport);
     }
     if (options.trace) trace_state(run, "exit");

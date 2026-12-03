@@ -1,20 +1,48 @@
 #include "feedback.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace abyss {
 
-void CombatFeedback::record(const Simulation& simulation) {
+void CombatFeedback::record(const Simulation& simulation, float previous_size) {
+    const auto tick = simulation.tick();
     for (const auto& bite : simulation.last_bites()) {
         const auto* attacker = simulation.find_agent(bite.attacker);
         if (attacker && attacker->player() && !bite.lethal) add({Cue::bite, bite.position, simulation.tick()});
     }
-    for (const auto& meal : simulation.last_meals()) add({Cue::meal, meal.position, simulation.tick()});
+    for (const auto& meal : simulation.last_meals()) {
+        if (meal.prey == 0) {
+            add({Cue::meal, meal.position, tick});
+            continue;
+        }
+        constexpr unsigned streak_window = 120;
+        if (tick - last_kill_ >= streak_window) kill_streak_ = 0;
+        ++kill_streak_;
+        last_kill_ = tick;
+        const auto dead = std::ranges::lower_bound(simulation.last_deaths(), meal.prey, {}, &DeathEvent::agent);
+        if (dead != simulation.last_deaths().end() && dead->agent == meal.prey &&
+            species_parameters(dead->species).size >= previous_size * .60F) {
+            add({Cue::impact, meal.position, tick});
+            impact_ = std::max(impact_, Impact::kill);
+        } else {
+            add({Cue::meal, meal.position, tick});
+        }
+        if (kill_streak_ > 1) add({Cue::streak, meal.position, tick, kill_streak_});
+    }
     for (const auto& death : simulation.last_deaths()) {
-        if (death.species == Species::player) add({Cue::lost, death.position, simulation.tick()});
+        if (death.species != Species::player) continue;
+        add({Cue::lost, death.position, tick});
+        impact_ = Impact::loss;
     }
     if (const auto id = simulation.last_birth()) {
         const auto* newborn = simulation.find_agent(*id);
         if (newborn) add({Cue::birth, newborn->position, simulation.tick()});
     }
+}
+
+Impact CombatFeedback::take_impact() noexcept {
+    return std::exchange(impact_, Impact::none);
 }
 
 void CombatFeedback::add(Feedback event) {

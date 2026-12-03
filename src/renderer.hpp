@@ -18,6 +18,9 @@ struct ViewState {
     std::span<const Feedback> feedback;
     float time = 0;
     float evolution_time = 0;
+    float shake = 0;
+    float loss_flash = 0;
+    bool hold_picture = false;
     const char* audio_status = "";
 };
 
