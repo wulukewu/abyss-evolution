@@ -156,6 +156,8 @@ void play(const Options& options) {
     CombatFeedback feedback;
     float hit_hold = 0;
     bool left_used_by_menu = false;
+    bool right_used_by_menu = false;
+    bool spread_latched = false;
     Menu restart_from = Menu::paused;
     double accumulator = 0;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
@@ -164,8 +166,11 @@ void play(const Options& options) {
         const float elapsed = std::clamp(GetFrameTime(), 0.0F, 0.15F);
         const auto previous_menu = view.menu;
         const bool left_down = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+        const bool right_down = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
         // A button that closes a menu remains a menu input until it is released.
         left_used_by_menu = left_down && (left_used_by_menu || previous_menu != Menu::playing);
+        right_used_by_menu = right_down && (right_used_by_menu || previous_menu != Menu::playing);
+        if (previous_menu == Menu::playing && IsKeyPressed(KEY_TAB)) spread_latched = !spread_latched;
         view.time += elapsed;
         const auto frame = frame_layout(GetRenderWidth(), GetRenderHeight());
 #ifdef _WIN32
@@ -219,6 +224,7 @@ void play(const Options& options) {
             run = Simulation(options.seed, options.execution);
             camera = initial_camera(run);
             feedback = {};
+            spread_latched = false;
             hit_hold = view.shake = view.loss_flash = 0;
             accumulator = 0;
             view.last_tick_ms.reset();
@@ -242,6 +248,7 @@ void play(const Options& options) {
         if (view.menu == Menu::playing) {
             PlayerInput input;
             input.sprint = IsKeyDown(KEY_SPACE) || (left_down && !left_used_by_menu);
+            input.spread = spread_latched || (right_down && !right_used_by_menu);
             if (inside) {
                 const auto point = GetScreenToWorld2D(mouse, frame.world_camera(camera));
                 input.target = Vec2{point.x, point.y};

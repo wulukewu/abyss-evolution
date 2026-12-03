@@ -103,10 +103,10 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
         }
         if (prey) {
             target = prey->position + prey->velocity * 0.21F;
-            formation = formation * 0.3F;
+            formation = formation * (0.3F + 0.7F * spread());
         }
         // The cursor remains authoritative; automatic foraging only pulls near it.
-        const float forage = 66.0F * effects_.perception;
+        const float forage = forage_radius();
         if (!prey && length_squared(target - agent.position) < static_cast<double>(forage * 2) * (forage * 2)) {
             prey_distance = static_cast<double>(forage) * forage;
             for (std::size_t i = 0; i < nearby.count; ++i) {
@@ -137,7 +137,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
             else if (prey) {
                 // Aim through the front surface so a moving prey cannot sit in the mouth's blind spot.
                 target = prey->position + prey->velocity * 0.28F;
-                formation = formation * 0.55F;
+                formation = formation * (0.55F + 0.45F * spread());
             }
         }
         desired = limited((target + formation - agent.position) * 2.7F, speed);
@@ -243,14 +243,14 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Wo
     if (player || parameters.schooling != Schooling::none) {
         const PhaseTimer timer(profile, Phase::boids);
         if (profile) profile->neighbor_candidates += inspected;
-        const float separation = player ? 31.0F + agent.body_size * 1.24F :
+        const float separation = player ? (31.0F + agent.body_size * 1.24F) * (1 + 1.2F * spread()) :
             agent.body_size * (parameters.schooling == Schooling::swarm ? 1.2F : 2.3F);
         find_neighbors(world_.agents, agent, radius, nearby, scratch.neighbors);
         const auto forces = boids_forces(world_.agents, agent, scratch.neighbors, separation);
         desired = desired + forces.separation * (player ? 106.0F : moved.motion == Motion::fleeing ? 95.0F : 56.0F);
         if (moved.motion != Motion::fleeing) {
             desired = desired + forces.alignment * 0.12F
-                + limited(forces.cohesion * (player ? 0.22F : 0.55F), 34.0F);
+                + limited(forces.cohesion * (player ? 0.22F * (1 - 0.70F * spread()) : 0.55F), 34.0F);
         }
     }
     const PhaseTimer timer(profile, Phase::movement);
