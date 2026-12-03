@@ -80,7 +80,8 @@ void Simulation::resolve_combat(TickProfile* profile) {
             }
         } else if (to.attack.phase == AttackPhase::lunge) {
             for (auto j : player_indices_) {
-                if (previous[j].size() >= from.size() || !attempt(j)) continue;
+                if (previous[j].size() >= from.size() || in_nursery_refuge(next_agents_[j].position) ||
+                    !attempt(j)) continue;
                 to.meal_position = next_agents_[j].position;
                 if (--to.attack.prey_remaining == 0) {
                     digest_meal(to.meal_position);

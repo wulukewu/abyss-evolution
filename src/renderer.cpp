@@ -310,7 +310,6 @@ void draw_agents(const Simulation& run, const ViewState& state, Rectangle view, 
             constexpr Color lure_color{227, 171, 245, 255};
             const auto lure = angler_lure(fish);
             DrawCircleGradient(lure.x, lure.y, 12, Fade(lure_color, .65F), Fade(lure_color, 0));
-            DrawPoly(point(lure), 4, 4, 0, lure_color);
         }
         if (luminous(fish.species) && visibility < .99F) {
             draw_creature(fish, state.time, tint, (1 - visibility) * .68F, 1, true);

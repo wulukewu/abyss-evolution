@@ -3,7 +3,8 @@
 namespace abyss {
 
 Vec2 angler_lure(const Agent& angler) noexcept {
-    return angler.position + angler.facing * (angler.body_size * 1.48F);
+    const Vec2 down = Vec2{-angler.facing.y, angler.facing.x} * (angler.facing.x < 0 ? -1.0F : 1.0F);
+    return angler.position + (angler.facing * 1.10F - down * .83F) * angler.body_size;
 }
 
 PredatorTuning predator_tuning(Zone zone) noexcept {
@@ -65,6 +66,7 @@ void Simulation::index_ink() {
 }
 
 bool Simulation::visible_to(const Agent& target, Vec2 observer) const {
+    if (target.player() && in_nursery_refuge(target.position)) return false;
     if (target.camouflaged && length_squared(target.position - observer) > target.size() * target.size() * 4.84F) {
         return false;
     }
@@ -73,6 +75,11 @@ bool Simulation::visible_to(const Agent& target, Vec2 observer) const {
     const auto cover = ink_cover_[index];
     return cover == world_.ink.size() ||
            length_squared(observer - world_.ink[cover].center) <= InkCloud::radius * InkCloud::radius;
+}
+
+bool Simulation::in_nursery_refuge(Vec2 position) const noexcept {
+    return world_.nursery && length_squared(position - *world_.nursery) <=
+           nursery_refuge_radius * nursery_refuge_radius;
 }
 
 bool Simulation::kelp_at(Vec2 center) const noexcept {

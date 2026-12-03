@@ -447,6 +447,14 @@ void opening_nursery() {
         require(length_squared(agent.position - *world.nursery) >=
             Simulation::nursery_radius * Simulation::nursery_radius, "No replenished hunter in the nursery");
     }
+
+    auto charging = fish(2, {283, 410}, Species::barracuda);
+    charging.attack = {AttackPhase::windup, 1, {1, 0}, 4};
+    World inner = fixture({fish(1, {328, 410}), charging});
+    inner.nursery = Vec2{100, 410};
+    Simulation refuge(inner);
+    advance(refuge, Simulation::lunge_ticks, {Vec2{328, 410}});
+    require(refuge.population() == 1 && refuge.last_deaths().empty(), "A blind lunge cannot kill inside the nursery refuge");
 }
 
 void sprint_stamina() {

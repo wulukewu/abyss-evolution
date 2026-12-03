@@ -226,7 +226,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             const float dx = other.position.x - agent.position.x;
             if (std::abs(dx) >= radius) continue;
             const double distance = length_squared(other.position - agent.position);
-            if ((!world_.ink.empty() || other.camouflaged) &&
+            if ((!world_.ink.empty() || other.camouflaged || (other.player() && world_.nursery)) &&
                 (distance < threat_distance || distance < pursuit_radius * pursuit_radius) &&
                 !visible_to(other, agent.position)) continue;
             if (distance < threat_distance &&
