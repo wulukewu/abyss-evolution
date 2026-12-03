@@ -544,8 +544,8 @@ Xvfb 的事件時間會隨渲染與滑鼠取樣變動；只驗證實際接近時
 | [擊殺爆散](evidence/phase-7-fun/kill-burst.png) | 魚群前方有黃色擴張環與散開的方形粒子；可與淡綠魚、浮游食物區分。 |
 | [追擊](evidence/phase-7-fun/chase.png) · [失魚](evidence/phase-7-fun/loss-flash.png) | 追擊者本身發紅光，畫面邊緣有暗紅色；失魚畫格的紅邊、死亡處紅圈及紅色魚數更強。 |
 | [衝刺攻擊](evidence/phase-7-fun/sprint-attack.png) | `SPRINTING`、黃圈河豚旁淡藍 `3x` 狀態同時可見。 |
-| [遠處珊瑚礁](evidence/phase-7-fun/reef-far.png) · [接近時](evidence/phase-7-fun/reef-approach.png) | 右緣有淡色 `CORAL REEF` 標記；接近後先看到岩棚及枝條，與紅箭頭容易區分。 |
-| [珊瑚礁近景](evidence/phase-7-fun/reef-near.png) · [海藻林近景](evidence/phase-7-fun/kelp-near.png) · [熱泉近景](evidence/phase-7-fun/vents-near.png) | 各為分枝珊瑚、綠色長葉、紫色噴口。能看到密集食物及大魚同時出現；深區遠端仍保留發光點。 |
+| [遠處珊瑚礁](evidence/phase-7-fun/reef-far.png) · [接近時](evidence/phase-7-fun/reef-approach.png) | 右緣淡色 `CORAL REEF` 標記與紅箭頭可分辨，從畫外接近時先看到不規則岩塊及橘粉顏色，然後看到更多分枝。 |
+| [珊瑚礁近景](evidence/phase-7-fun/reef-near.png) · [海藻林近景](evidence/phase-7-fun/kelp-near.png) · [熱泉近景](evidence/phase-7-fun/vents-near.png) | 粉橘紫圓端珊瑚、長葉海藻與紫色噴口輪廓各異。前兩者底部用疊放岩塊與碎石。各處都有食物及掠食魚；深區遠端仍保留發光點。 |
 
 Desktop Release 為 **30,733,656 bytes（29.31 MiB）**。無網路容器內 `normal`／`roam` 皆退出 0：`normal` 第 15 刻有攝食、第 64 刻暫停並退出；`roam` 遭掠食 3 次，第 3,722 刻結束仍有 1 隻。游標移至 `(180, 90)` 的左上卡後，第 3,660–3,720 刻中心從 `(1251.00, 396.31)` 移到 `(1075.44, 273.94)`。原生 Mac 與真人探索的樂趣、獎勵間隔仍待作者試玩。
 
@@ -567,3 +567,5 @@ Desktop Release 為 **30,733,656 bytes（29.31 MiB）**。無網路容器內 `no
 | TSan（最佳化） | 3/3 | 365.39 秒 |
 
 三組一般建置均完成兩條正式通關及 240 刻續玩。ASan＋UBSan 與 TSan 採 7B／7C 既有的固定比對前綴：前者正式通關各比對 1,200 刻、20 局天真策略跑滿 3,600 刻；後者大海洋最佳化子案例比對 120 刻。消毒器的前綴不當作完整通關結果。
+
+回歸完成後，依截圖評閱把珊瑚改為輕微擺動的圓端分枝，珊瑚礁及海藻林底座改為不規則岩塊。這次只改 `src/landmarks.cpp` 的繪圖，重新建置 Desktop Debug 並在 Xvfb 重截兩處遠近景；表內 CTest 及 Release 大小對應前一版與相同的核心。
