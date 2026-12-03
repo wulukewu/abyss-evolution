@@ -119,7 +119,7 @@ void trace_state(const Simulation& run, const char* state, int fps = 0) {
     std::cout << "state=" << state << " tick=" << run.tick() << " population=" << run.population()
               << " level=" << run.level() << " breeding=" << run.breeding() << " x=" << center.x
               << " y=" << center.y << " stamina=" << run.stamina()
-              << " fps=" << fps << std::endl;
+              << " fps=" << fps << " spread=" << run.spread() << std::endl;
 }
 
 void trace_hunter(const Simulation& run, Camera2D camera) {

@@ -95,11 +95,11 @@ void arms(const PoseBrush& p, Form form, float phase, Color tint) {
     }
 }
 
-void lights(const PoseBrush& p, const Profile& f, Color tint) {
+void lights(const PoseBrush& p, const Profile& f, Color tint, bool active_lure) {
     const auto shine = ColorLerp(tint, RAYWHITE, .54F);
-    if (f.form == Form::angler) {
-        p.dot(1.10F, -.83F, .21F, Color{253, 207, 255, 255});
-        p.dot(1.10F, -.83F, .095F, RAYWHITE);
+    if (f.form == Form::angler && active_lure) {
+        DrawPoly(p.at(1.10F, -.83F), 4, std::max(2.0F, p.size * .09F), 0,
+                 Fade(Color{227, 171, 245, 255}, p.opacity));
     }
     for (unsigned i = 0; i < f.lights; ++i) {
         const float x = -.49F + i * .98F / std::max(1u, f.lights - 1);
@@ -122,8 +122,9 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
         ? Vec2{0, 1} : Vec2{-fish.facing.y, fish.facing.x} * (fish.facing.x < 0 ? -1.0F : 1.0F);
     const Vec2 forward = f.form == Form::jelly || f.form == Form::octopus ? Vec2{1, 0} : fish.facing;
     const PoseBrush p{{fish.position.x, fish.position.y}, forward, down, fish.body_size * scale, opacity};
+    const bool active_lure = fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0;
     if (glow_only) {
-        lights(p, f, tint);
+        lights(p, f, tint, active_lure);
         return;
     }
     constexpr Color ink{7, 14, 31, 255};
@@ -201,7 +202,7 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
             p.dot(f.front * .60F, -.16F, .135F, ink);
             p.dot(f.front * .64F, -.19F, .051F, RAYWHITE);
         }
-        if (p.size >= 8.0F) lights(p, f, tint);
+        if (p.size >= 8.0F) lights(p, f, tint, active_lure);
     }
 }
 

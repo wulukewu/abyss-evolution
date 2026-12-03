@@ -131,7 +131,7 @@ void draw_landmarks(const World& world, Rectangle view, float time) {
         const auto tint = tints[static_cast<std::size_t>(site.zone)];
         const float glow = .16F + .84F * site.richness();
         DrawCircleGradient(static_cast<int>(center.x), static_cast<int>(center.y), 323,
-                           Fade(tint, .32F * glow), Fade(tint, 0));
+                           Fade(tint, .48F * glow), Fade(tint, 0));
         if (site.zone == Zone::twilight) {
             DrawRing(center, site.radius, site.radius + 2, 0, 360, 72, Fade(tint, .36F));
         }

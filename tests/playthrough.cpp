@@ -17,12 +17,13 @@ constexpr unsigned continuation = 240;
 constexpr unsigned fastest_victory = 18'000;
 constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
-constexpr std::size_t minimum_patrol_losses = 3;
+constexpr std::size_t minimum_patrol_losses_per_seed = 1;
 constexpr std::size_t minimum_patrol_level_ups = 4;
+constexpr std::size_t minimum_compact_lunge_losses = 1;
+constexpr unsigned maximum_evaded_loss_percent = 50;
 constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
 
 void novice(std::string_view strategy) {
-    std::size_t eaten_total = 0;
     std::size_t level_ups = 0;
     bool survived = true;
     for (auto seed : survival_seeds) {
@@ -60,19 +61,65 @@ void novice(std::string_view strategy) {
         std::cout << "strategy=" << strategy << " seed=" << seed << " tick=" << run.tick()
                   << " min_school=" << lowest << " survivors=" << run.population() << " eaten=" << eaten
                   << " first_level_up_tick=" << first_level_up << std::endl;
-        eaten_total += eaten;
         level_ups += first_level_up != 0;
         if (run.game_over() || run.tick() != survival_ticks ||
-            (strategy == "dive" && !run.progress().reached(Milestone::twilight))) {
+            (strategy == "dive" && !run.progress().reached(Milestone::twilight)) ||
+            (strategy == "patrol" && eaten < minimum_patrol_losses_per_seed)) {
             survived = false;
         }
     }
     if (!survived) throw std::runtime_error("Novice school did not survive or complete the requested route");
-    if (strategy == "patrol" && eaten_total < minimum_patrol_losses) {
-        throw std::runtime_error("Patrol must encounter lethal predators");
-    }
     if (strategy == "patrol" && level_ups < minimum_patrol_level_ups) {
         throw std::runtime_error("At least four patrol seeds must reach level 2 by 3600 ticks");
+    }
+}
+
+std::size_t lunge_encounter(std::uint32_t seed, bool dodge) {
+    const float offset = static_cast<float>(seed % 13) - 6;
+    const Vec2 anchor{430, 420 + offset};
+    World world{{1000, 1000}, {}};
+    for (AgentId id = 1; id <= 6; ++id) {
+        const Vec2 formation{(static_cast<int>(id % 3) - 1) * 6.0F, (id < 4 ? -1.0F : 1.0F) * 6};
+        world.agents.push_back({id, Species::player, anchor + formation});
+    }
+    world.agents.push_back({7, Species::barracuda, {anchor.x - 79, anchor.y}, {}, 42});
+    Simulation run(std::move(world), seed, {Backend::grid});
+    std::optional<Vec2> escape;
+    bool spread = false;
+    bool warned = false;
+    std::size_t lost = 0;
+    for (unsigned tick = 0; tick < 100 && !run.game_over(); ++tick) {
+        const auto* hunter = run.find_agent(7);
+        if (hunter && hunter->attack.phase == AttackPhase::windup) {
+            warned = true;
+            if (dodge && !escape) {
+                const auto direction = hunter->attack.heading;
+                escape = run.school_center() + Vec2{direction.y, -direction.x} * 300.0F;
+                spread = hunter->pack_leader == 0;
+            }
+        }
+        run.step({escape.value_or(anchor), escape.has_value(), spread});
+        lost += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
+            return death.species == Species::player;
+        });
+    }
+    if (!warned) throw std::runtime_error("Evasion encounter must visibly telegraph an attack");
+    return lost;
+}
+
+void evasion() {
+    std::size_t compact_losses = 0;
+    std::size_t dodge_losses = 0;
+    for (const auto seed : survival_seeds) {
+        const auto compact = lunge_encounter(seed, false);
+        const auto dodge = lunge_encounter(seed, true);
+        if (compact < minimum_compact_lunge_losses) throw std::runtime_error("Ignoring a telegraph must cost fish");
+        std::cout << "evasion seed=" << seed << " compact_losses=" << compact << " dodge_losses=" << dodge << '\n';
+        compact_losses += compact;
+        dodge_losses += dodge;
+    }
+    if (dodge_losses * 100 > compact_losses * maximum_evaded_loss_percent) {
+        throw std::runtime_error("Reading telegraphs must cut matched encounter losses by at least half");
     }
 }
 
@@ -248,6 +295,10 @@ std::uint32_t number(std::string_view argument) {
 }  // namespace
 
 int main(int argc, char** argv) try {
+    if (argc == 2 && std::string_view(argv[1]) == "--evasion") {
+        evasion();
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--novice") {
         novice(argv[2]);
         return 0;

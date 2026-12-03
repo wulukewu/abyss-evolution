@@ -218,6 +218,7 @@ public:
     static constexpr unsigned lunge_recovery = 36;
     static constexpr unsigned nursery_ticks = 12 * 60;
     static constexpr float nursery_radius = 620.0F;
+    static constexpr float nursery_refuge_radius = 240.0F;
     static constexpr unsigned max_level = 7;
     static constexpr unsigned sprint_restart = 36;
     static constexpr unsigned combo_window = 120;
@@ -284,6 +285,7 @@ private:
     void index_ink();
     void update_species();
     [[nodiscard]] bool visible_to(const Agent& target, Vec2 observer) const;
+    [[nodiscard]] bool in_nursery_refuge(Vec2 position) const noexcept;
     void resolve_combat(TickProfile* profile);
     void update_food(TickProfile* profile);
     void eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding);
