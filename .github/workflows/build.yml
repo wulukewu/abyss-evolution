@@ -35,8 +35,22 @@ jobs:
           if [ "$SUITE" = core ]; then
             ctest --preset headless-release -LE '^playthrough$' -j 2
           else
-            ctest --preset headless-release -R "^${SUITE}$"
+            ctest --preset headless-release -V -R "^${SUITE}$"
           fi
+      - name: Record both Linux glibc traces
+        if: matrix.suite == 'core'
+        run: |
+          mkdir traces
+          for seed in 20261130 73; do
+            build/headless-release/abyss_playthrough --trace-grid "$seed" > "traces/$seed.trace"
+            grep "victory_tick=" "traces/$seed.trace"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: matrix.suite == 'core'
+        with:
+          name: trace-linux-glibc
+          path: traces/*.trace
+          if-no-files-found: error
 
   linux-headless:
     name: Linux headless
@@ -48,6 +62,67 @@ jobs:
         env:
           RESULT: ${{ needs.linux-shards.result }}
         run: test "$RESULT" = success
+
+  linux-musl:
+    name: Linux x86_64 musl trace
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Build with Alpine and record both traces
+        run: |
+          mkdir traces
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/traces:/traces" alpine:3.22 sh -ec '
+            apk add --no-cache cmake g++ ninja
+            uname -m
+            c++ --version
+            cmake --version
+            ninja --version
+            /lib/ld-musl-x86_64.so.1 --version || true
+            cmake --preset headless-release -S /src -B /build
+            cmake --build /build --parallel 3
+            for seed in 20261130 73; do
+              /build/abyss_playthrough --trace-grid "$seed" > "/traces/$seed.trace"
+              grep "victory_tick=" "/traces/$seed.trace"
+            done
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trace-linux-musl
+          path: traces/*.trace
+          if-no-files-found: error
+
+  linux-desktop:
+    name: Linux x86_64 desktop download
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure and build desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+          cmake --preset desktop-release -DBUILD_TESTING=OFF
+          cmake --build --preset desktop-release --target abyss --parallel 3
+      - name: Package and smoke-test Linux download
+        run: |
+          mkdir -p package out
+          install -m 755 build/desktop-release/abyss package/abyss
+          cp docs/delivery/HOW_TO_RUN.txt assets/fonts/OFL.txt package/
+          tar -C package -czf out/abyss-linux-x86_64.tar.gz abyss HOW_TO_RUN.txt OFL.txt
+          tar -C out -xzf out/abyss-linux-x86_64.tar.gz
+          file out/abyss | grep -F x86-64
+          ldd out/abyss
+          out/abyss --help
+          wc -c out/abyss-linux-x86_64.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-linux-x86_64
+          path: out/abyss-linux-x86_64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
 
   macos-desktop:
     name: macOS arm64 Desktop Release and core tests
@@ -67,7 +142,110 @@ jobs:
         run: |
           cmake --preset desktop-release
           cmake --build --preset desktop-release
-          ctest --preset desktop-release -j 3
-          file build/desktop-release/abyss | grep -F arm64
-          otool -L build/desktop-release/abyss
-          build/desktop-release/abyss --help
+      - name: Package and smoke-test macOS download
+        run: |
+          mkdir -p package out
+          install -m 755 build/desktop-release/abyss package/abyss
+          cp docs/delivery/HOW_TO_RUN.txt assets/fonts/OFL.txt package/
+          (cd package && zip -9 ../out/abyss-macos-arm64.zip abyss HOW_TO_RUN.txt OFL.txt)
+          unzip -q out/abyss-macos-arm64.zip -d out
+          file out/abyss | grep -F arm64
+          otool -L out/abyss
+          out/abyss --help
+          wc -c out/abyss-macos-arm64.zip
+      - name: Test and record both traces
+        run: |
+          ctest --preset desktop-release -LE '^playthrough$' -j 3
+          ctest --preset desktop-release -V -L '^playthrough$' -j 2
+          mkdir traces
+          for seed in 20261130 73; do
+            build/desktop-release/abyss_playthrough --trace-grid "$seed" > "traces/$seed.trace"
+            grep "victory_tick=" "traces/$seed.trace"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trace-macos-arm64
+          path: traces/*.trace
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-macos-arm64
+          path: out/abyss-macos-arm64.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  windows-desktop:
+    name: Windows x64 Desktop Release and core tests
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure and build with MSVC
+        run: |
+          cmake --version
+          cmake --preset windows-release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset windows-release --parallel 4
+      - name: Package and smoke-test Windows download
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path package,out
+          Copy-Item build/windows-release/Release/abyss.exe,docs/delivery/HOW_TO_RUN.txt,assets/fonts/OFL.txt package
+          Compress-Archive -Path package/* -DestinationPath out/abyss-windows-x64.zip
+          Expand-Archive out/abyss-windows-x64.zip out/unpacked
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $dumpbin = & $vswhere -latest -version '[17.0,18.0)' -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $headers = & $dumpbin /headers /dependents out/unpacked/abyss.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $headers
+          if (-not ($headers -match '8664 machine \(x64\)') -or -not ($headers -match 'subsystem \(Windows GUI\)')) {
+            throw 'Expected an x64 Windows GUI executable'
+          }
+          if ($headers -match 'raylib\.dll|vcruntime\S*\.dll|msvcp\S*\.dll|ucrtbase\.dll|api-ms-win-crt-') {
+            throw 'Unexpected dynamic raylib or CRT dependency'
+          }
+          $license = Start-Process out/unpacked/abyss.exe -ArgumentList '--font-license' -Wait -PassThru -RedirectStandardOutput out/license.txt
+          if ($license.ExitCode -ne 0 -or (Get-Content out/license.txt -Raw) -notmatch 'SIL OPEN FONT LICENSE') {
+            throw 'The packaged executable could not read its embedded font license'
+          }
+          "Package bytes: $((Get-Item out/abyss-windows-x64.zip).Length)"
+      - name: Test and record both traces
+        run: |
+          ctest --preset windows-release -LE '^playthrough$' -j 3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --preset windows-release -V -L '^playthrough$' -j 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory traces
+          foreach ($seed in 20261130,73) {
+            & build/windows-release/Release/abyss_playthrough.exe --trace-grid $seed > "traces/$seed.trace"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Select-String -SimpleMatch 'victory_tick=' -Path "traces/$seed.trace"
+          }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trace-windows-x64
+          path: traces/*.trace
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-windows-x64
+          path: out/abyss-windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  compare-traces:
+    name: Compare both playthroughs across four toolchains
+    runs-on: ubuntu-24.04
+    needs: [linux-headless, linux-musl, macos-desktop, windows-desktop]
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: trace-*
+          path: traces
+      - name: Compare every recorded tick and report victory ticks
+        shell: bash
+        run: python3 .github/scripts/compare-traces.py traces | tee -a "$GITHUB_STEP_SUMMARY"

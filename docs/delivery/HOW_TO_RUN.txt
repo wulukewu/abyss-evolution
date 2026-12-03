@@ -1,0 +1,18 @@
+Abyss: Evolution
+
+先解開 GitHub Actions 下載的外層 ZIP，再解開對應平台的遊戲壓縮檔。
+執行檔已含字型及音訊。安裝完成後可離線遊玩。
+
+Windows x64：解開 abyss-windows-x64.zip，雙擊 abyss.exe。
+若 SmartScreen 因未簽章而阻擋，確認來源後可選「其他資訊」→「仍要執行」。
+
+Apple Silicon macOS：解開 abyss-macos-arm64.zip，於該目錄的終端機執行 ./abyss。
+若 Gatekeeper 因未經公證而阻擋，確認來源後可在 Finder 對 abyss 按右鍵「打開」；
+或在該目錄執行 xattr -d com.apple.quarantine ./abyss，再執行 ./abyss。
+
+Ubuntu 24.04 x86_64：執行 tar -xzf abyss-linux-x86_64.tar.gz，再執行 ./abyss。
+需有 X11（或 XWayland）與支援 OpenGL 3.3 的驅動；若缺少函式庫，可安裝
+libgl1、libx11-6、libxrandr2、libxinerama1、libxcursor1 和 libxi6。
+
+Enter 開始、滑鼠指揮魚群、Space 衝刺、Esc 暫停、Q 退出。
+字型授權見 OFL.txt；音訊署名見遊戲內 Credits。
