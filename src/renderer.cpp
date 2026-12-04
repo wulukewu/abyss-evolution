@@ -625,7 +625,7 @@ void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
     case Menu::demo:
         draw_panel({248, 104, 464, 356});
         font.text("Demo scenes", 277, 121, 35);
-        font.text("Choose a preset  /  1-5   /   F2 or Esc to close", 277, 169, 16, interface_muted);
+        font.text("Choose a preset  /  1-6   /   F2 or Esc to close", 277, 169, 16, interface_muted);
         break;
     default: break;
     }

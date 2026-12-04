@@ -99,6 +99,7 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_THREE)) return UiAction::demo_evolution;
         if (IsKeyPressed(KEY_FOUR)) return UiAction::demo_leviathan;
         if (IsKeyPressed(KEY_FIVE)) return UiAction::demo_extinction;
+        if (IsKeyPressed(KEY_SIX)) return UiAction::demo_status;
         break;
     case Menu::evolving: break;
     }
@@ -292,7 +293,8 @@ void play(const Options& options) {
         case UiAction::demo_twilight:
         case UiAction::demo_evolution:
         case UiAction::demo_leviathan:
-        case UiAction::demo_extinction: {
+        case UiAction::demo_extinction:
+        case UiAction::demo_status: {
             const auto scene = static_cast<DemoScene>(
                 static_cast<unsigned>(action) - static_cast<unsigned>(UiAction::demo_opening));
             run = DemoRun::create(scene, options.seed, run.execution());
