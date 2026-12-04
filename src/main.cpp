@@ -111,6 +111,7 @@ struct Options {
     bool quick = false;
     bool trace = false;
     bool developer = false;
+    bool demo = false;
     bool audio = true;
 };
 
@@ -152,7 +153,7 @@ void play(const Options& options) {
     Camera2D camera = initial_camera(run);
     ViewState view;
     view.menu = options.quick ? Menu::playing : Menu::title;
-    view.developer_info = options.developer;
+    view.developer_info = options.developer || options.demo;
     CombatFeedback feedback;
     float hit_hold = 0;
     bool left_used_by_menu = false;
@@ -182,7 +183,21 @@ void play(const Options& options) {
         const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
         view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
-        if (IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
+        if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
+        if (options.demo && IsKeyPressed(KEY_F4)) {
+            auto execution = run.execution();
+            execution.backend = static_cast<Backend>(
+                (static_cast<std::size_t>(execution.backend) + 1) % backend_names.size());
+            execution.workers = options.execution.workers;
+            run.set_execution(execution);
+            view.last_tick_ms.reset();
+            view.mean_tick_ms = 0;
+            view.timed_ticks = 0;
+            if (options.trace) {
+                std::cout << "backend=" << backend_names[static_cast<std::size_t>(execution.backend)]
+                          << " workers=" << run.execution().workers << " tick=" << run.tick() << std::endl;
+            }
+        }
         if (IsKeyPressed(KEY_F)) view.hitboxes = !view.hitboxes;
         if (options.trace || view.developer_info) view.fps = GetFPS();
         if (IsKeyPressed(KEY_M)) audio.toggle_mute();
@@ -221,13 +236,15 @@ void play(const Options& options) {
         case UiAction::restart: restart_from = view.menu; view.menu = Menu::restart; break;
         case UiAction::cancel: view.menu = restart_from; break;
         case UiAction::confirm:
-            run = Simulation(options.seed, options.execution);
+            run = Simulation(options.seed, run.execution());
             camera = initial_camera(run);
             feedback = {};
             spread_latched = false;
             hit_hold = view.shake = view.loss_flash = 0;
             accumulator = 0;
             view.last_tick_ms.reset();
+            view.mean_tick_ms = 0;
+            view.timed_ticks = 0;
             view.menu = Menu::playing;
             if (options.trace) trace_state(run, "restart");
             break;
@@ -265,6 +282,9 @@ void play(const Options& options) {
                 if (view.developer_info) {
                     view.last_tick_ms = std::chrono::duration<double, std::milli>(
                         std::chrono::steady_clock::now() - start).count();
+                    ++view.timed_ticks;
+                    view.mean_tick_ms += (*view.last_tick_ms - view.mean_tick_ms) /
+                                         static_cast<double>(view.timed_ticks);
                 }
                 accumulator -= Simulation::step_seconds;
                 feedback.record(run, size);
@@ -339,7 +359,7 @@ int main(int argc, char** argv) try {
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "--help") {
-            std::cout << "Usage: abyss [--quick-start] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
+            std::cout << "Usage: abyss [--quick-start] [--demo-mode] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
                          "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n"
                          "       abyss --font-license\n";
             return 0;
@@ -351,6 +371,7 @@ int main(int argc, char** argv) try {
             return 0;
         }
         if (arg == "--quick-start") options.quick = true;
+        else if (arg == "--demo-mode") options.demo = true;
         else if (arg == "--trace") options.trace = true;
         else if (arg == "--dev-info") options.developer = true;
         else if (arg == "--no-audio") options.audio = false;

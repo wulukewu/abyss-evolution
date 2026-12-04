@@ -61,20 +61,35 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
         }
     }
     if (population_ > player_limit || bosses > 1) throw std::invalid_argument("Invalid population");
-    if (execution_.backend != Backend::brute) {
-        agents_grid_.configure(world_.size, execution_.cell_size);
-        food_grid_.configure(world_.size, execution_.cell_size);
+    set_execution(execution);
+}
+
+void Simulation::set_execution(Execution execution) {
+    if (execution.population_limit != execution_.population_limit) {
+        throw std::invalid_argument("Cannot change simulation population limit");
     }
-    if (execution_.backend == Backend::parallel) {
-        if (execution_.workers == 0) {
-            execution_.workers = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
+    SpatialGrid agents_grid, food_grid;
+    if (execution.backend != Backend::brute) {
+        agents_grid.configure(world_.size, execution.cell_size);
+        food_grid.configure(world_.size, execution.cell_size);
+    }
+    std::unique_ptr<ThreadPool> pool;
+    std::vector<WorkerScratch> worker_scratch;
+    if (execution.backend == Backend::parallel) {
+        if (execution.workers == 0) {
+            execution.workers = std::clamp(std::thread::hardware_concurrency(), 1u, 8u);
         }
-        if (execution_.workers > 64) throw std::invalid_argument("Too many workers");
-        pool_ = std::make_unique<ThreadPool>(execution_.workers);
-        worker_scratch_.resize(execution_.workers);
+        if (execution.workers > 64) throw std::invalid_argument("Too many workers");
+        worker_scratch.resize(execution.workers);
+        pool = std::make_unique<ThreadPool>(execution.workers);
     } else {
-        execution_.workers = 0;
+        execution.workers = 0;
     }
+    agents_grid_ = std::move(agents_grid);
+    food_grid_ = std::move(food_grid);
+    worker_scratch_ = std::move(worker_scratch);
+    pool_ = std::move(pool);
+    execution_ = execution;
 }
 
 Simulation::~Simulation() = default;

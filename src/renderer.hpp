@@ -14,6 +14,8 @@ struct ViewState {
     bool developer_info = false;
     int fps = 0;
     std::optional<double> last_tick_ms;
+    double mean_tick_ms = 0;
+    std::uint64_t timed_ticks = 0;
     Vector2 mouse{};
     std::span<const Feedback> feedback;
     float time = 0;
