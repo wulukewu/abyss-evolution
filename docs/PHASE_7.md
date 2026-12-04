@@ -837,7 +837,7 @@ Headless Release 通過 54/54，兩條完整通關的 Brute、Grid、Parallel �
 | Headless Debug（`-g -O3`） | 54/54，1,673.74 秒 |
 | Headless Release | 54/54 |
 | Desktop Debug（`-g -O3`） | 54/54，1,661.60 秒 |
-| ASan＋UBSan | 執行中，完成後補記 |
+| ASan＋UBSan（`-O1`） | 54/54，5,278.88 秒；兩條正式路線各比對三後端的前 1,200 刻 |
 | TSan 最佳化 | 3/3，331.55 秒；大世界比對前綴 120 刻 |
 
 可重跑：用 `cmake -S . -B <build> -G Ninja -DBUILD_TESTING=ON` 設定，接著 `cmake --build <build>` 與 `ctest --test-dir <build> --output-on-failure -j 3`。Release 用 `-DCMAKE_BUILD_TYPE=Release`；兩種 Debug 用 `-DCMAKE_BUILD_TYPE=Debug "-DCMAKE_CXX_FLAGS_DEBUG=-g -O3"`，桌面版另加 `-DABYSS_BUILD_GAME=ON`。ASan＋UBSan 以 `-O1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie` 編譯、以 `-fsanitize=address,undefined -no-pie` 連結並設定 `ABYSS_SANITIZER_PREFIX=ON`；TSan 以同樣最佳化和展開堆疊旗標、將 sanitizer 改為 `thread`，只跑 `ctest --test-dir <build> -L '^optimization$' --output-on-failure`。配對閃避可用 `<build>/abyss_playthrough --evasion` 單獨重跑。
