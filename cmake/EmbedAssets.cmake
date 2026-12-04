@@ -44,6 +44,7 @@ embed_asset(burst audio/burst.ogg)
 embed_asset(birth audio/birth.wav)
 embed_asset(win audio/win.ogg)
 embed_asset(lose audio/lose.ogg)
+embed_asset(creature_art art/creatures.bin)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${embedded_inputs})
 if(WIN32)

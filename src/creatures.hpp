@@ -6,6 +6,7 @@
 #pragma once
 
 #include "abyss/simulation.hpp"
+#include "creature_art.hpp"
 
 #include <raylib.h>
 
@@ -47,9 +48,13 @@ inline constexpr Color danger_light{255, 87, 107, 255};
  * @param glow_only When true, skips geometry and paints just the light organs.
  * @param shade     Silhouette amount in [0, 1]: 0 keeps the species colours, 1 draws a dark
  *                  body with small dark eyes (deep-water style, docs/ART_DIRECTION.md section 5).
+ * @param paint     Traced-art colouring: natural colours, one flat colour (`tint`) or emissive parts only.
+ *                  Procedural fallback shapes always use `tint`.
+ * @param recolor   Traced art in natural mode: how far colours move toward `tint` [0, 1].
  */
 void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.0F,
-                   float scale = 1.0F, bool glow_only = false, float shade = 0.0F);
+                   float scale = 1.0F, bool glow_only = false, float shade = 0.0F,
+                   Paint paint = Paint::natural, float recolor = 0.0F);
 
 /**
  * @brief Eye position of a creature's drawn silhouette, used to light danger eyes.

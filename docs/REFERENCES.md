@@ -115,3 +115,4 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 - 後製管線（顏色層＋光層、bloom、調色、水下光紋）由本專案以 raylib 5.5 的 render texture 與 GLSL 330 shader 實作；高斯模糊使用常見的「線性取樣 9-tap」權重（Rákos, "Efficient Gaussian blur with linear sampling", 2010）。未引入外部程式或素材。
 - 「顏色層＋光層」與「預備、命中停格、餘韻」的觀念參考 [pixelfx](https://github.com/patch-gg/pixelfx)（MIT）的公開說明；未使用其程式碼或特效素材。
 - OpenCode 中的 AI 助手（Claude）協助規劃美術規則書、實作與 Linux 截圖驗證；方向選擇與驗收由作者決定。
+- 2026-12-05 起的生物美術：`assets/art/source/*.png` 由作者的 Google Antigravity CLI（`agy`）內建圖像生成工具依 `tools/art/creatures.json` 的描述生成（AI 生成，以 anglerfish 一張為風格參考），再由本專案的 `tools/art/trace.py` 轉成向量三角形 `assets/art/creatures.bin` 嵌入遊戲。轉換只用於離線工具、不隨遊戲發行的套件：[vtracer](https://github.com/visioncortex/vtracer) 1.0.0（MIT OR Apache-2.0，點陣轉向量）、[mapbox-earcut](https://github.com/skogler/mapbox_earcut_python) 2.1.0（ISC，多邊形三角化）、[svgelements](https://github.com/meerk40t/svgelements) 1.9.6（MIT，SVG 路徑解析）、NumPy／SciPy（BSD-3-Clause）、Pillow（MIT-CMU）。遊戲內的姿態對應、尾巴擺動、深海剪影、邊緣光與發光層屬本專案程式。AI 生成素材是否符合課程規範由作者確認。

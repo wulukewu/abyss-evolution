@@ -98,7 +98,7 @@ struct Grade {
 // Keyframes per depth band (docs/ART_DIRECTION.md section 3).
 constexpr Grade sunlight{{.030F, .115F, .150F}, {.80F, .97F, .93F}, .26F, .22F, 1.0F, .34F, {.55F, .85F, .55F}};
 constexpr Grade twilight{{.018F, .045F, .115F}, {.60F, .76F, .94F}, .32F, .32F, .18F, .40F, {.60F, .95F, .70F}};
-constexpr Grade midnight{{.010F, .030F, .044F}, {.52F, .74F, .82F}, .30F, .34F, .0F, .40F, {.65F, 1.05F, .85F}};
+constexpr Grade midnight{{.010F, .030F, .044F}, {.52F, .74F, .82F}, .30F, .34F, .0F, .40F, {.60F, .85F, .70F}};
 
 float smooth(float lower, float upper, float value) {
     const auto t = std::clamp((value - lower) / (upper - lower), 0.0F, 1.0F);

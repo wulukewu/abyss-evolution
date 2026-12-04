@@ -114,7 +114,18 @@ void lights(const PoseBrush& p, const Profile& f, Color tint, bool active_lure) 
 bool luminous(Species species) noexcept { return species != Species::player && profile(species).lights != 0; }
 
 void draw_creature(const Agent& fish, float time, Color tint, float opacity, float scale, bool glow_only,
-                   float shade) {
+                   float shade, Paint paint, float recolor) {
+    if (const auto& art = creature_art(); art.has(fish.species)) {
+        ArtStyle style;
+        style.paint = glow_only ? Paint::emissive : paint;
+        style.color = tint;
+        style.recolor = recolor;
+        style.shade = shade;
+        style.opacity = opacity;
+        style.scale = scale;
+        art.draw(fish, time, style);
+        return;
+    }
     const auto& f = profile(fish.species);
     const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
     const float phase = time * 6.3F + (fish.id % 41) * .67F;
@@ -212,6 +223,7 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
 }
 
 Vector2 creature_eye(const Agent& fish) {
+    if (const auto eye = creature_art().eye(fish)) return *eye;
     const auto& f = profile(fish.species);
     if (f.form == Form::jelly) return {fish.position.x, fish.position.y};
     const bool upright = f.form == Form::octopus;

@@ -1,0 +1,199 @@
+#include "creature_art.hpp"
+
+#include "embedded_assets.hpp"
+
+#include <rlgl.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace abyss {
+namespace {
+
+// Where the normalized sprite (x 0..1 tail to nose) sits along the body, in body-size units.
+// Values follow the procedural profiles in creatures.cpp so art and collision stay comparable.
+struct Fit {
+    float left, right;
+    bool upright = false;
+};
+constexpr std::array<Fit, static_cast<std::size_t>(Species::count)> fits{{
+    {-1.60F, 1.03F}, {-1.61F, 1.05F}, {-1.49F, 1.60F}, {-1.32F, .96F}, {-1.92F, 1.20F}, {-1.53F, .85F},
+    {-1.00F, 1.00F, true}, {-1.10F, 2.00F}, {-1.95F, 1.15F}, {-1.42F, 1.15F}, {-2.46F, .95F},
+    {-1.15F, 1.15F, true}, {-2.07F, 1.02F},
+}};
+
+class Reader {
+public:
+    explicit Reader(std::span<const unsigned char> bytes) : bytes_(bytes) {}
+    template <class T> bool read(T& value) {
+        if (offset_ + sizeof(T) > bytes_.size()) return false;
+        std::memcpy(&value, bytes_.data() + offset_, sizeof(T));
+        offset_ += sizeof(T);
+        return true;
+    }
+    template <class T> bool read(std::vector<T>& values, std::size_t count) {
+        if (offset_ + count * sizeof(T) > bytes_.size()) return false;
+        values.resize(count);
+        std::memcpy(values.data(), bytes_.data() + offset_, count * sizeof(T));
+        offset_ += count * sizeof(T);
+        return true;
+    }
+
+private:
+    std::span<const unsigned char> bytes_;
+    std::size_t offset_ = 0;
+};
+
+struct Pose {
+    Vector2 origin;
+    Vec2 forward, down;
+    float size;
+    Fit fit;
+    float width;  // body units covered by the sprite width
+
+    [[nodiscard]] Vector2 place(float bx, float by) const {
+        return {origin.x + (forward.x * bx + down.x * by) * size, origin.y + (forward.y * bx + down.y * by) * size};
+    }
+};
+
+Pose pose_of(const Agent& fish, float scale) {
+    const auto fit = fits[static_cast<std::size_t>(fish.species)];
+    const Vec2 forward = fit.upright ? Vec2{1, 0} : fish.facing;
+    const Vec2 down = fit.upright ? Vec2{0, 1} : Vec2{-fish.facing.y, fish.facing.x} * (fish.facing.x < 0 ? -1.0F : 1.0F);
+    return {{fish.position.x, fish.position.y}, forward, down, fish.body_size * scale, fit, fit.right - fit.left};
+}
+
+}  // namespace
+
+bool CreatureArt::load(std::span<const unsigned char> bytes) {
+    Reader in(bytes);
+    char magic[4]{};
+    std::uint32_t version = 0, count = 0;
+    if (!in.read(magic) || std::memcmp(magic, "ABSP", 4) != 0 || !in.read(version) || version != 1 || !in.read(count)) {
+        return false;
+    }
+    decltype(sprites_) loaded{};
+    for (std::uint32_t s = 0; s < count; ++s) {
+        std::uint32_t species = 0, polygons = 0, vertices = 0, indices = 0;
+        float aspect = 1, eye_x = 0, eye_y = 0;
+        std::uint8_t has_eye = 0;
+        if (!in.read(species) || species >= loaded.size() || !in.read(aspect) || !in.read(has_eye) || !in.read(eye_x) ||
+            !in.read(eye_y) || !in.read(polygons) || !in.read(vertices) || !in.read(indices)) {
+            return false;
+        }
+        auto& sprite = loaded[species];
+        sprite.present = true;
+        sprite.aspect = aspect;
+        if (has_eye) sprite.eye = Vector2{eye_x, eye_y};
+        sprite.polygons.resize(polygons);
+        std::uint32_t first_vertex = 0, first_index = 0;
+        for (auto& polygon : sprite.polygons) {
+            std::uint8_t rgbf[4]{};
+            std::uint32_t vertex_count = 0, index_count = 0;
+            if (!in.read(rgbf) || !in.read(vertex_count) || !in.read(index_count)) return false;
+            polygon.color = {rgbf[0], rgbf[1], rgbf[2], 255};
+            polygon.emissive = (rgbf[3] & 1) != 0;
+            polygon.outline = (rgbf[3] & 2) != 0;
+            polygon.first_vertex = first_vertex;
+            polygon.vertex_count = vertex_count;
+            polygon.first_index = first_index;
+            polygon.index_count = index_count;
+            first_vertex += vertex_count;
+            first_index += index_count;
+        }
+        if (first_vertex != vertices || first_index != indices) return false;
+        std::vector<float> coordinates;
+        if (!in.read(coordinates, std::size_t{vertices} * 2) || !in.read(sprite.indices, indices)) return false;
+        sprite.vertices.resize(vertices);
+        for (std::uint32_t v = 0; v < vertices; ++v) sprite.vertices[v] = {coordinates[2 * v], coordinates[2 * v + 1]};
+        for (const auto& polygon : sprite.polygons) {
+            for (std::uint32_t i = 0; i < polygon.index_count; ++i) {
+                if (sprite.indices[polygon.first_index + i] >= polygon.vertex_count) return false;
+            }
+        }
+    }
+    sprites_ = std::move(loaded);
+    return true;
+}
+
+bool CreatureArt::has(Species species) const { return sprites_[static_cast<std::size_t>(species)].present; }
+
+std::optional<Vector2> CreatureArt::eye(const Agent& fish) const {
+    const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
+    if (!sprite.present || !sprite.eye) return std::nullopt;
+    const auto pose = pose_of(fish, 1);
+    return pose.place(pose.fit.left + sprite.eye->x * pose.width, sprite.eye->y * pose.width);
+}
+
+void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) const {
+    const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
+    if (!sprite.present || style.opacity <= 0) return;
+    const auto pose = pose_of(fish, style.scale);
+    const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
+    const float phase = time * 6.3F + (fish.id % 41) * .67F;
+    const float amplitude = .07F + .23F * speed;
+    const float bend_start = pose.fit.left * .25F;
+
+    // Transform every vertex once; polygons then index into this scratch list.
+    thread_local std::vector<Vector2> placed;
+    placed.resize(sprite.vertices.size());
+    for (std::size_t v = 0; v < sprite.vertices.size(); ++v) {
+        float bx = pose.fit.left + sprite.vertices[v].x * pose.width;
+        float by = sprite.vertices[v].y * pose.width;
+        if (pose.fit.upright) {
+            // Tentacles trail and ripple below the body; the bell breathes slightly.
+            const float below = std::max(0.0F, by);
+            bx += std::sin(phase * .8F + below * 2.6F) * .16F * below;
+            by *= 1 + .04F * std::sin(phase * .5F);
+        } else if (bx < bend_start) {
+            const float t = std::clamp((bend_start - bx) / (bend_start - pose.fit.left), 0.0F, 1.0F);
+            by += amplitude * std::pow(t, 1.6F) * std::sin(phase - 2.2F * t) * pose.width * .22F;
+        }
+        placed[v] = pose.place(bx, by);
+    }
+
+    const Color dark{12, 24, 36, 255};
+    const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
+    const bool has_outline = std::ranges::any_of(sprite.polygons, &Polygon::outline);
+    rlDisableBackfaceCulling();
+    for (const auto& polygon : sprite.polygons) {
+        if (style.paint == Paint::emissive && !polygon.emissive) continue;
+        if (style.paint == Paint::flat && has_outline && !polygon.outline) continue;
+        if (style.paint != Paint::flat && polygon.outline) continue;
+        Color color = polygon.color;
+        auto alpha = static_cast<unsigned char>(opacity * 255);
+        if (style.paint == Paint::flat) {
+            color = style.color;
+        } else if (style.paint == Paint::natural) {
+            if (!polygon.emissive) {
+                if (style.recolor > 0) color = ColorLerp(color, style.color, style.recolor);
+                if (style.shade > 0) color = ColorLerp(color, dark, .82F * style.shade);
+            }
+            color = ColorLerp(color, style.fade, 1 - opacity);
+            alpha = 255;
+        }
+        rlCheckRenderBatchLimit(static_cast<int>(polygon.index_count));
+        rlBegin(RL_TRIANGLES);
+        rlColor4ub(color.r, color.g, color.b, static_cast<unsigned char>(color.a * alpha / 255));
+        for (std::uint32_t i = 0; i < polygon.index_count; ++i) {
+            const auto& p = placed[polygon.first_vertex + sprite.indices[polygon.first_index + i]];
+            rlVertex2f(p.x, p.y);
+        }
+        rlEnd();
+    }
+    rlEnableBackfaceCulling();
+}
+
+const CreatureArt& creature_art() {
+    static const CreatureArt art = [] {
+        CreatureArt loaded;
+        if (!loaded.load(assets::abyss_creature_art())) {
+            TraceLog(LOG_WARNING, "ART: creature artwork missing or invalid, using procedural shapes");
+        }
+        return loaded;
+    }();
+    return art;
+}
+
+}  // namespace abyss

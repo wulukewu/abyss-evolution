@@ -445,7 +445,8 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 for (int trail = 3; trail > 0; --trail) {
                     Agent echo = fish;
                     echo.position = fish.position - fish.velocity * (.038F * trail);
-                    draw_creature(echo, state.time - trail * .035F, frenzy_light, .34F / trail, scale);
+                    draw_creature(echo, state.time - trail * .035F, frenzy_light, .34F / trail, scale, false, 0,
+                                  Paint::flat);
                 }
                 DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.4F,
                                    Fade(frenzy_light, .54F), Fade(frenzy_light, 0));
@@ -462,7 +463,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             twitch.position.y += 2.0F * std::sin(state.time * 43 + fish.id);
             twitch.facing = normalized(fish.facing + Vec2{-fish.facing.y, fish.facing.x} *
                                         (.16F * std::sin(state.time * 39 + fish.id)));
-            draw_creature(twitch, 0, Color{155, 166, 172, 255}, opacity, scale, false, shade * .6F);
+            draw_creature(twitch, 0, Color{155, 166, 172, 255}, opacity, scale, false, shade * .6F, Paint::natural, .75F);
             draw_stung(font, twitch, state.time);
         } else {
             if (shade > 0) {
@@ -471,13 +472,18 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 Agent rim = fish;
                 rim.position.y -= fish.size() * .07F;
                 draw_creature(rim, state.time, relation_rim(relation),
-                              opacity * shade * (hunting ? 1.0F : .78F), scale * 1.08F);
+                              opacity * shade * (hunting ? 1.0F : .78F), scale * 1.08F, false, 0, Paint::flat);
             }
             if (player) {
                 // A dark rim keeps packed school members readable as individuals.
-                draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .85F, scale * 1.10F);
+                draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .85F, scale * 1.10F, false, 0,
+                              Paint::flat);
             }
-            draw_creature(fish, state.time, tint, opacity, scale, false, shade);
+            // Traced art keeps its own colours; cue tints only nudge them.
+            const float recolor = player ? (run.frenzied() ? .45F : in_kelp ? .30F : 0.0F)
+                                : edible ? .50F * body_cue
+                                : fish.motion == Motion::hunting_player ? .55F * body_cue : 0.0F;
+            draw_creature(fish, state.time, tint, opacity, scale, false, shade, Paint::natural, recolor);
         }
         if (state.hitboxes) draw_hitboxes(fish);
     }
@@ -714,16 +720,18 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
     rlDrawRenderBatchActive();
     rlSetBlendFactors(RL_ONE, RL_ONE, RL_MAX);
     BeginBlendMode(BLEND_CUSTOM);
-    const Color core = run.frenzied() ? frenzy_light : school_light;
+    // Match the traced school colour (mint) when artwork is present.
+    const Color core = run.frenzied() ? frenzy_light
+                     : creature_art().has(Species::player) ? Color{120, 240, 186, 255} : school_light;
     const float strength = pass.in_kelp ? .55F : 1.0F;
     for (const auto& fish : world.agents) {
         if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
-        DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.2F, scaled(core, .16F * strength),
+        DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.0F, scaled(core, .11F * strength),
                            Color{0, 0, 0, 255});
     }
     for (const auto& fish : world.agents) {
         if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
-        draw_creature(fish, state.time, scaled(core, .30F * strength), 1, body_scale);
+        draw_creature(fish, state.time, scaled(core, .20F * strength), 1, body_scale, false, 0, Paint::flat);
     }
     BeginBlendMode(BLEND_ADDITIVE);
     for (const auto& fish : world.agents) {
@@ -737,9 +745,12 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             // Soft halo of the rim colour so silhouettes separate from the dark water.
             const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
             draw_creature(fish, state.time, relation_rim(relation),
-                          shade * visibility * (relation == FoodRelation::danger ? (hunting ? .12F : .07F) : .05F), 1.22F);
+                          shade * visibility * (relation == FoodRelation::danger ? (hunting ? .12F : .07F) : .05F), 1.22F,
+                          false, 0, Paint::flat);
         }
-        if (luminous(fish.species)) draw_creature(fish, state.time, ColorLerp(tint, WHITE, .25F), 1, 1, true);
+        if (luminous(fish.species) || creature_art().has(fish.species)) {
+            draw_creature(fish, state.time, ColorLerp(tint, WHITE, .25F), std::max(.35F, visibility), 1, true);
+        }
         if (fish.species == Species::angler && fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0) {
             constexpr Color lure_color{227, 171, 245, 255};
             const auto lure = angler_lure(fish);
