@@ -113,7 +113,8 @@ void lights(const PoseBrush& p, const Profile& f, Color tint, bool active_lure) 
 
 bool luminous(Species species) noexcept { return species != Species::player && profile(species).lights != 0; }
 
-void draw_creature(const Agent& fish, float time, Color tint, float opacity, float scale, bool glow_only) {
+void draw_creature(const Agent& fish, float time, Color tint, float opacity, float scale, bool glow_only,
+                   float shade) {
     const auto& f = profile(fish.species);
     const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
     const float phase = time * 6.3F + (fish.id % 41) * .67F;
@@ -128,9 +129,11 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
         return;
     }
     constexpr Color ink{7, 14, 31, 255};
-    const Color upper = ColorLerp(tint, ink, .16F);
-    const Color lower = ColorLerp(tint, ink, .47F);
-    const Color trim = ColorLerp(tint, ink, .32F);
+    // Deep water turns bodies into dark silhouettes; lights and teeth keep the species tint.
+    const Color body = ColorLerp(tint, Color{12, 24, 36, 255}, .86F * shade);
+    const Color upper = ColorLerp(body, ink, .16F);
+    const Color lower = ColorLerp(body, ink, .47F);
+    const Color trim = ColorLerp(body, ink, .32F);
 
     if (f.tail > 0) {
         const auto root = p.at(-f.back * .72F, 0);
@@ -198,9 +201,11 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
                        p.at(x + .09F, .13F - .03F * i), tint);
             }
         }
-        if (f.form != Form::jelly) {
+        if (f.form != Form::jelly && shade < .5F) {
             p.dot(f.front * .60F, -.16F, .135F, ink);
             p.dot(f.front * .64F, -.19F, .051F, RAYWHITE);
+        } else if (f.form != Form::jelly) {
+            p.dot(f.front * .60F, -.16F, .075F, ink);
         }
         if (p.size >= 8.0F) lights(p, f, tint, active_lure);
     }

@@ -66,7 +66,7 @@ void main() {
     // Light falls from the surface: brighter top, deeper bottom, moving caustics.
     c *= 1.0 + grade.z * (0.16 - 0.30 * screen.y);
     vec2 world = view.xy + screen * view.zw;
-    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.042 - 0.030 * screen.y);
+    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.030 - 0.022 * screen.y);
 
     c += texture(glowTex, fragTexCoord).rgb * lightGain.x;
     c += texture(bloomTex, fragTexCoord).rgb * lightGain.y;
@@ -98,7 +98,7 @@ struct Grade {
 // Keyframes per depth band (docs/ART_DIRECTION.md section 3).
 constexpr Grade sunlight{{.030F, .115F, .150F}, {.80F, .97F, .93F}, .26F, .22F, 1.0F, .34F, {.55F, .85F, .55F}};
 constexpr Grade twilight{{.018F, .045F, .115F}, {.60F, .76F, .94F}, .32F, .32F, .18F, .40F, {.60F, .95F, .70F}};
-constexpr Grade midnight{{.006F, .014F, .034F}, {.50F, .66F, .84F}, .28F, .34F, .0F, .46F, {.65F, 1.05F, .85F}};
+constexpr Grade midnight{{.010F, .030F, .044F}, {.52F, .74F, .82F}, .30F, .34F, .0F, .40F, {.65F, 1.05F, .85F}};
 
 float smooth(float lower, float upper, float value) {
     const auto t = std::clamp((value - lower) / (upper - lower), 0.0F, 1.0F);

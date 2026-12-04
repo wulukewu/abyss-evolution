@@ -55,6 +55,12 @@ press_until F7 '^state=demo_depth '
 capture twilight-depth
 press_until F7 '^state=demo_depth '
 capture midnight-depth
+# Swim toward the nearest thermal vents (the edge marker points right in this preset).
+xdotool mousemove --window "$window" $((width - 20)) $((height / 2 + 40))
+for step in 1 2 3; do
+    sleep 4
+    xwd -silent -id "$window" -out "$output/midnight-tour-$step.xwd"
+done
 scene 2 'Twilight swarm'
 capture twilight-swarm
 scene 4 'Leviathan battle'

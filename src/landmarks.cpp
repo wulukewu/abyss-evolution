@@ -112,6 +112,15 @@ void vents(Vector2 p, float time, Color tint) {
         const float y = p.y + 99 - (i * 19 % 92);
         DrawLineEx({x - 8, p.y + 122}, {x, y}, 26, Color{31, 32, 66, 255});
         DrawLineEx({x + 4, p.y + 119}, {x + 7, y + 8}, 5, Color{58, 49, 97, 255});
+        // Mineral smoke rising from each chimney: soft, drifting, fading as it widens.
+        for (int j = 0; j < 9; ++j) {
+            const float life = std::fmod(time * .11F + j / 9.0F + i * .37F, 1.0F);
+            const Vector2 puff{x + 30 * life * std::sin(life * 3.1F + i) + 18 * life * life, y - 12 - 230 * life};
+            const float radius = 9 + 34 * life;
+            const auto smoke = ColorLerp(Color{58, 66, 78, 255}, Color{22, 28, 40, 255}, life);
+            DrawCircleGradient(puff.x, puff.y, radius, Fade(smoke, .55F * (1 - life) * std::min(1.0F, life * 6)),
+                               Fade(smoke, 0));
+        }
         DrawCircleGradient(static_cast<int>(x), static_cast<int>(y), 34, Fade(tint, .52F), Fade(tint, 0));
         DrawLineEx({x - 9, y}, {x + 10, y}, 4, tint);
         for (int j = 0; j < 10; ++j) {

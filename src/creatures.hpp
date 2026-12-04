@@ -45,9 +45,11 @@ inline constexpr Color danger_light{255, 87, 107, 255};
  * @param opacity   Global alpha multiplier in [0, 1] (default fully visible).
  * @param scale     Extra size multiplier on top of body_size (default 1).
  * @param glow_only When true, skips geometry and paints just the light organs.
+ * @param shade     Silhouette amount in [0, 1]: 0 keeps the species colours, 1 draws a dark
+ *                  body with small dark eyes (deep-water style, docs/ART_DIRECTION.md section 5).
  */
 void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.0F,
-                   float scale = 1.0F, bool glow_only = false);
+                   float scale = 1.0F, bool glow_only = false, float shade = 0.0F);
 
 /**
  * @brief Eye position of a creature's drawn silhouette, used to light danger eyes.

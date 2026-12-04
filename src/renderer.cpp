@@ -15,7 +15,7 @@ namespace {
 
 constexpr Color sea_light{24, 86, 101, 255};
 constexpr Color sea_twilight{18, 39, 72, 255};
-constexpr Color sea_midnight{5, 8, 22, 255};
+constexpr Color sea_midnight{6, 17, 28, 255};
 constexpr Color plankton{249, 218, 144, 255};
 constexpr Color frenzy_light{255, 182, 91, 255};
 constexpr Color violet = interface_violet;
@@ -81,6 +81,68 @@ void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
     rlEnd();
 }
 
+/// Distant rock pillars in screen space: three parallax layers that rise into view
+/// as the school nears the floor, fading into fog (docs/ART_DIRECTION.md section 5).
+void draw_backdrop(Rectangle view, float depth, Vector2 size) {
+    const float presence = smooth(.50F, .64F, depth);
+    if (presence <= 0) return;
+    const float rise = .35F + .65F * smooth(.60F, .97F, depth);
+    const float zoom = size.x / view.width;
+    struct Layer { float parallax, spacing, height; Color body, edge; };
+    constexpr std::array layers{
+        Layer{.10F, 250, .92F, {16, 42, 54, 255}, {26, 62, 72, 255}},
+        Layer{.22F, 360, .74F, {10, 29, 40, 255}, {20, 50, 60, 255}},
+        Layer{.38F, 520, .52F, {5, 15, 23, 255}, {14, 36, 46, 255}},
+    };
+    for (std::size_t l = 0; l < layers.size(); ++l) {
+        const auto& layer = layers[l];
+        const Color body = Fade(layer.body, presence), edge = Fade(layer.edge, presence);
+        const float scroll = view.x * zoom * layer.parallax;
+        const float base = size.y + 8;
+        // Uneven seabed ridge joining the column feet.
+        const float ridge = size.y * (.05F + .03F * l) * rise;
+        DrawRectangleRec({0, base - ridge, size.x, ridge + 2}, body);
+        const int first = static_cast<int>(std::floor(scroll / layer.spacing)) - 1;
+        for (int i = first; i * layer.spacing - scroll < size.x + layer.spacing; ++i) {
+            const auto hash = static_cast<std::uint32_t>(i * 2654435761u ^ (l + 1) * 40503u);
+            const auto pick = [hash](int shift, int range) { return static_cast<float>((hash >> shift) % range); };
+            if (pick(3, 5) == 0) continue;  // gaps keep the skyline irregular
+            const float x = i * layer.spacing - scroll + pick(0, 120) - 60.0F;
+            const float width = layer.spacing * (.26F + pick(7, 26) / 100.0F);
+            const float height = size.y * layer.height * rise * (.45F + pick(13, 55) / 100.0F);
+            const float lean = 18.0F * (pick(17, 11) / 5.0F - 1);
+            constexpr int segments = 6;
+            std::array<Vector2, segments + 1> left{}, right{};
+            for (int k = 0; k <= segments; ++k) {
+                const float t = static_cast<float>(k) / segments;
+                const float jag = (pick((k * 5 + 2) % 24, 9) - 4) * width * .025F;
+                const float half = width * (.5F - .20F * t) + jag;
+                const float c = x + lean * t;
+                left[k] = {c - half, base - height * t};
+                right[k] = {c + half + (pick((k * 7 + 1) % 24, 7) - 3) * width * .02F, base - height * t};
+            }
+            // Broken top: one shoulder higher than the other.
+            right[segments].y -= width * (.10F + pick(21, 20) / 100.0F);
+            for (int k = 0; k < segments; ++k) {
+                DrawTriangle(left[k], right[k], right[k + 1], body);
+                DrawTriangle(left[k], right[k + 1], left[k + 1], body);
+                // Lit left face: light comes from above.
+                const Vector2 inner0{left[k].x + (right[k].x - left[k].x) * .28F, left[k].y};
+                const Vector2 inner1{left[k + 1].x + (right[k + 1].x - left[k + 1].x) * .28F, left[k + 1].y};
+                DrawTriangle(left[k], inner0, inner1, edge);
+                DrawTriangle(left[k], inner1, left[k + 1], edge);
+            }
+            DrawTriangle(left[segments], right[segments], {(left[segments].x + right[segments].x) * .5F,
+                         left[segments].y - width * .06F}, body);
+        }
+        // Fog between layers keeps the far ones pale and the near ones dark.
+        const Color fog{14, 44, 56, 255};
+        DrawRectangleGradientV(0, static_cast<int>(size.y * .35F), static_cast<int>(size.x),
+                               static_cast<int>(size.y * .65F + 1), Fade(fog, 0),
+                               Fade(fog, presence * (l == 0 ? .55F : l == 1 ? .38F : .12F)));
+    }
+}
+
 void draw_water(const World& world, Rectangle view, Camera2D camera, const WaterLight& light, float time,
                 Vector2 size) {
     const auto sample = [&](float y) {
@@ -96,8 +158,12 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
         DrawRectangleGradientEx({0, y, size.x, height}, top, bottom, bottom, top);
     }
     // Shafts fade through the upper twilight so deeper water still feels lit from above.
-    const float surface = 1 - smooth(0, .46F, light.center.y / world.size.y);
-    if (surface > 0) draw_light_shafts(surface, view.x, time, size);
+    const float depth = light.center.y / world.size.y;
+    const float surface = 1 - smooth(0, .46F, depth);
+    // A faint memory of daylight still reaches the deep (as in the target art).
+    const float shafts = std::max(surface, .42F * smooth(.52F, .66F, depth));
+    if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
+    draw_backdrop(view, depth, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
         constexpr Color halo{53, 123, 138, 255};
@@ -283,10 +349,11 @@ void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 s
             return Vector2{edge.x + forward * std::cos(angle) - side * std::sin(angle),
                            edge.y + forward * std::sin(angle) + side * std::cos(angle)};
         };
-        DrawCircleGradient(static_cast<int>(edge.x), static_cast<int>(edge.y), 35,
-                           Fade(danger_light, .46F + .20F * std::sin(time * 8)), Fade(danger_light, 0));
-        DrawTriangle(arrow(13, 0), arrow(-8, -10), arrow(-8, 10), danger_light);
-        DrawTriangle(arrow(6, 0), arrow(-5, -5), arrow(-5, 5), Color{255, 217, 221, 255});
+        // Kept readable but quieter than the creatures (docs/ART_DIRECTION.md section 6).
+        DrawCircleGradient(static_cast<int>(edge.x), static_cast<int>(edge.y), 28,
+                           Fade(danger_light, .26F + .12F * std::sin(time * 8)), Fade(danger_light, 0));
+        DrawTriangle(arrow(10, 0), arrow(-6, -8), arrow(-6, 8), Fade(danger_light, .85F));
+        DrawTriangle(arrow(4, 0), arrow(-4, -4), arrow(-4, 4), Fade(Color{255, 217, 221, 255}, .8F));
     }
 }
 
@@ -304,6 +371,15 @@ void draw_stung(const UiFont& font, const Agent& fish, float time) {
     if (age < 32) font.text("STUNG", head.x - 20, head.y - 16 - age * .55F, 13, Fade(spark, 1 - age / 32.0F));
 }
 
+/// Amount of deep-water silhouette styling at a depth fraction (midnight zone starts at 0.60).
+float deep_style(float depth) { return smooth(.55F, .66F, depth); }
+
+/// Rim colour that tells the relation at a glance: green swallow, gold gang up, ember flee.
+Color relation_rim(FoodRelation relation) {
+    return relation == FoodRelation::danger ? Color{255, 98, 74, 255}
+         : relation == FoodRelation::swarm ? swarm_light : prey_light;
+}
+
 void draw_agents(const UiFont& font, const Simulation& run, const ViewState& state, Rectangle view,
                  const WaterLight& light, bool in_kelp, Threats& threats, bool& pursued) {
     // Reject the vast majority of the ocean before geometry and relationship work.
@@ -319,9 +395,11 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         if (!visible) continue;
         Color tint = species_tints[static_cast<std::size_t>(fish.species)];
         const bool edible = !player && relation == FoodRelation::swallow;
-        if (edible) tint = ColorLerp(tint, prey_light, .90F);
+        // In deep water the rim and eyes carry the relation, so bodies stay dark.
+        const float body_cue = player ? 1.0F : 1 - deep_style(run.world().depth_at(fish.position));
+        if (edible) tint = ColorLerp(tint, prey_light, .90F * body_cue);
         pursued = pursued || fish.motion == Motion::hunting_player;
-        if (fish.motion == Motion::hunting_player) tint = ColorLerp(tint, danger_light, .78F);
+        if (fish.motion == Motion::hunting_player) tint = ColorLerp(tint, danger_light, .78F * body_cue);
         const float visibility = player ? 1 : light.visibility(fish.position);
         if (fish.camouflaged) {
             draw_creature(fish, state.time, tint, .16F * visibility, 1);
@@ -336,13 +414,16 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             draw_creature(fish, state.time, tint, (1 - visibility) * .68F, 1, true);
         }
         if (visibility < .04F) continue;
+        // Deep water: dark silhouettes whose rim light carries the relation instead of rings.
+        const float shade = player ? 0.0F : deep_style(run.world().depth_at(fish.position));
         if (edible && fish.body_size >= 6) {
             // A small feathered mint halo reads as prey, without adding another threat ring.
             DrawCircleGradient(static_cast<int>(fish.position.x), static_cast<int>(fish.position.y),
-                               fish.body_size * 1.66F, Fade(prey_light, .32F * visibility), Fade(prey_light, 0));
+                               fish.body_size * 1.66F, Fade(prey_light, .32F * visibility * (1 - .6F * shade)),
+                               Fade(prey_light, 0));
         }
         if (fish.motion == Motion::fleeing) draw_escape(fish, state.time, visibility);
-        draw_relation(fish, relation, state.time, visibility);
+        if (shade < .5F) draw_relation(fish, relation, state.time, visibility * (1 - shade));
         float scale = 1;
         if (fish.inflated()) {
             const auto left = fish.trait_ticks - Agent::inflation_cooldown;
@@ -381,10 +462,22 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             twitch.position.y += 2.0F * std::sin(state.time * 43 + fish.id);
             twitch.facing = normalized(fish.facing + Vec2{-fish.facing.y, fish.facing.x} *
                                         (.16F * std::sin(state.time * 39 + fish.id)));
-            draw_creature(twitch, 0, Color{155, 166, 172, 255}, opacity, scale);
+            draw_creature(twitch, 0, Color{155, 166, 172, 255}, opacity, scale, false, shade * .6F);
             draw_stung(font, twitch, state.time);
         } else {
-            draw_creature(fish, state.time, tint, opacity, scale);
+            if (shade > 0) {
+                // Light from above: the rim copy sits slightly higher and larger behind the body.
+                const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
+                Agent rim = fish;
+                rim.position.y -= fish.size() * .07F;
+                draw_creature(rim, state.time, relation_rim(relation),
+                              opacity * shade * (hunting ? 1.0F : .78F), scale * 1.08F);
+            }
+            if (player) {
+                // A dark rim keeps packed school members readable as individuals.
+                draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .85F, scale * 1.10F);
+            }
+            draw_creature(fish, state.time, tint, opacity, scale, false, shade);
         }
         if (state.hitboxes) draw_hitboxes(fish);
     }
@@ -630,7 +723,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
     }
     for (const auto& fish : world.agents) {
         if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
-        draw_creature(fish, state.time, scaled(core, .42F * strength), 1, body_scale);
+        draw_creature(fish, state.time, scaled(core, .30F * strength), 1, body_scale);
     }
     BeginBlendMode(BLEND_ADDITIVE);
     for (const auto& fish : world.agents) {
@@ -639,6 +732,13 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         const float visibility = pass.light.visibility(fish.position);
         const auto relation = food_relation(run.body_size(), fish.size());
         const Color tint = species_tints[static_cast<std::size_t>(fish.species)];
+        const float shade = deep_style(world.depth_at(fish.position));
+        if (shade > 0 && visibility > .04F) {
+            // Soft halo of the rim colour so silhouettes separate from the dark water.
+            const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
+            draw_creature(fish, state.time, relation_rim(relation),
+                          shade * visibility * (relation == FoodRelation::danger ? (hunting ? .12F : .07F) : .05F), 1.22F);
+        }
         if (luminous(fish.species)) draw_creature(fish, state.time, ColorLerp(tint, WHITE, .25F), 1, 1, true);
         if (fish.species == Species::angler && fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0) {
             constexpr Color lure_color{227, 171, 245, 255};
@@ -646,11 +746,13 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             DrawCircleGradient(lure.x, lure.y, 18, Fade(lure_color, .85F), Fade(lure_color, 0));
         }
         // Eyes carry the danger light; eyeless jellyfish keep their own spots only.
+        // Deep predators glow faintly even while lurking, brighter once they hunt you.
+        const bool engaged = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
         const bool threat = relation == FoodRelation::danger && fish.species != Species::jellyfish &&
-            (fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle);
+            (engaged || shade > .5F);
         if (threat) {
             const auto eye = creature_eye(fish);
-            const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : .65F;
+            const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : .35F;
             DrawCircleGradient(eye.x, eye.y, std::max(5.0F, fish.size() * .32F),
                                Fade(danger_light, charge * std::max(.5F, visibility)), Fade(danger_light, 0));
         }
