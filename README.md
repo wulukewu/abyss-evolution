@@ -18,7 +18,7 @@
 
 ### 展示模式
 
-執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–5** 載入開局、暮光帶圍攻、即將升級、巨獸戰或滅絕；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
+執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–6** 載入開局、暮光帶圍攻、即將升級、巨獸戰、滅絕或狀態效果展示；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
 
 | 按鍵 | 展示用途 |
 |---|---|
