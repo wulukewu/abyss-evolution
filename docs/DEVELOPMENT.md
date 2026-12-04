@@ -23,18 +23,22 @@ Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit
 
 | 層級 | 觸發時機 | 跑哪些檢查 |
 |---|---|---|
-| 快速層 | Draft PR 開啟、重新開啟、轉回 Draft，或推送建置相關變更 | Linux 無圖形 Release 完整 CTest（三個分片）；Linux、Windows、macOS 桌面打包與冒煙測試；Windows、macOS 執行 `-LE '^playthrough$'`；四工具鏈比對兩條完整 Grid 軌跡。 |
-| 完整層 | 非 Draft PR 開啟、重新開啟、轉 Ready，或推送建置相關變更；推送建置相關變更到 `main`；手動執行 | 快速層全數保留，Windows 與 macOS 另外各開兩台獨立執行器，分別跑 `normal_playthrough` 與 `alternate_playthrough`。 |
+| 快速層 | 含建置相關差異的 Draft PR 開啟、重新開啟、轉回 Draft 或收到新推送 | Linux 無圖形 Release 完整 CTest（三個分片）；Linux、Windows、macOS 桌面打包與冒煙測試；Windows、macOS 執行 `-LE '^playthrough$'`；四工具鏈比對兩條完整 Grid 軌跡。 |
+| 完整層 | 含建置相關差異的非 Draft PR 開啟、重新開啟、轉 Ready 或收到新推送；推送建置相關變更到 `main`；手動執行 | 快速層全數保留，Windows 與 macOS 另外各開兩台獨立執行器，分別跑 `normal_playthrough` 與 `alternate_playthrough`。 |
 
 Linux 核心組使用 `-LE '^playthrough$' -j 2`；兩條通關各用一台執行器，三組皆成功才會使 `Linux headless` 成功。所有正式路線仍比對暴力搜尋（Brute）、循序網格（Grid）與並行（Parallel）的完整狀態直到勝利後續玩，並用 `ctest -V` 列出勝利刻。每條上限仍為 2,400 秒，ASan／UBSan 前綴組態上限仍為 3,600 秒。Windows 保留含空格的 `source with spaces` 編譯及測試路徑。
 
 Ubuntu glibc、Alpine musl、macOS 和 Windows 各錄兩份 `--trace-grid` 逐刻摘要；`compare-traces` 比對勝利刻與每筆記錄。完整層的桌面正式通關分片不重錄 Grid 軌跡。三平台的 `abyss-*` 下載檔保留內層壓縮檔及執行權限；桌面冒煙測試不開視窗，原生試玩請依 [README](../README.md) 驗收。
 
-GitHub 會略過僅涉及 `docs/**`、Markdown 或 `LICENSE` 的 Build 觸發。`docs/delivery/HOW_TO_RUN.txt` 是三平台下載包的輸入，變更仍觸發建置。若 PR 已有程式差異，GitHub 仍會建立工作流程紀錄；此時路徑檢查比對單次推送，若只改文件，所有建置、測試與軌跡工作皆跳過。Docs 工作流程照常執行。同一 PR 的新 Build 執行會取消舊執行；`main` 推送與手動執行各自獨立。
+Build 只使用工作流程層級的 `paths` 過濾。PR 以相對基底分支的整份差異判斷，`main` 則以該次推送的差異判斷；僅涉及 `docs/**`、Markdown 或 `LICENSE` 時跳過。`docs/delivery/HOW_TO_RUN.txt` 是三平台下載包的輸入，變更仍觸發建置。Docs 工作流程照常執行。
+
+同一 PR 的新 Build 會取消舊執行；`main` 推送與手動執行各自獨立。含建置相關差異的 PR 即使下一次只推文件，仍會在最新提交執行相應層級。我們不以單次 PR 推送的差異跳過工作，避免文件推送取消前一次尚未完成的測試，卻沒有新執行接手驗證。
 
 快速層目標約 8–10 分鐘；[快速層實測](https://github.com/wulukewu/abyss-evolution/actions/runs/47398506028)為 **8 分 14 秒**，Windows 441 秒、macOS 349 秒、四工具鏈比對 16 秒。[完整層實測](https://github.com/wulukewu/abyss-evolution/actions/runs/47400014664)為 **26 分 01 秒**，最久的是 Windows 標準通關分片（1,554 秒）；舊版 [run 47382676537](https://github.com/wulukewu/abyss-evolution/actions/runs/47382676537) 的整體時間為 28 分 58 秒。牆鐘時間以 GitHub Actions 紀錄建立到完成為準，包含排隊。
 
-**合併前須確認最新建置輸入的完整層全部通過。** Draft、取消和跳過的紀錄不算通過。若文件推送取消了進行中的完整層，請將 PR 轉回 Draft 再轉 Ready，或在 `workflow_dispatch` 可用後手動跑完整層。
+**已知、待調查：** Windows 的完整通關分片約 21–26 分鐘，macOS 約 5–6 分鐘、Linux 約 5–6.5 分鐘（單次 Linux 分片曾超過 8 分鐘）。這些是 GitHub 執行器上的分片耗時，包含建置，差距原因尚未確認。
+
+**合併前須確認 PR 最新提交的完整層全部通過。** Draft、取消和跳過的紀錄不算通過。
 
 ## 核心資料與更新順序
 
