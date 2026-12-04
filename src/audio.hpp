@@ -1,3 +1,8 @@
+/**
+ * @file audio.hpp
+ * @brief Sound cue enumeration and the RAII music/sound mixer adapting to gameplay state.
+ */
+
 #pragma once
 
 #include "abyss/simulation.hpp"
@@ -6,29 +11,57 @@
 
 namespace abyss {
 
+/// One-shot sound effects available during play; order matches the loaded effect table.
 enum class SoundCue { meal, lost, evolved, roar, sprint, birth, victory, extinct };
 
+/**
+ * @brief Owns the raylib audio device plus embedded music streams and effect clips.
+ *
+ * Construction with `enabled == false` (or a failing device) leaves ready_ as
+ * false, making every call a cheap no-op. Update crossfades between three zone
+ * ambient tracks and a boss-battle track with hysteresis around the Leviathan,
+ * while meal() is rate-limited so rapid feeding does not machine-gun pops.
+ */
 class GameAudio {
 public:
+    /**
+     * @brief Initialize the device and load four music streams plus eight effects from memory.
+     * @param enabled Master switch; passing false skips all audio initialization.
+     */
     explicit GameAudio(bool enabled);
+    /** @brief Unloads streams/effects and closes the device when it was ever ready. */
     ~GameAudio();
+    /** @brief Copying is disabled: the class owns native audio resources. */
     GameAudio(const GameAudio&) = delete;
+    /** @brief Copy assignment is disabled alongside copy construction. */
     GameAudio& operator=(const GameAudio&) = delete;
 
+    /**
+     * @brief Fire one effect immediately, honouring mute state and meal cooldown.
+     * @param cue Which loaded effect clip to trigger.
+     */
     void play(SoundCue cue);
+    /**
+     * @brief Advance music crossfades and stream decoding for this frame.
+     * @param run     Current simulation providing school centre, zone and boss proximity.
+     * @param seconds Frame delta in seconds used for gain ramps.
+     */
     void update(const Simulation& run, float seconds);
+    /** @brief Flip mute state, also silencing the master bus when active. */
     void toggle_mute();
+    /** @brief Current software mute flag (device availability independent). */
     [[nodiscard]] bool muted() const noexcept { return muted_; }
+    /** @brief Whether a functioning audio device with loaded assets exists. */
     [[nodiscard]] bool available() const noexcept { return ready_; }
 
 private:
-    std::array<Music, 4> music_{};
-    std::array<float, 4> gains_{};
-    std::array<Sound, 8> sounds_{};
-    bool ready_ = false;
-    bool muted_ = false;
-    bool near_boss_ = false;
-    float meal_cooldown_ = 0;
+    std::array<Music, 4> music_{}; ///< Zone ambients plus the boss battle loop (index order per track table).
+    std::array<float, 4> gains_{}; ///< Per-track crossfade gains maintained by update().
+    std::array<Sound, 8> sounds_{}; ///< Loaded one-shots index-aligned with SoundCue.
+    bool ready_ = false;      ///< True after successful device init and asset loads.
+    bool muted_ = false;      ///< User mute selection persisted across restarts within a process run.
+    bool near_boss_ = false;  ///< Latched boss-proximity state selecting the battle track.
+    float meal_cooldown_ = 0; ///< Remaining seconds gating repeated meal pops.
 };
 
 }  // namespace abyss

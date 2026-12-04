@@ -1,3 +1,8 @@
+/**
+ * @file renderer.hpp
+ * @brief Per-frame presentation state, canvas letterboxing layout and the double-buffered frame renderer.
+ */
+
 #pragma once
 
 #include "abyss/simulation.hpp"
@@ -8,49 +13,100 @@
 
 namespace abyss {
 
+/**
+ * @brief Everything the play loop decides each frame, handed to FrameRenderer::draw().
+ *
+ * Plain aggregate: menu status, debug overlays, timing readouts, feedback cue
+ * span, camera-independent effect levels and impact-capture bookkeeping. The
+ * audio_status string is borrowed (not owned) from the audio layer.
+ */
 struct ViewState {
-    Menu menu = Menu::playing;
-    bool hitboxes = false;
-    bool developer_info = false;
-    int fps = 0;
-    std::optional<double> last_tick_ms;
-    Vector2 mouse{};
-    std::span<const Feedback> feedback;
-    float time = 0;
-    float evolution_time = 0;
-    float shake = 0;
-    float loss_flash = 0;
-    bool hold_picture = false;
-    bool capture_impact = false;
-    const char* audio_status = "";
+    Menu menu = Menu::playing;                 ///< Current screen deciding which scene composition runs.
+    bool hitboxes = false;                     ///< Debug flag drawing collision geometry outlines.
+    bool developer_info = false;               ///< Debug flag drawing FPS/tick diagnostics.
+    int fps = 0;                               ///< Last measured frames per second when enabled.
+    std::optional<double> last_tick_ms;        ///< Duration of the most recent simulation step in ms (dev view only).
+    Vector2 mouse{};                           ///< Cursor position in canvas coordinates for hover logic.
+    std::span<const Feedback> feedback;        ///< Combat cues recorded by the feedback journal this frame.
+    float time = 0;                            ///< Wall-clock seconds since launch driving ambient animation.
+    float evolution_time = 0;                  ///< Seconds elapsed inside the evolving splash before cards appear.
+    float shake = 0;                           ///< Screen-shake amplitude decaying over frames ([0, ~1]).
+    float loss_flash = 0;                      ///< Red flash strength shown after a school member dies.
+    bool hold_picture = false;                 ///< Whether to replay the frozen impact frame instead of redrawing.
+    bool capture_impact = false;               ///< Whether this frame must be captured into the offscreen texture.
+    const char* audio_status = "";             ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
 };
 
+/// Duration in seconds of the "evolving" splash that precedes trait card selection.
 inline constexpr float evolution_duration = 0.72F;
 
+/**
+ * @brief Letterbox geometry mapping one arbitrary window onto the fixed design canvas.
+ */
 struct FrameLayout {
-    int width;
-    int height;
-    Vector2 size;
-    Vector2 menu_origin;
+    int width;              ///< Physical framebuffer width in pixels.
+    int height;             ///< Physical framebuffer height in pixels.
+    Vector2 size;           ///< Virtual viewport actually covered (>= canvas on excess area), in canvas units.
+    Vector2 menu_origin;    ///< Canvas origin offset centring the 960x600 UI within `size`.
 
+    /**
+     * @brief Convert client-area pointer coords into virtual-viewport coordinates.
+     * @param window_point Pointer position reported by raylib in client units.
+     * @param window_size  Client-area extent used as the scaling denominator.
+     * @return Position scaled into the virtual viewport described by size.
+     */
     [[nodiscard]] Vector2 mouse_position(Vector2 window_point, Vector2 window_size) const;
+    /**
+     * @brief Adapt the follow-camera so extra visible ocean stays bounded.
+     *
+     * Recentres the zoom/offset for aspect ratios other than 8:5 while capping
+     * widening so fish remain distinct at extreme shapes.
+     *
+     * @param camera Camera tracking the school with default canvas framing.
+     * @return Copy adjusted for the current virtual viewport.
+     */
     [[nodiscard]] Camera2D world_camera(Camera2D camera) const;
 };
 
+/**
+ * @brief Build the letterbox layout from raw framebuffer dimensions.
+ * @param width  Render buffer width in pixels (clamped to >= 1 internally).
+ * @param height Render buffer height in pixels.
+ * @return Layout whose scale fits the whole canvas within the given space.
+ */
 [[nodiscard]] FrameLayout frame_layout(int width, int height);
 
+/**
+ * @brief Draws one complete frame, optionally freezing an impact screenshot for one extra display cycle.
+ *
+ * Keeps a persistent render texture sized to the current framebuffer; kills or
+ * losses can hold the captured picture across consecutive draws exactly at one
+ * texel per pixel before normal rendering resumes.
+ */
 class FrameRenderer {
 public:
+    /** @brief Default construction defers any GPU allocation until first use. */
     FrameRenderer() = default;
+    /** @brief Releases the retained impact texture if one was ever created. */
     ~FrameRenderer();
+    /** @brief Copying is disabled: the class owns an unshareable raylib texture. */
     FrameRenderer(const FrameRenderer&) = delete;
+    /** @brief Copy assignment is disabled alongside copy construction. */
     FrameRenderer& operator=(const FrameRenderer&) = delete;
+    /**
+     * @brief Compose and present the whole game frame for one display cycle.
+     * @param font       Shared font atlases.
+     * @param simulation Run being visualized (read-only snapshot semantics).
+     * @param camera     Follow camera already smoothed toward the school.
+     * @param state      Presentation flags/effect levels gathered this frame.
+     * @param frame      Letterbox math matching the active framebuffer.
+     */
     void draw(const UiFont& font, const Simulation& simulation, Camera2D camera,
               const ViewState& state, const FrameLayout& frame);
 
 private:
-    RenderTexture2D impact_{};
-    bool impact_valid_ = false;
+    RenderTexture2D impact_{};   ///< Offscreen texture holding the frozen impact frame.
+    bool impact_valid_ = false;  ///< Whether impact_ currently holds reusable content.
 };
 
 }  // namespace abyss
