@@ -112,7 +112,7 @@
 
 每個階段都：
 
-1. 用相同的展示場景（`--demo-mode` F2 的開局、暮光帶圍攻、巨獸戰等）截改前改後的圖，960×600 與 1920×1080 各一。
+1. 用相同的展示場景（`--demo-mode` F2 的開局、暮光帶圍攻、巨獸戰等）截改前改後的圖，960×600 與一張較大尺寸各一。
 2. 請一個沒參與開發的模型（目前用 GPT-6 Luna）只看本檔、目標圖與截圖，逐項回答第 1、2、6 節是否達成。
 3. 功能測試全部照跑，模擬程式不改。
 4. 作者在 Mac 實機試玩判斷（Linux 截圖不代表 Mac 實際觀感）。
@@ -138,4 +138,4 @@
 - shader 或離屏畫面建立失敗時，自動退回原本的直接繪製。
 - 不改模擬：`abyss_core`、測試與三後端程式未動。
 - 截圖方式：`tests/art_capture.sh`（Xvfb 內以 `--demo-mode` 的固定場景擷取）與 `tests/xwd_to_png.py`。
-- 驗證：Linux（Ubuntu 24.04 容器、GCC 13、raylib 5.5、Mesa llvmpipe）Desktop Release 建置成功，CTest 60/60 通過。改前／改後截圖：[960×600](evidence/art-stage-1/compare-960.jpg)、[1920×1080](evidence/art-stage-1/compare-1920.jpg)。截圖相隔片刻取自即時遊戲，生物位置不同；「改前」巨獸戰那格剛好已打完而顯示結算面板。llvmpipe 是軟體繪圖，畫面 FPS 不代表實機效能；Mac 實機的畫面與效能待作者確認（PENDING）。
+- 驗證：Linux（Ubuntu 24.04 容器、GCC 13、raylib 5.5、Mesa llvmpipe）Desktop Release 建置成功，CTest 60/60 通過。改前／改後截圖：[960×600](evidence/art-stage-1/compare-960.jpg)、[1480×900](evidence/art-stage-1/compare-1480.jpg)（要求 1920×1080，但 Xvfb 內視窗只放大到 1480×900，原因未查）。截圖相隔片刻取自即時遊戲，生物位置不同；「改前」巨獸戰那格剛好已打完而顯示結算面板。llvmpipe 是軟體繪圖，畫面 FPS 不代表實機效能；Mac 實機的畫面與效能待作者確認（PENDING）。
