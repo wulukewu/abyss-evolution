@@ -41,7 +41,8 @@ if(BUILD_TESTING)
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
-                                hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry)
+                                hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
+                                feeding_stamina frenzy_lifecycle frenzy_defense burst_trait)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
     endforeach()
