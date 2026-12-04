@@ -36,6 +36,7 @@ struct ViewState {
     float evolution_time = 0;              ///< Seconds elapsed inside the evolving splash before cards appear.
     float shake = 0;                       ///< Screen-shake amplitude decaying over frames ([0, ~1]).
     float loss_flash = 0;                  ///< Red flash strength shown after a school member dies.
+    float stamina_fill = 1;                ///< Displayed stamina fraction, eased upward for refill.
     bool hold_picture = false;             ///< Whether to replay the frozen impact frame instead of redrawing.
     bool capture_impact = false;           ///< Whether this frame must be captured into the offscreen texture.
     const char* audio_status = "";         ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
