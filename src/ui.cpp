@@ -71,7 +71,7 @@ void draw_guide(const UiFont& font, float time) {
     constexpr std::array notes{
         "Hold left click or Space to sprint. Release to rearm.\nHold right click or use Tab to spread.",
         "Green: swallow. Yellow: gang up. Red: flee.\nDodge the dashed warning before a lunge.",
-        "Eat to fill Next fish and breed. Chain meals to\nlevel up faster and unlock larger prey.",
+        "Meals refill stamina and grow your school.\nChain 15 meals for free sprints in Frenzy.",
         "Dive to the bottom of the Midnight Zone.\nGrow big enough to defeat it together.",
     };
     for (std::size_t i = 0; i < cards.size(); ++i) {
@@ -199,7 +199,7 @@ void trait_icon(Upgrade trait, Vector2 center) {
 }
 
 constexpr std::array trait_summaries{"12% faster swimming", "25% faster breeding fill",
-    "See and forage farther", "30% stronger counter-bites", "0.5 s longer sprint"};
+    "See and forage farther", "30% stronger counter-bites", "+1.5 s Frenzy / +25% refill"};
 
 }  // namespace
 
