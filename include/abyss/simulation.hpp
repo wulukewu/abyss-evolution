@@ -55,6 +55,8 @@ struct EvolutionEffects {
     float perception = 1.0F;            ///< Forage/perception radius multiplier.
     float counter_damage = 1.0F;        ///< Damage multiplier when biting larger predators.
     unsigned sprint_capacity = 300;     ///< Maximum stamina in ticks regenerated while not sprinting.
+    float feed_gain = 1.0F;             ///< Stamina recovery multiplier granted by every meal.
+    unsigned frenzy_bonus = 0;          ///< Extra Frenzy duration in ticks added when Frenzy begins.
     bool operator==(const EvolutionEffects&) const = default; ///< Exact member-wise equality.
 };
 
@@ -463,6 +465,22 @@ public:
     static constexpr unsigned sprint_restart = 36;
     /// Ticks within which another meal keeps the feeding combo alive.
     static constexpr unsigned combo_window = 120;
+    /// Feeding combo depth that triggers Frenzy on the next meal.
+    static constexpr unsigned frenzy_threshold = 15;
+    /// Frenzy duration in ticks granted when the mode first engages (about 5 s).
+    static constexpr unsigned frenzy_duration = 300;
+    /// Extra Frenzy ticks granted by every meal eaten while already frenzied (about 0.5 s).
+    static constexpr unsigned frenzy_extension = 30;
+    /// Ceiling of accumulated Frenzy time before trait bonuses, in ticks (about 8 s).
+    static constexpr unsigned frenzy_max = 480;
+    /// Base share of maximum stamina restored by one plankton or scrap meal, in percent.
+    static constexpr unsigned feed_stamina_percent_base = 4;
+    /// Largest share of maximum stamina a single meal may restore, in percent.
+    static constexpr unsigned feed_stamina_percent_limit = 15;
+    /// How much more stamina swallowing a whole fish restores compared to plankton.
+    static constexpr unsigned swallowed_fish_stamina_factor = 2;
+    /// Sprint bite damage multiplier against swarm-class prey while frenzied, replacing the normal 3x.
+    static constexpr float frenzy_bite_multiplier = 4.0F;
     /// Ramp length in ticks for entering or leaving spread formation.
     static constexpr unsigned spread_transition = 24;
 
@@ -589,6 +607,16 @@ public:
     [[nodiscard]] float growth() const noexcept { return growth_; }
     /** @brief Feeding combo counter driving growth_multiplier(). */
     [[nodiscard]] unsigned feeding_combo() const noexcept { return feeding_combo_; }
+    /**
+     * @brief Read the Frenzy countdown.
+     * @return Remaining ticks, or zero when Frenzy is inactive.
+     */
+    [[nodiscard]] unsigned frenzy() const noexcept { return frenzy_ticks_; }
+    /**
+     * @brief Whether the school is inside its Frenzy window right now.
+     * @return True from the meal reaching frenzy_threshold until the countdown expires.
+     */
+    [[nodiscard]] bool frenzied() const noexcept { return frenzy_ticks_ != 0; }
     /**
      * @brief Growth scaling granted by the current combo chain.
      * @return Multiplier between 1.0 and 1.5 clamped by combo depth (10% per step up to 5 steps).
@@ -720,6 +748,8 @@ private:
     float growth_ = 0.0F;
     unsigned feeding_combo_ = 0;
     std::uint64_t last_meal_tick_ = 0;
+    unsigned frenzy_ticks_ = 0;
+    unsigned frenzy_budget_ = 0; ///< Remaining distance to the fixed expiry ceiling for this activation.
     unsigned level_ = 1;
     EvolutionEffects effects_;
     std::array<Upgrade, 3> offer_{};

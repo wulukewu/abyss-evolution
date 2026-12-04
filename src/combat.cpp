@@ -49,7 +49,8 @@ void Simulation::resolve_combat(TickProfile* profile) {
             const bool instant = victim.player() || relation == FoodRelation::swallow;
             const bool counter = from.player() && victim.size() > from.size() &&
                 species_parameters(victim.species).diet != Diet::peaceful;
-            const float sprint_damage = from.player() && sprint_active_ && relation == FoodRelation::swarm ? 3.0F : 1.0F;
+            const float sprint_damage = from.player() && sprint_active_ && relation == FoodRelation::swarm
+                ? (frenzy_ticks_ != 0 ? frenzy_bite_multiplier : 3.0F) : 1.0F;
             const float damage = instant ? victim.wild_health.value_or(0.0F) :
                 from.size() * 0.022F * (counter ? effects_.counter_damage : 1.0F) * sprint_damage;
             damage_[j] = instant ? lethal : damage_[j] + damage;
@@ -80,8 +81,10 @@ void Simulation::resolve_combat(TickProfile* profile) {
             }
         } else if (to.attack.phase == AttackPhase::lunge) {
             for (auto j : player_indices_) {
-                if (previous[j].size() >= from.size() || in_nursery_refuge(next_agents_[j].position) ||
-                    !attempt(j)) continue;
+                if (previous[j].size() >= from.size() || in_nursery_refuge(next_agents_[j].position)) continue;
+                // Yellow-ring predators bounce off a frenzied school; red ones stay lethal.
+                if (frenzied() && food_relation(previous[j].size(), from.size()) == FoodRelation::swarm) continue;
+                if (!attempt(j)) continue;
                 to.meal_position = next_agents_[j].position;
                 if (--to.attack.prey_remaining == 0) {
                     digest_meal(to.meal_position);

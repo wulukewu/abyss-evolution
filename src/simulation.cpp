@@ -114,7 +114,15 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     if (game_over() || choosing_) return;
     if (profile) *profile = {};
     ++tick_;
-    if (feeding_combo_ != 0 && tick_ - last_meal_tick_ >= combo_window) {
+    if (frenzy_ticks_ != 0) {
+        // Frenzy outranks the combo window; its own expiry wipes the streak.
+        --frenzy_budget_;
+        if (--frenzy_ticks_ == 0) {
+            frenzy_budget_ = 0;
+            feeding_combo_ = 0;
+            last_meal_tick_ = 0;
+        }
+    } else if (feeding_combo_ != 0 && tick_ - last_meal_tick_ >= combo_window) {
         feeding_combo_ = 0;
         last_meal_tick_ = 0;
     }
@@ -130,11 +138,15 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
 
-    sprint_active_ = input.sprint && (sprint_active_ ? stamina_ > 0 :
-                                     !sprint_held_ && stamina_ >= sprint_restart);
+    // While frenzied, sprinting engages on demand and costs no stamina.
+    const bool free_sprint = frenzy_ticks_ != 0;
+    sprint_active_ = input.sprint && (free_sprint ||
+        (sprint_active_ ? stamina_ > 0 : !sprint_held_ && stamina_ >= sprint_restart));
     sprint_held_ = input.sprint;
-    if (sprint_active_) stamina_ -= std::min(2u, stamina_);
-    else stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
+    if (!free_sprint) {
+        if (sprint_active_) stamina_ -= std::min(2u, stamina_);
+        else stamina_ = std::min(stamina_ + 1, effects_.sprint_capacity);
+    }
     if (input.spread && spread_ticks_ < spread_transition) ++spread_ticks_;
     if (!input.spread && spread_ticks_ > 0) --spread_ticks_;
 

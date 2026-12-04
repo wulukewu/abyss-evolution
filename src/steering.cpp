@@ -81,6 +81,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     if (player && school_paralyzed_) speed *= .92F;
     if (player && school_in_kelp_) speed *= .85F;
     const auto tuning = predator_tuning(zone_at(world_.depth_at(agent.position)));
+    const bool avoids_frenzy = !player && frenzied() && parameters.diet != Diet::peaceful &&
+                               food_relation(body_size_, agent.size()) == FoodRelation::swarm;
     if (agent.attack.phase != AttackPhase::idle && agent.sated_ticks == 0) {
         if (agent.attack.phase == AttackPhase::windup && agent.pursuit != 0) {
             const auto* pursuit = find_agent(agent.pursuit);
@@ -240,6 +242,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 threat = &other;
                 threat_distance = distance;
             }
+            // Yellow-ring predators steer away from an active Frenzy; red ones still hunt.
+            else if (distance < threat_distance && other.player() && avoids_frenzy) {
+                threat = &other;
+                threat_distance = distance;
+            }
             if (!other.player() && other.species == Species::angler && agent.size() < other.size() &&
                 other.sated_ticks == 0 && other.attack.phase == AttackPhase::idle) {
                 const auto point = angler_lure(other);
@@ -249,6 +256,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             if (agent.species == Species::angler &&
                 length_squared(other.position - angler_lure(agent)) > 64.0 * 64.0) continue;
             if (other.player()) {
+                if (avoids_frenzy) continue;
                 const float limit = pursuit_radius * (school_in_kelp_ ? .35F : 1.0F);
                 if (entered_kelp_ || distance >= static_cast<double>(limit) * limit) continue;
                 if (other.size() >= agent.size()) continue;
@@ -272,7 +280,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 prey_distance = distance;
             }
         }
-        if (order.target && order.target->size() < agent.size() && visible_to(*order.target, agent.position)) {
+        if (!avoids_frenzy && order.target && order.target->size() < agent.size() &&
+            visible_to(*order.target, agent.position)) {
             prey = order.target;
             prey_distance = length_squared(prey->position - agent.position);
         }
