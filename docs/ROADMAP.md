@@ -22,6 +22,8 @@ Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具�
 
 7E 生態互動、掠食者與滑鼠操作已於 [PR #9](https://github.com/wulukewu/abyss-evolution/pull/9) 合併進 main。本機、四工具鏈及截圖證據見 [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄)；待作者實機試玩驗收。
 
+7F 攝食回體、狂熱、Burst 與狀態效果重做已在 `feature/frenzy` 實作，Linux/Xvfb 以正式開局觸發狂熱。數值、回歸與難度校準狀態見 [7F 驗證紀錄](PHASE_7.md#7f-驗證紀錄)；作者實機驗收待完成。
+
 Phase 7D 已實作巨獸戰預警、勝利統計、展示場景及即時後端切換。驗證內容見 [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄)；作者驗收與原生正式通關計時仍待執行。
 
 ## Phase 1 驗證紀錄
