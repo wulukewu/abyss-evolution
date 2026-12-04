@@ -94,7 +94,9 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             moved.attack.ticks = lunge_ticks;
             moved.velocity = moved.attack.heading * (speed * tuning.speed_multiplier * 2.5F);
         } else if (moved.attack.ticks == 0 && moved.attack.phase == AttackPhase::lunge) {
-            moved.attack = {AttackPhase::recovery, lunge_recovery};
+            const bool leviathan_missed = agent.species == Species::leviathan &&
+                                         agent.attack.prey_remaining == leviathan_appetite;
+            moved.attack = {AttackPhase::recovery, leviathan_missed ? leviathan_miss_recovery : lunge_recovery};
         }
         if (moved.attack.ticks != 0) {
             if (moved.attack.phase == AttackPhase::lunge) {
@@ -306,7 +308,8 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 if (ready && prey_distance < trigger * trigger && (!agent.camouflaged || prey->player())) {
                     Vec2 heading = normalized(prey->position - agent.position);
                     if (heading == Vec2{}) heading = agent.facing;
-                    moved.attack = {AttackPhase::windup, tuning.windup_ticks, heading,
+                    const unsigned windup = agent.species == Species::leviathan ? leviathan_windup : tuning.windup_ticks;
+                    moved.attack = {AttackPhase::windup, windup, heading,
                                     prey->player() ? lunge_appetite(agent.species, agent.body_size, body_size_) : 1u};
                     if (agent.camouflaged) moved.trait_ticks = Agent::camouflage_cooldown;
                     moved.camouflaged = false;

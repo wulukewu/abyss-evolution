@@ -216,6 +216,12 @@ public:
     static constexpr unsigned predator_rest = 180;
     static constexpr unsigned lunge_ticks = 24;
     static constexpr unsigned lunge_recovery = 36;
+    /** @brief Number of ticks in the Leviathan's one-second warning. */
+    static constexpr unsigned leviathan_windup = 60;
+    /** @brief Number of recovery ticks after a Leviathan lunge takes no fish. */
+    static constexpr unsigned leviathan_miss_recovery = 72;
+    /** @brief Maximum fish the Leviathan can take in one lunge. */
+    static constexpr unsigned leviathan_appetite = 6;
     static constexpr unsigned nursery_ticks = 12 * 60;
     static constexpr float nursery_radius = 620.0F;
     static constexpr float nursery_refuge_radius = 240.0F;

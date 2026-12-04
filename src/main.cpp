@@ -163,6 +163,12 @@ void play(const Options& options) {
     view.menu = options.quick ? Menu::playing : Menu::title;
     view.developer_info = options.developer || options.demo;
     view.demo = options.demo;
+    const auto identify_leviathan = [&] {
+        const auto& fish = run.world().agents;
+        const auto boss = std::ranges::find(fish, Species::leviathan, &Agent::species);
+        view.leviathan = boss != fish.end() ? std::optional{boss->id} : std::nullopt;
+    };
+    identify_leviathan();
     CombatFeedback feedback;
     float hit_hold = 0;
     bool left_used_by_menu = false;
@@ -174,6 +180,7 @@ void play(const Options& options) {
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
 
     const auto reset_view = [&] {
+        identify_leviathan();
         camera = initial_camera(run);
         if (run.game_over()) {
             const auto center = run.world().nursery.value_or(Vec2{});
@@ -342,6 +349,8 @@ void play(const Options& options) {
                 const bool sprinting = run.sprinting();
                 const auto level = run.level();
                 const auto size = run.body_size();
+                const auto* boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
+                const auto boss_phase = boss ? boss->attack.phase : AttackPhase::idle;
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()
                                                        : std::chrono::steady_clock::time_point{};
                 run.step(input);
@@ -354,6 +363,16 @@ void play(const Options& options) {
                 }
                 accumulator -= Simulation::step_seconds;
                 feedback.record(run, size);
+                boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
+                if (boss && boss->attack.phase != boss_phase) {
+                    if (boss->attack.phase == AttackPhase::windup) audio.play(SoundCue::roar);
+                    if (options.trace) {
+                        std::cout << "leviathan_tick=" << run.tick()
+                                  << " phase=" << static_cast<unsigned>(boss->attack.phase)
+                                  << " remaining_ticks=" << boss->attack.ticks
+                                  << " appetite=" << boss->attack.prey_remaining << std::endl;
+                    }
+                }
                 if (run.sprinting() && !sprinting) audio.play(SoundCue::sprint);
                 if (!run.last_meals().empty()) audio.play(SoundCue::meal);
                 if (std::ranges::any_of(run.last_deaths(), [](const DeathEvent& death) {

@@ -870,6 +870,30 @@ void ecology_resources() {
     require(scraps.world().food.front().position.y > 400, "Scraps sink before expiring");
 }
 
+void leviathan_lunge() {
+    const Vec2 start{442, 855};
+    Simulation run(fixture({fish(1, start), fish(2, {400, 855}, Species::leviathan, 20)}));
+    const float health = *run.find_agent(2)->wild_health;
+    run.step({start});
+    const auto windup = run.find_agent(2)->attack;
+    require(windup.phase == AttackPhase::windup && windup.ticks == 60 && windup.prey_remaining == 6,
+            "Leviathan must announce a one-second six-fish lunge");
+    const Vec2 dodge{442, 770};
+    advance(run, 59, {dodge, true});
+    require(run.find_agent(2)->attack.ticks == 1 && run.find_agent(2)->attack.phase == AttackPhase::windup,
+            "The warning must last the full second");
+    run.step({dodge, true});
+    require(run.find_agent(2)->attack.phase == AttackPhase::lunge && run.find_agent(2)->attack.heading == windup.heading,
+            "The lunge follows the locked warning direction");
+    advance(run, Simulation::lunge_ticks, {dodge, true});
+    const auto recovery = *run.find_agent(2);
+    require(run.population() == 1 && recovery.attack.phase == AttackPhase::recovery && recovery.attack.ticks == 72,
+            "Dodge succeeds and a miss leaves a longer recovery");
+    advance(run, 65, {recovery.position, true});
+    require(run.find_agent(2) && *run.find_agent(2)->wild_health < health &&
+            run.find_agent(2)->position == recovery.position, "The school can bite during the recovery");
+}
+
 void victory_and_continuation() {
     auto boss = fish(7, {320, 858}, Species::leviathan, 19);
     boss.wild_health = 0.55F;
@@ -947,7 +971,7 @@ constexpr std::array tests{
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
-    Test{"predator_lunge", predator_lunge}, Test{"pack_hunt", pack_hunt},
+    Test{"predator_lunge", predator_lunge}, Test{"leviathan_lunge", leviathan_lunge}, Test{"pack_hunt", pack_hunt},
     Test{"species_signatures", species_signatures},
     Test{"sprint_stamina", sprint_stamina}, Test{"spread_transition", spread_transition},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
