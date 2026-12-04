@@ -295,10 +295,14 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
         break;
     }
     case Menu::paused:
-    case Menu::victory:
-        add({244, 328, 145, 38}, UiAction::resume, menu == Menu::victory ? "Continue" : "Resume");
+        add({244, 328, 145, 38}, UiAction::resume, "Resume");
         add({402, 328, 145, 38}, UiAction::restart, "Restart");
         add({560, 328, 145, 38}, UiAction::quit, "Quit");
+        break;
+    case Menu::victory:
+        add({218, 437, 164, 39}, UiAction::resume, "Continue");
+        add({398, 437, 164, 39}, UiAction::restart, "Restart");
+        add({578, 437, 164, 39}, UiAction::quit, "Quit");
         break;
     case Menu::restart:
         add({244, 328, 190, 38}, UiAction::confirm, "Restart run");

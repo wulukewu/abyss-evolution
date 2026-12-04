@@ -82,6 +82,7 @@ std::span<const Upgrade> Simulation::evolution_options() const noexcept {
 
 bool Simulation::choose_upgrade(Upgrade upgrade) {
     if (!choosing_ || std::ranges::find(offer_, upgrade) == offer_.end()) return false;
+    statistics_.upgrades.push_back(upgrade);
     switch (upgrade) {
         case Upgrade::swift_fins: effects_.speed *= 1.12F; break;
         case Upgrade::fertile: effects_.breeding_gain *= 1.25F; break;

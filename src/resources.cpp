@@ -98,7 +98,10 @@ void Simulation::update_food(TickProfile* profile) {
 
 void Simulation::update_population() {
     for (auto i : player_indices_) {
-        if (kill_credit_[i] != 0) --population_;
+        if (kill_credit_[i] != 0) {
+            --population_;
+            ++statistics_.losses;
+        }
     }
 
     std::size_t survivors = 0;
@@ -118,6 +121,7 @@ void Simulation::update_population() {
     birth_ = static_cast<AgentId>(next_id_++);
     next_agents_.push_back({*birth_, Species::player, center, {}, body_size_});
     ++population_;
+    statistics_.peak_population = std::max(statistics_.peak_population, population_);
     world_.breeding = 0;
     progress_.record(Milestone::first_birth);
 }

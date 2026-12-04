@@ -121,6 +121,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
         if (const auto attacker = kill_credit_[j]; attacker != 0) {
             const auto* eater = find_agent(attacker);
             if (eater->player()) {
+                ++statistics_.kills;
                 eat(attacker, fish.id, fish.position, fish.body_size, 7.0F + 0.48F * fish.body_size);
                 if (food_relation(eater->size(), previous[j].size()) == FoodRelation::swarm) {
                     progress_.record(Milestone::first_swarm);

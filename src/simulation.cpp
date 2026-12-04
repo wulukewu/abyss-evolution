@@ -61,6 +61,7 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
         }
     }
     if (population_ > player_limit || bosses > 1) throw std::invalid_argument("Invalid population");
+    statistics_.peak_population = population_;
     set_execution(execution);
 }
 

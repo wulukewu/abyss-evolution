@@ -274,7 +274,7 @@ void play(const Options& options) {
             if (options.trace) trace_state(run, "paused");
             break;
         case UiAction::resume:
-            view.menu = Menu::playing;
+            view.menu = run.evolution_options().empty() ? Menu::playing : Menu::evolution;
             if (options.trace) trace_state(run, "resumed");
             break;
         case UiAction::restart: restart_from = view.menu; view.menu = Menu::restart; break;
@@ -406,6 +406,7 @@ void play(const Options& options) {
                 } else if (!won && run.won()) {
                     view.menu = Menu::victory;
                     audio.play(SoundCue::victory);
+                    if (options.trace) trace_state(run, "victory", view.fps);
                 } else if (!run.evolution_options().empty()) {
                     view.menu = Menu::evolving;
                     view.evolution_time = 0;
