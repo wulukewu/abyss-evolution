@@ -11,219 +11,439 @@
 
 namespace abyss {
 
-class ThreadPool;
-using AgentId = std::uint32_t;
+/**
+ * @file simulation.hpp
+ * @brief Public model of the whole game: species, agents, world objects and the Simulation stepping engine.
+ */
 
+class ThreadPool;
+using AgentId = std::uint32_t; ///< Identity assigned from 1 upward in creation order; 0 means "no agent" (e.g. plankton prey).
+
+/// Playable school plus every wild species; table-driven stats live in SpeciesParameters.
 enum class Species { player, shoal, shrimp, puffer, shallow_hunter, lanternfish, jellyfish,
                      squid, barracuda, angler, gulper, octopus, leviathan, count };
+/// High-level behaviour archetype controlling how a predator approaches the school.
 enum class Diet { peaceful, hunter, ambusher, stinger, pouncer };
+/// Grouping tendency of peaceful fish, driving formation spacing rules.
 enum class Schooling { none, shoal, swarm };
+/// Predator-prey verdict derived purely from relative body sizes.
 enum class FoodRelation { swallow, swarm, danger };
+/// Per-agent steering mode selected by AI each tick.
 enum class Motion { cruise, hunting_player, fleeing };
+/// Telegraphed attack lifecycle: windup telegraphs, lunge executes, recovery rests.
 enum class AttackPhase { idle, windup, lunge, recovery };
+/// The five stackable traits offered at level-up; exactly three are dealt per offer.
 enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
 
+/**
+ * @brief Localized card text for one upgrade trait.
+ */
 struct UpgradeInfo {
-    const char* name;
-    const char* description;
+    const char* name;        ///< Short title shown on the evolution card.
+    const char* description; ///< One-line effect summary shown under the title.
 };
 
+/**
+ * @brief Multiplicative stat modifiers accumulated by chosen upgrades.
+ *
+ * Starts at identity values and stacks on every selection; breeding_goal and
+ * other absolute scales are never touched here.
+ */
 struct EvolutionEffects {
-    float speed = 1.0F;
-    float breeding_gain = 1.0F;
-    float perception = 1.0F;
-    float counter_damage = 1.0F;
-    unsigned sprint_capacity = 300;
-    bool operator==(const EvolutionEffects&) const = default;
+    float speed = 1.0F;                 ///< Movement speed multiplier.
+    float breeding_gain = 1.0F;         ///< Breeding bar fill multiplier.
+    float perception = 1.0F;            ///< Forage/perception radius multiplier.
+    float counter_damage = 1.0F;        ///< Damage multiplier when biting larger predators.
+    unsigned sprint_capacity = 300;     ///< Maximum stamina in ticks regenerated while not sprinting.
+    bool operator==(const EvolutionEffects&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Static balance table row describing one species.
+ *
+ * Sizes are world units used directly by food_relation() thresholds; speeds are
+ * in units per second consumed by steering; population bounds are enforced by
+ * wild replenishment.
+ */
 struct SpeciesParameters {
-    const char* name;
-    float size;
-    float speed;
-    float acceleration;
-    float perception;
-    float preferred_depth;
-    Zone habitat;
-    Diet diet;
-    std::size_t minimum;
-    std::size_t maximum;
-    Schooling schooling = Schooling::none;
+    const char* name;          ///< Display name shown in HUD/atlas.
+    float size;                ///< Reference body size in world units.
+    float speed;               ///< Cruise speed magnitude in world units per second.
+    float acceleration;        ///< Steering force budget per second squared.
+    float perception;          ///< Detection/engagement radius in world units.
+    float preferred_depth;     ///< Fraction of ocean depth this species prefers to hover around.
+    Zone habitat;              ///< Depth band it spawns and replenishes in.
+    Diet diet;                 ///< Behaviour archetype for its hunts.
+    std::size_t minimum;       ///< Replenishment keeps at least this many alive (0 for player/boss).
+    std::size_t maximum;       ///< Replenishment caps growth at this many.
+    Schooling schooling = Schooling::none; ///< Optional group spacing applied to peaceful species.
 };
 
+/**
+ * @brief Static card text of an upgrade.
+ * @param upgrade Which trait to look up.
+ * @return Reference into an internal constant table; never null.
+ */
 [[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
+
+/**
+ * @brief Static balance row for a species.
+ * @param species Which species to look up (`Species::count` is not valid here).
+ * @return Reference into the immutable species table used by simulation and UI alike.
+ */
 [[nodiscard]] const SpeciesParameters& species_parameters(Species species) noexcept;
+
+/**
+ * @brief Classify the combat stance between two fish purely from their sizes.
+ *
+ * Thresholds: prey at or under 80% of attacker size can be swallowed whole,
+ * over that up to 160% must be gang-bitten, and beyond 160% bites are too weak
+ * to matter. The same three buckets drive HUD rings and AI aggression.
+ *
+ * @param attacker_size Body size of the biting side.
+ * @param victim_size   Body size of the receiving side.
+ * @return swallow, swarm or danger verdict.
+ */
 [[nodiscard]] FoodRelation food_relation(float attacker_size, float victim_size) noexcept;
 
+/**
+ * @brief Zone-scaled hunt tuning applied while predators engage the school.
+ */
 struct PredatorTuning {
-    float speed_multiplier;
-    unsigned windup_ticks;
-    unsigned pack_limit;
+    float speed_multiplier; ///< Engage-phase speed multiplier over cruise speed.
+    unsigned windup_ticks;  ///< Telegraph duration before the lunge commits.
+    unsigned pack_limit;    ///< Maximum simultaneous flankers allowed in one coordinated hunt.
 };
 
+/**
+ * @brief Hunt tuning constants for a depth zone.
+ *
+ * Deeper zones hunt faster with shorter telegraphs (and equal-or-larger packs).
+ *
+ * @param zone Habitat whose values are requested.
+ * @return A copy of the fixed tuning triple for that band.
+ */
 [[nodiscard]] PredatorTuning predator_tuning(Zone zone) noexcept;
+
+/**
+ * @brief How many school members a successful lunge may eat.
+ *
+ * Bosses always claim six; smaller fish take one unless they dwarf the school,
+ * whereupon larger mouths swallow three (under 2.5x ratio) or four.
+ *
+ * @param species     Attacker species.
+ * @param size        Attacker body size.
+ * @param school_size Body size representative of the player school.
+ * @return Number of victims consumed per successful lunge.
+ */
 [[nodiscard]] unsigned lunge_appetite(Species species, float size, float school_size) noexcept;
 
+/**
+ * @brief State of one predator's telegraphed attack this tick.
+ *
+ * Heading is drawn as the dashed warning line during windup; ticks counts down
+ * phase time; prey_remaining tracks how many more fish the current lunge may eat.
+ */
 struct Attack {
-    AttackPhase phase = AttackPhase::idle;
-    unsigned ticks = 0;
-    Vec2 heading{};
-    unsigned prey_remaining = 0;
-    bool operator==(const Attack&) const = default;
+    AttackPhase phase = AttackPhase::idle; ///< Lifecycle stage; idle outside engagements.
+    unsigned ticks = 0;                    ///< Ticks elapsed or remaining within the phase (phase-dependent).
+    Vec2 heading{};                        ///< Lunge direction locked in during windup, used for the warning line.
+    unsigned prey_remaining = 0;           ///< Victims still available to this lunge.
+    bool operator==(const Attack&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief One fish: identity, kinematics and per-species state timers.
+ *
+ * Aggregates everything the steering/combat phases need; the Simulation keeps
+ * two generations (current and next) so all decisions inside a tick read one
+ * consistent snapshot. Field values are plain POD-style data kept comparable
+ * for replay digests.
+ */
 struct Agent {
+    /// Puffer inflation lasts this many ticks once triggered.
     static constexpr unsigned inflation_duration = 180;
+    /// Puffer needs this long after deflating before it may inflate again.
     static constexpr unsigned inflation_cooldown = 360;
+    /// Squid ink emission cooldown in ticks.
     static constexpr unsigned ink_cooldown = 420;
+    /// Octopus camouflage re-use cooldown in ticks.
     static constexpr unsigned camouflage_cooldown = 360;
+    /// Jellyfish sting cooldown in ticks between stings.
     static constexpr unsigned sting_cooldown = 180;
+    /// Paralysis duration applied by jellyfish stings, in ticks.
     static constexpr unsigned paralysis_duration = 180;
 
-    AgentId id;
-    Species species;
-    Vec2 position;
-    Vec2 velocity{};
-    float body_size = 14.0F;
-    Vec2 facing{1.0F, 0.0F};
-    std::optional<float> wild_health{};
-    AgentId pursuit = 0;
-    float patrol_depth = -1.0F;
-    unsigned sated_ticks = 0;
-    Vec2 meal_position{};
-    Motion motion = Motion::cruise;
-    std::optional<std::size_t> hotspot{};
-    Attack attack{};
-    AgentId pack_leader = 0;
-    unsigned flank = 0;
-    unsigned trait_ticks = 0;  // Species-specific active/recovery timer.
-    unsigned paralysis_ticks = 0;
-    bool camouflaged = false;
+    AgentId id;                        ///< Unique identifier starting at 1; also the stable sort key.
+    Species species;                   ///< Which species table row describes this fish.
+    Vec2 position;                     ///< Current center position in world units.
+    Vec2 velocity{};                   ///< Movement vector in world units per second.
+    float body_size = 14.0F;           ///< Visual/collision scale factor driving geometry fractions.
+    Vec2 facing{1.0F, 0.0F};           ///< Unit-ish heading used by geometry, lures and drawing.
+    std::optional<float> wild_health{};///< Hit points of NPCs; always empty for player school members.
+    AgentId pursuit = 0;               ///< Target agent currently chased or attacked; 0 when not engaged.
+    float patrol_depth = -1.0F;        ///< Depth fraction a wandering NPC tries to hold (-1 disables preference).
+    unsigned sated_ticks = 0;          ///< Digestion pause countdown after eating; zero means hungry.
+    Vec2 meal_position{};              ///< Where the last meal happened, nudging post-meal behaviour.
+    Motion motion = Motion::cruise;    ///< AI steering mode selected last update.
+    std::optional<std::size_t> hotspot{}; ///< Resource site this NPC patrols between, when any.
+    Attack attack{};                   ///< Telegraphed attack state (predators only).
+    AgentId pack_leader = 0;           ///< Leader coordinating this flanker during pack hunts; 0 otherwise.
+    unsigned flank = 0;                ///< Position in the formation around the pack leader.
+    unsigned trait_ticks = 0;  ///< Species-specific active/recovery timer.
+    unsigned paralysis_ticks = 0;      ///< Remaining stunned time from a jellyfish sting.
+    bool camouflaged = false;          ///< Octopus stealth flag shrinking visibility range.
 
+    /**
+     * @brief Whether this fish belongs to the controllable school.
+     * @return True for Species::player individuals.
+     */
     [[nodiscard]] bool player() const noexcept { return species == Species::player; }
+    /**
+     * @brief Whether the puffer is currently inflated.
+     * @return True while the inflation window outlasts its own cooldown threshold.
+     */
     [[nodiscard]] bool inflated() const noexcept {
         return species == Species::puffer && trait_ticks > inflation_cooldown;
     }
+    /**
+     * @brief Effective collision size including puffer inflation.
+     * @return 1.8x body size for an inflated puffer, otherwise plain body_size.
+     */
     [[nodiscard]] float size() const noexcept { return inflated() ? body_size * 1.8F : body_size; }
+    /**
+     * @brief Convert the current kinematic state into the geometric input type.
+     * @return Pose composed of position, facing and effective size().
+     */
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, size()}; }
-    bool operator==(const Agent&) const = default;
+    bool operator==(const Agent&) const = default; ///< Exact member-wise equality for replay checks.
 };
 
+/**
+ * @brief World-space position of the angler's glowing lure bulb.
+ *
+ * Offset combines forward reach along facing with a fixed sideways drop whose
+ * sign flips depending on which way the angler faces.
+ *
+ * @param angler The angler agent rendering or targeting uses as reference.
+ * @return Lure bulb centre outside the mouth circle, scaled by body size.
+ */
 [[nodiscard]] Vec2 angler_lure(const Agent& angler) noexcept;
 
+/**
+ * @brief Tick-scoped bite record published by resolve_combat().
+ *
+ * Consumers read these lists through Simulation accessors after step(); each
+ * list is cleared at the beginning of every tick.
+ */
 struct BiteEvent {
-    AgentId attacker;
-    AgentId victim;
-    float damage;
-    Vec2 position;
-    bool lethal;
-    bool operator==(const BiteEvent&) const = default;
+    AgentId attacker;    ///< Initiator of the bite.
+    AgentId victim;      ///< Receiving agent.
+    float damage;        ///< Damage dealt (nominal when instantly lethal).
+    Vec2 position;       ///< Victim position where the bite landed.
+    bool lethal;         ///< True when this bite claimed the kill credit first.
+    bool operator==(const BiteEvent&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Food absorption record used for growth, breeding and HUD pulses.
+ */
 struct MealEvent {
-    AgentId eater;
-    AgentId prey;  // Zero for plankton.
-    Vec2 position;
-    float breeding;
-    float growth;
-    bool operator==(const MealEvent&) const = default;
+    AgentId eater;   ///< School member that ate.
+    AgentId prey;    ///< Prey agent id, or 0 when feeding on plankton or scraps.
+    Vec2 position;   ///< Location of the meal for cue placement.
+    float breeding;  ///< Breeding bar points actually gained this bite (after multipliers).
+    float growth;    ///< Growth points credited toward the next level.
+    bool operator==(const MealEvent&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Removal record emitted when any agent dies in a tick.
+ */
 struct DeathEvent {
-    AgentId agent;
-    Species species;
-    Vec2 position;
-    bool operator==(const DeathEvent&) const = default;
+    AgentId agent;    ///< The departed agent.
+    Species species;  ///< Its species, convenient for audio and HUD filtering.
+    Vec2 position;    ///< Where it died, for effects placement.
+    bool operator==(const DeathEvent&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief One plankton particle or one batch of carcass scraps.
+ *
+ * Plankton waits out respawn_ticks after harvest and then respawns at its
+ * anchored hotspot (or anywhere in its zone when unanchored); scraps sink,
+ * lose portions to feeding shrimp, and expire after scrap_duration ticks.
+ */
 struct Food {
+    /// Collision radius of every food item, in world units.
     static constexpr float radius = 4.0F;
+    /// Plankton respawn delay in ticks after being eaten.
     static constexpr unsigned respawn_ticks = 7 * 60;
+    /// Total lifetime granted to freshly spawned scraps, in ticks.
     static constexpr unsigned scrap_duration = 8 * 60;
-    Vec2 position;
-    unsigned cooldown_ticks = 0;
-    std::optional<std::size_t> hotspot{};
-    bool scraps = false;
-    unsigned lifetime = 0;
-    unsigned portions = 0;
+    Vec2 position;                     ///< Current location; drifts only for sinking scraps.
+    unsigned cooldown_ticks = 0;       ///< Plankton respawn countdown; zero means ready-to-eat.
+    std::optional<std::size_t> hotspot{}; ///< Anchoring resource site used for respawn placement.
+    bool scraps = false;               ///< True for the limited-portion remains of an eaten NPC.
+    unsigned lifetime = 0;             ///< Remaining scrap lifetime; unused by plain plankton.
+    unsigned portions = 0;             ///< Bites still available from this scrap pile.
+    /**
+     * @brief Whether anyone may currently eat this item.
+     * @return For scraps, alive with time and portions left; for plankton, out of cooldown.
+     */
     [[nodiscard]] bool active() const noexcept {
         return scraps ? lifetime != 0 && portions != 0 : cooldown_ticks == 0;
     }
-    bool operator==(const Food&) const = default;
+    bool operator==(const Food&) const = default; ///< Exact member-wise equality for replay checks.
 };
 
+/**
+ * @brief A coral reef, kelp forest or hydrothermal vent resource site.
+ *
+ * Abundance regenerates one tick per tick up to full_abundance and is spent on
+ * harvests; richer sites respawn their anchored food sooner.
+ */
 struct Hotspot {
+    /// Starting (and maximum) abundance in tick-equivalents of regeneration.
     static constexpr unsigned full_abundance = 75 * 60;
+    /// Abundance spent by a single plankton harvest here.
     static constexpr unsigned harvest_cost = 450;
-    Vec2 center;
-    float radius;
-    Zone zone;
-    unsigned abundance = full_abundance;
+    Vec2 center;          ///< Site centre kept fully inside the ocean bounds.
+    float radius;         ///< Visual/effect radius in world units.
+    Zone zone;            ///< Depth band containing the whole disc.
+    unsigned abundance = full_abundance; ///< Remaining richness counter regenerated over time.
+    /**
+     * @brief Depletion level as a fraction in [0, 1].
+     * @return Abundance divided by the full value.
+     */
     [[nodiscard]] float richness() const noexcept { return static_cast<float>(abundance) / full_abundance; }
-    bool operator==(const Hotspot&) const = default;
+    bool operator==(const Hotspot&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Temporary vision blocker released by squid when threatened.
+ *
+ * Observers inside one cloud cannot see targets covered by another cloud;
+ * simulation code indexes clouds against agents each tick via index_ink().
+ */
 struct InkCloud {
+    /// Occluding radius of every ink cloud, in world units.
     static constexpr float radius = 120.0F;
+    /// Lifetime in ticks from emission until dissipating.
     static constexpr unsigned duration = 240;
-    Vec2 center;
-    unsigned ticks = duration;
-    bool operator==(const InkCloud&) const = default;
+    Vec2 center;              ///< Emission point fixed at release time.
+    unsigned ticks = duration; ///< Ticks remaining before removal.
+    bool operator==(const InkCloud&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Complete observable state of one moment in the simulation.
+ *
+ * Deliberately plain data: no pointers or hidden behaviour, deep-comparable
+ * for replay/lockstep checks, and directly serializable into digest().
+ */
 struct World {
-    Vec2 size;
-    std::vector<Agent> agents;
-    std::vector<Food> food{};
-    bool replenish_npcs = false;
-    float breeding = 0.0F;
-    std::optional<Vec2> nursery;
-    std::vector<Hotspot> hotspots{};
-    std::vector<InkCloud> ink{};
+    Vec2 size;                          ///< Ocean extents; both axes positive (20000 x 16000 in normal play).
+    std::vector<Agent> agents;          ///< Every fish including players, sorted ascending by id.
+    std::vector<Food> food{};           ///< Plankton particles and scraps.
+    bool replenish_npcs = false;        ///< Whether wild populations get topped up on a timer.
+    float breeding = 0.0F;              ///< Shared school reproduction bar toward breeding_goal.
+    std::optional<Vec2> nursery;        ///< Safe birth anchor; absent disables refuge rules.
+    std::vector<Hotspot> hotspots{};    ///< Resource sites laid out deterministically per seed.
+    std::vector<InkCloud> ink{};        ///< Active squid ink clouds.
+    /**
+     * @brief Convert a world position to its fractional depth used by zone lookups.
+     * @param position Any point; only y is consulted.
+     * @return Depth fraction in [0, 1] given an inside-bounds position.
+     */
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
-    bool operator==(const World&) const = default;
+    bool operator==(const World&) const = default; ///< Deep member-wise equality across all vectors.
 };
 
+/**
+ * @brief Player command bundle consumed once per step.
+ *
+ * Plain value type; the input target is optional because menus may pause
+ * aiming while keys still carry intent.
+ */
 struct PlayerInput {
-    std::optional<Vec2> target;
-    bool sprint = false;
-    bool spread = false;
+    std::optional<Vec2> target; ///< World-space swim goal; empty keeps holding formation in place.
+    bool sprint = false;        ///< Held sprint request gated by stamina rearm rules.
+    bool spread = false;        ///< Spread-out stance request widening formations and foraging reach.
 };
 
+/// One-time achievements stored as bit flags so several can be latched together.
 enum class Milestone : unsigned {
     first_birth = 1u << 0, twilight = 1u << 1, first_evolution = 1u << 2,
     midnight = 1u << 3, first_swarm = 1u << 4, victory = 1u << 5,
 };
 
+/**
+ * @brief Bitset plus journal of achievement unlocks recorded during a run.
+ */
 struct Progress {
-    unsigned milestones = 0;
-    std::optional<Milestone> latest;
+    unsigned milestones = 0;             ///< Latched bitmask over Milestone bits.
+    std::optional<Milestone> latest;     ///< Most recently first-reached milestone, if any.
+    /**
+     * @brief Check whether a milestone has already been reached.
+     * @param milestone Milestone bit to test.
+     * @return True when the corresponding bit is set.
+     */
     [[nodiscard]] bool reached(Milestone milestone) const noexcept;
+    /**
+     * @brief Latch a new milestone and update `latest`.
+     *
+     * Repeated records are ignored entirely, preserving the original unlock order.
+     *
+     * @param milestone Milestone bit to record.
+     */
     void record(Milestone milestone) noexcept;
-    bool operator==(const Progress&) const = default;
+    bool operator==(const Progress&) const = default; ///< Exact member-wise equality.
 };
 
+/**
+ * @brief Display name of a milestone.
+ * @param milestone Milestone to name.
+ * @return Static string ("Leviathan eaten" etc.), or "" for an unknown value.
+ */
 [[nodiscard]] const char* milestone_name(Milestone milestone) noexcept;
 
 /** @brief Cumulative outcomes for one simulation, including play after victory. */
 struct RunStatistics {
-    std::size_t peak_population = 0;
-    std::uint64_t losses = 0;
-    std::uint64_t kills = 0;
-    std::vector<Upgrade> upgrades;
+    std::size_t peak_population = 0; ///< Largest school size reached during the run.
+    std::uint64_t losses = 0;        ///< Player fish lost to predation over the run.
+    std::uint64_t kills = 0;         ///< Prey killed or swallowed by the player school.
+    std::vector<Upgrade> upgrades;   ///< Traits chosen, in the order they were picked.
     bool operator==(const RunStatistics&) const = default;
 };
 
+/**
+ * @brief Deterministic fixed-timestep engine owning world state, RNG and scheduling.
+ *
+ * The class is move-only because it owns a thread pool and worker scratch
+ * buffers. All three backends observe the same committed snapshots per tick,
+ * producing identical observable sequences for equal seeds; profile recording
+ * and event lists are side outputs that never influence outcomes.
+ */
 class Simulation {
 public:
+    /// Fixed integration step in seconds; every externally visible time count derives from ticks.
     static constexpr double step_seconds = 1.0 / 60.0;
+    /// Seed of the shipped default opening so recorded evidence stays reproducible.
     static constexpr std::uint32_t default_seed = 20261130u;
+    /// Reproduction bar capacity; reaching it triggers one automatic birth.
     static constexpr float breeding_goal = 50.0F;
+    /// Maximum concurrent school members; automatic births stop at this cap.
     static constexpr std::size_t player_limit = 30;
+    /// Benchmark reference population used as the "full ocean" scale in experiments.
     static constexpr std::size_t world_limit = 6530;
+    /// Ticks between wild-population replenishment passes (180 = 3 s).
     static constexpr unsigned replenishment_interval = 180;
+    /// Digestion pause granted to any predator after consuming prey.
     static constexpr unsigned predator_rest = 180;
+    /// Lunge commitment duration in ticks once windup completes.
     static constexpr unsigned lunge_ticks = 24;
+    /// Recovery tail after a lunge before predators re-engage.
     static constexpr unsigned lunge_recovery = 36;
     /** @brief Number of ticks in the Leviathan's one-second warning. */
     static constexpr unsigned leviathan_windup = 60;
@@ -231,62 +451,200 @@ public:
     static constexpr unsigned leviathan_miss_recovery = 72;
     /** @brief Maximum fish the Leviathan can take in one lunge. */
     static constexpr unsigned leviathan_appetite = 6;
+    /// Opening grace period in ticks during which predators avoid the nursery.
     static constexpr unsigned nursery_ticks = 12 * 60;
+    /// Radius around the nursery where hostile spawning is avoided.
     static constexpr float nursery_radius = 620.0F;
+    /// Hard refuge radius inside which players cannot be seen or bitten.
     static constexpr float nursery_refuge_radius = 240.0F;
+    /// Final level reachable; the growth bar retires at this point.
     static constexpr unsigned max_level = 7;
+    /// Stamina threshold required to start sprinting again after exhaustion.
     static constexpr unsigned sprint_restart = 36;
+    /// Ticks within which another meal keeps the feeding combo alive.
     static constexpr unsigned combo_window = 120;
+    /// Ramp length in ticks for entering or leaving spread formation.
     static constexpr unsigned spread_transition = 24;
 
+    /**
+     * @brief Build the standard shipping opening with deterministic layout draws.
+     *
+     * Generates hotspots, species groups, plankton bands and initial food from
+     * `seed`; throws std::invalid_argument when any constructed quantity fails
+     * validation or exceeds execution_.population_limit.
+     *
+     * @param seed      RNG seed driving layout, spawns and all later randomness.
+     * @param execution Backend/tuning selection validated in place.
+     */
     explicit Simulation(std::uint32_t seed = default_seed, Execution execution = {});
+    /**
+     * @brief Adopt a caller-built world verbatim after full validation.
+     *
+     * Validates sizes, finiteness, id uniqueness and ordering, hotspot fit and
+     * zone agreement, population limits and exactly-at-most-one Leviathan;
+     * anything failing raises std::invalid_argument without partial adoption.
+     *
+     * @param world     Prepared snapshot; agent order may be resorted internally.
+     * @param seed      RNG seed for subsequent behaviour.
+     * @param execution Backend/tuning selection validated in place.
+     */
     explicit Simulation(World world, std::uint32_t seed = default_seed, Execution execution = {});
+    /** @brief Frees the worker pool; harmless while no parallel run is configured. */
     ~Simulation();
+    /** @brief Move construction transfers backend resources cheaply. */
     Simulation(Simulation&&) noexcept;
+    /** @brief Move assignment mirrors the constructor's ownership transfer. */
     Simulation& operator=(Simulation&&) noexcept;
+    /** @brief Copying is disabled: the simulation is uniquely owned and huge. */
     Simulation(const Simulation&) = delete;
+    /** @brief Copy assignment is disabled alongside copy construction. */
     Simulation& operator=(const Simulation&) = delete;
 
+    /**
+     * @brief Advance the simulation by one fixed 1/60 s tick.
+     *
+     * The whole tick reads a single committed snapshot: steering, combat,
+     * feeding and population updates are resolved centrally before new state
+     * is published. Calls while game_over() or awaiting an upgrade choice are
+     * ignored without consuming time. Events (bites/meals/deaths/birth) are
+     * cleared at entry and refilled; `profile` accumulates per-phase timings
+     * when requested.
+     *
+     * @param input   Player command for this tick (target point, sprint, spread).
+     * @param profile Optional timing output; pass nullptr when not needed.
+     */
     void step(const PlayerInput& input = {}, TickProfile* profile = nullptr);
     /** @brief Replace execution resources between ticks without changing committed state.
      * @param execution Backend, grid size and workers; population limit must remain unchanged.
      */
     void set_execution(Execution execution);
+    /** @brief Effective backend configuration after constructor normalization. */
     [[nodiscard]] const Execution& execution() const noexcept { return execution_; }
+    /**
+     * @brief Full-state equality against another live simulation.
+     *
+     * Compares every observable field including RNG stream position so two
+     * runs can be asserted interchangeable mid-flight.
+     *
+     * @param other Simulation to compare with.
+     * @return True when all compared fields match exactly.
+     */
     [[nodiscard]] bool same_state(const Simulation& other) const;
+    /**
+     * @brief Rolling hash of nearly all simulation state.
+     *
+     * FNV-style accumulation over world, agents, food, events, progress and a
+     * copy of the RNG state; used as a compact replay fingerprint.
+     *
+     * @return 64-bit digest value valid for comparing two simulations bitwise.
+     */
     [[nodiscard]] std::uint64_t digest() const;
+    /** @brief Number of completed ticks since construction (or restart). */
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
+    /** @brief Read-only view of the full world snapshot. */
     [[nodiscard]] const World& world() const noexcept { return world_; }
+    /**
+     * @brief Binary-search lookup of an agent by id.
+     * @param id Identifier to find.
+     * @return Pointer into world().agents, or nullptr when absent.
+     */
     [[nodiscard]] const Agent* find_agent(AgentId id) const noexcept;
+    /** @brief Number of surviving school members right now. */
     [[nodiscard]] std::size_t population() const noexcept { return population_; }
+    /**
+     * @brief Centroid of all living school members.
+     * @return Mean player position, or `{0, 0}` when nobody remains.
+     */
     [[nodiscard]] Vec2 school_center() const noexcept;
+    /** @brief Whether the entire school has been eaten. */
     [[nodiscard]] bool game_over() const noexcept { return population_ == 0; }
+    /** @brief Whether the victory milestone (Leviathan eaten) has latched. */
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
+    /** @brief Whether sprint thrust is currently active this tick. */
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
+    /**
+     * @brief Spread-formation blend factor in [0, 1].
+     * @return Elapsed spread ramp divided by its transition length.
+     */
     [[nodiscard]] float spread() const noexcept { return static_cast<float>(spread_ticks_) / spread_transition; }
+    /**
+     * @brief Current plankton pickup reach around each fish.
+     *
+     * Scales base reach by perception upgrades plus the spread bonus factor.
+     *
+     * @return Reach radius in world units.
+     */
     [[nodiscard]] float forage_radius() const noexcept { return 66.0F * effects_.perception * (1 + .6F * spread()); }
+    /**
+     * @brief Test whether a point sits inside any kelp forest hotspot.
+     * @param center World-space point to test.
+     * @return True inside any twilight-zone site's disc.
+     */
     [[nodiscard]] bool kelp_at(Vec2 center) const noexcept;
+    /** @brief Remaining stamina in ticks (regenerates when idle). */
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
+    /** @brief Shared reproduction bar amount toward breeding_goal. */
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
+    /** @brief Accumulated growth points toward the next level-up. */
     [[nodiscard]] float growth() const noexcept { return growth_; }
+    /** @brief Feeding combo counter driving growth_multiplier(). */
     [[nodiscard]] unsigned feeding_combo() const noexcept { return feeding_combo_; }
+    /**
+     * @brief Growth scaling granted by the current combo chain.
+     * @return Multiplier between 1.0 and 1.5 clamped by combo depth (10% per step up to 5 steps).
+     */
     [[nodiscard]] float growth_multiplier() const noexcept;
+    /** @brief Current evolution level starting at 1 and capped by max_level. */
     [[nodiscard]] unsigned level() const noexcept { return level_; }
+    /** @brief Body size scale shared by every school member right now. */
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
+    /**
+     * @brief Growth still required for the next level.
+     * @return Points needed; zero once max_level retires progression.
+     */
     [[nodiscard]] float growth_needed() const noexcept;
+    /**
+     * @brief Stance toward one species given present player size.
+     * @param species Species queried.
+     * @return swallow/swarm/danger verdict via food_relation().
+     */
     [[nodiscard]] FoodRelation relation_to(Species species) const noexcept;
+    /**
+     * @brief Whether this level-up newly unlocked eating that species.
+     * @param species Species tested for a fresh unlock.
+     * @return True when it became swallowable at this level but was not edible one level earlier.
+     */
     [[nodiscard]] bool newly_edible(Species species) const noexcept;
+    /**
+     * @brief Traits offered while the level-up card screen is open.
+     * @return Span of three options, or empty outside the choosing window.
+     */
     [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
+    /**
+     * @brief Commit one trait from the current offer if eligible.
+     *
+     * Applies the stacked effect, closes the choosing window and may queue the
+     * next level-up immediately.
+     *
+     * @param upgrade Trait selected by the player.
+     * @return True when accepted and applied; false outside offers or unknown pick.
+     */
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
+    /** @brief Stacked stat multipliers accumulated through chosen traits. */
     [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
+    /** @brief Achievement journal for HUD display. */
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     /** @brief Read cumulative statistics; tick() and level() supply the current time and level.
      * @return Statistics for this run.
      */
     [[nodiscard]] const RunStatistics& statistics() const noexcept { return statistics_; }
+    /** @brief Bites emitted during the most recent completed step (cleared next call). */
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
+    /** @brief Meals absorbed during the most recent completed step. */
     [[nodiscard]] const std::vector<MealEvent>& last_meals() const noexcept { return meals_; }
+    /** @brief Deaths recorded during the most recent completed step. */
     [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
+    /** @brief Id of the fish born during the most recent completed step, if any. */
     [[nodiscard]] std::optional<AgentId> last_birth() const noexcept { return birth_; }
 
 private:
