@@ -26,6 +26,8 @@ Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具�
 
 Phase 7D 已實作巨獸戰預警、勝利統計、展示場景及即時後端切換。驗證內容見 [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄)；作者驗收與原生正式通關計時仍待執行。
 
+CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證：快速層 8 分 14 秒，完整層 26 分 01 秒。Windows、macOS 各兩條正式通關分片都執行完整的三後端比對；合併前驗收規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。
+
 ## Phase 1 驗證紀錄
 
 - Ubuntu Server VM 22.04.5 LTS（x86_64，Linux 5.15.0-204）：GCC 11.4.0、Git 2.34.1；CMake／CTest 3.22.6、Ninja 1.13.0 裝在隔離目錄。原 VM 未安裝 X11／OpenGL 開發套件。
