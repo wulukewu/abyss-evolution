@@ -721,7 +721,10 @@ void trait_effects() {
                 case Upgrade::fertile: expected.breeding_gain *= 1.25F; break;
                 case Upgrade::glow_eyes: expected.perception *= 1.20F; break;
                 case Upgrade::tight_school: expected.counter_damage *= 1.30F; break;
-                case Upgrade::burst: expected.sprint_capacity += 60; break;
+                case Upgrade::burst:
+                    expected.frenzy_bonus += 90;
+                    expected.feed_gain *= 1.25F;
+                    break;
             }
             require(run.choose_upgrade(trait) && run.effects() == expected, "Trait applies cumulatively");
             chosen.push_back(trait);

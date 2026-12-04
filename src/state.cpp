@@ -39,7 +39,9 @@ bool Simulation::same_state(const Simulation& other) const {
         spread_ticks_ == other.spread_ticks_ && school_in_kelp_ == other.school_in_kelp_ &&
         body_size_ == other.body_size_ && growth_ == other.growth_ &&
         feeding_combo_ == other.feeding_combo_ && last_meal_tick_ == other.last_meal_tick_ &&
-        level_ == other.level_ && effects_ == other.effects_ && offer_ == other.offer_ &&
+        frenzy_ticks_ == other.frenzy_ticks_ && frenzy_budget_ == other.frenzy_budget_ &&
+        level_ == other.level_ &&
+        effects_ == other.effects_ && offer_ == other.offer_ &&
         choosing_ == other.choosing_ && progress_ == other.progress_ && statistics_ == other.statistics_ &&
         bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_ && birth_ == other.birth_;
 }
@@ -49,13 +51,14 @@ std::uint64_t Simulation::digest() const {
     out.fields(world_.size, world_.replenish_npcs, world_.breeding, world_.nursery.has_value(),
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
         tick_, next_id_, population_, stamina_, sprint_active_, sprint_held_, spread_ticks_, school_in_kelp_, birth_.value_or(0),
-        body_size_, growth_, feeding_combo_, last_meal_tick_, level_, choosing_, progress_.milestones, progress_.latest.has_value(),
+        body_size_, growth_, feeding_combo_, last_meal_tick_, frenzy_ticks_, frenzy_budget_,
+        level_, choosing_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
     for (auto upgrade : offer_) out.add(upgrade);
     out.fields(statistics_.peak_population, statistics_.losses, statistics_.kills, statistics_.upgrades.size());
     for (auto upgrade : statistics_.upgrades) out.add(upgrade);
     out.fields(effects_.speed, effects_.breeding_gain, effects_.perception, effects_.counter_damage,
-        effects_.sprint_capacity);
+        effects_.sprint_capacity, effects_.feed_gain, effects_.frenzy_bonus);
     out.add(world_.hotspots.size());
     for (const auto& spot : world_.hotspots) out.fields(spot.center, spot.radius, spot.zone, spot.abundance);
     out.add(world_.ink.size());

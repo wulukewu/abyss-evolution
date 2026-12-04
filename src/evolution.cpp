@@ -15,7 +15,7 @@ constexpr std::array descriptions{
     UpgradeInfo{"Fertile", "Fill the breeding bar 25% faster."},
     UpgradeInfo{"Glow Eyes", "See farther and find food from farther away."},
     UpgradeInfo{"Tight School", "Bites against larger predators deal 30% more damage."},
-    UpgradeInfo{"Burst", "Adds 0.5 seconds of sprint capacity."},
+    UpgradeInfo{"Burst", "Frenzy lasts 1.5 seconds longer and meals restore 25% more stamina."},
 };
 
 }  // namespace
@@ -51,6 +51,27 @@ void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, flo
     const float previous = world_.breeding;
     world_.breeding = std::min(breeding_goal, previous + breeding * effects_.breeding_gain);
     meals_.push_back({eater, prey, position, world_.breeding - previous, gained});
+
+    // A meal replenishes stamina: 4% of capacity plus 1% per combo layer, capped at
+    // 15%; swallowing a whole fish restores twice as much as plankton or scraps.
+    const unsigned capacity = effects_.sprint_capacity;
+    const unsigned percent = feed_stamina_percent_base +
+        std::min(feeding_combo_, feed_stamina_percent_limit - feed_stamina_percent_base);
+    float restored = static_cast<float>(capacity * percent) / 100.0F;
+    if (prey != 0) restored *= swallowed_fish_stamina_factor;
+    restored *= effects_.feed_gain;
+    stamina_ = std::min(capacity, stamina_ + static_cast<unsigned>(restored));
+
+    // Reaching the combo threshold starts Frenzy; later meals stretch the window
+    // by frenzy_extension ticks up to frenzy_max plus any Burst bonus.
+    if (feeding_combo_ >= frenzy_threshold) {
+        if (frenzied()) {
+            frenzy_ticks_ = std::min(frenzy_ticks_ + frenzy_extension, frenzy_budget_);
+        } else {
+            frenzy_ticks_ = frenzy_duration + effects_.frenzy_bonus;
+            frenzy_budget_ = frenzy_max + effects_.frenzy_bonus;
+        }
+    }
 }
 
 void Simulation::update_evolution() {
@@ -88,7 +109,10 @@ bool Simulation::choose_upgrade(Upgrade upgrade) {
         case Upgrade::fertile: effects_.breeding_gain *= 1.25F; break;
         case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
         case Upgrade::tight_school: effects_.counter_damage *= 1.30F; break;
-        case Upgrade::burst: effects_.sprint_capacity += 60; break;
+        case Upgrade::burst:
+            effects_.frenzy_bonus += 90;
+            effects_.feed_gain *= 1.25F;
+            break;
     }
     choosing_ = false;
     update_evolution();
