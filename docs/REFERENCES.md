@@ -64,7 +64,7 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 - 作者提出原型問題並與 OpenCode 規劃新版玩法。OpenCode 的 AI 助手依定案實作模擬、桌面接線、測試與 Linux 驗證；作者原生 macOS 試玩及專題驗收待完成。
 - 群游、網格、工作池及繪圖沿用既有專案與上述引用。7A 未新增外部函式庫、字型、圖片或音效。
 
-## Phase 7C 字型與音訊
+
 
 字型、音樂與音效的下列授權均於 **2026-12-03** 核對（音訊由主工作階段逐一核對作者原頁）。所有檔案直接嵌入桌面執行檔。除 Freesound 提供的高品質預覽本身已是 Ogg 版本外，均使用表中來源所提供的原檔；專案未轉檔、剪輯或改寫素材。播放音量、淡入淡出與循環是執行期混音。
 
@@ -93,3 +93,14 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 ## Phase 7D 目標與展示
 
 作者定案巨獸戰、結算項目、展示場景及節奏目標。OpenCode 的 AI 助手協助實作、回歸測試及 Linux/Xvfb 驗證。沒有新增遊戲依賴或素材；巨獸吼聲和戰鬥音樂沿用上表，截圖是實際視窗擷取後轉成 PNG。真人正式通關與課程交付仍由作者驗收。
+
+## Documentation toolchain
+
+| 工具 | 用途與授權 |
+|---|---|
+| [Doxygen](https://www.doxygen.nl/) 1.9.8 | 從 `include/`、`src/` 標頭註解產生 HTML API 參考（首頁為 `README.md`），由 `.github/workflows/docs.yml` 建置並部署到 GitHub Pages。授權：[GPL-2.0](https://www.doxygen.nl/license.html)。 |
+| [Graphviz](https://graphviz.org/)（Ubuntu 24.04 內建版本） | Doxygen 的 `dot` 外掛，產生類別關係圖與呼叫／被呼叫圖。授權：[EPL-1.0](https://graphviz.org/license/)。 |
+
+兩者皆僅在開發機與 CI 作為**建置工具**執行，其輸出為靜態網頁；本遊戲不散布也不連結它們，執行檔無任何新增依賴。
+
+- 2026-12-04 起的公開介面規則見 `AGENTS.md`：新增或修改公開 API 必須附英文 Doxygen 註解（`@brief`、`@param`、`@return`）。`docs.yml` 的 PR job 上傳 HTML artifact 預覽，push 到 `main` 才部署 Pages。
