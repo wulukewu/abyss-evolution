@@ -496,13 +496,15 @@ void sprint_bite() {
         const auto& normal = swim.last_bites();
         const auto& boosted = sprint.last_bites();
         require(normal.size() == 1 && boosted.size() == 1 && normal.front().attacker == 1 &&
-                boosted.front().victim == 2 && sprint.stamina() == 298, "Both modes bite and sprint uses its usual stamina");
+                boosted.front().victim == 2, "Both modes bite on direct contact");
         if (victim.species == Species::puffer) {
+            require(sprint.stamina() == 298, "Even a boosted non-lethal bite still spends sprint stamina");
             require(!normal.front().lethal && !boosted.front().lethal, "Both swarm bites leave this prey alive");
             near(boosted.front().damage, 3 * normal.front().damage, "Sprint triples a swarm bite");
             near(*sprint.find_agent(2)->wild_health, 0.85 * victim.body_size - boosted.front().damage,
                  "The boosted bite is applied to prey health");
         } else {
+            require(sprint.stamina() == 300, "A whole-fish meal refills the stamina spent on the sprint");
             require(normal.front().lethal && boosted.front().lethal, "Edible prey is swallowed in either mode");
             near(boosted.front().damage, normal.front().damage, "Sprint does not change a swallow");
         }

@@ -599,13 +599,19 @@ public:
      * @return True inside any twilight-zone site's disc.
      */
     [[nodiscard]] bool kelp_at(Vec2 center) const noexcept;
-    /** @brief Remaining stamina in ticks (regenerates when idle). */
+    /**
+     * @brief Read the stamina left after committed sprint costs and meal rewards.
+     * @return Remaining stamina in ticks, bounded by the school's capacity.
+     */
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
     /** @brief Shared reproduction bar amount toward breeding_goal. */
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
     /** @brief Accumulated growth points toward the next level-up. */
     [[nodiscard]] float growth() const noexcept { return growth_; }
-    /** @brief Feeding combo counter driving growth_multiplier(). */
+    /**
+     * @brief Read the feeding chain used for growth, stamina, and Frenzy.
+     * @return Number of meals in the current chain.
+     */
     [[nodiscard]] unsigned feeding_combo() const noexcept { return feeding_combo_; }
     /**
      * @brief Read the Frenzy countdown.
