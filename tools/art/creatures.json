@@ -14,5 +14,12 @@
     "gulper": "a deep-sea gulper eel facing right, huge wide-open jaw at the right, very long thin whip-like tail curving to the left ending in a small glowing pink tip, dark violet-navy body, tiny eye",
     "octopus": "an octopus seen from the side, upright, muted rust-red body with paler spots, rounded head on top, eight curling arms below spreading outward, dark eye",
     "leviathan": "a huge armored deep-sea monster fish facing right, very dark navy body with a lighter rim on top, three tall spiky dorsal fins, a row of glowing cyan spots along the side, enormous jaws with many sharp pale teeth, glowing red eye, forked tail"
+  },
+  "adjust": {
+    "_comment": "Post-trace colour tweaks per species: saturation and value multipliers (light organs untouched).",
+    "shallow_hunter": {
+      "saturation": 0.62,
+      "value": 0.92
+    }
   }
 }

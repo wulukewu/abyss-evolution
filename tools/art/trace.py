@@ -15,6 +15,7 @@ Requires: pip install pillow numpy scipy vtracer mapbox-earcut svgelements
 """
 import colorsys
 import io
+import json
 import struct
 import sys
 from collections import deque
@@ -158,8 +159,22 @@ def eye_of(shapes, width, height):
     return best[1][0] / width, (best[1][1] - height / 2) / width
 
 
+def adjusted(shapes, tweak):
+    if not tweak:
+        return shapes
+    result = []
+    for color, flag, points, triangles in shapes:
+        if flag == 0:
+            h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in color))
+            r, g, b = colorsys.hsv_to_rgb(h, min(1, s * tweak.get("saturation", 1)), min(1, v * tweak.get("value", 1)))
+            color = (round(r * 255), round(g * 255), round(b * 255))
+        result.append((color, flag, points, triangles))
+    return result
+
+
 def main():
     source, output = Path(sys.argv[1]), Path(sys.argv[2])
+    tweaks = json.loads((Path(__file__).parent / "creatures.json").read_text()).get("adjust", {})
     preview_path = Path(sys.argv[3]) if len(sys.argv) > 3 else None
     blobs, previews = [], []
     for index, species in enumerate(SPECIES):
@@ -168,6 +183,7 @@ def main():
             continue
         # The player's light comes from the light layer, not traced organs.
         image, shapes = trace(cut_out(path), TRACE_WIDTH[species], lights=species != "player")
+        shapes = adjusted(shapes, tweaks.get(species))
         w, h = image.width, image.height
         eye = eye_of(shapes, w, h)
         vertices = sum(len(p) for _, _, p, _ in shapes)

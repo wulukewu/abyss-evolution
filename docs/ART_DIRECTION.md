@@ -150,3 +150,14 @@
 - 截圖：[目標 vs 遊戲](evidence/art-midnight-slice/target-vs-game.jpg)、[960×600](evidence/art-midnight-slice/after-960.jpg)、[1480×900](evidence/art-midnight-slice/after-1480.jpg)。`tests/art_capture.sh` 新增往熱泉方向游動的三張截圖。
 - 測試：本輪只改 `renderer.cpp`、`creatures.cpp`、`landmarks.cpp`（只連進桌面執行檔，不在 `abyss_core` 與測試程式內）；Desktop Release 建置成功，核心與測試程式未變，沿用前一輪 CTest 60/60。
 - 已知差距：水色比概念圖灰暗；生物仍是低多邊形、偏可愛，不如概念圖的鮟鱇兇猛細緻；高等級大魚群仍是一大片亮綠；煙柱在截圖中不明顯；日照帶與暮光帶尚未套用。
+
+### 描摹向量美術（2026-12-05）
+
+作者認為程序化生物離目標圖太遠，提議用 AI 生圖輔助再轉成向量。流程：
+
+1. `tools/art/generate.sh`：用作者帳號的 Antigravity CLI 依 `tools/art/creatures.json` 生成白底側面圖，以 anglerfish 為風格參考；原圖存 `assets/art/source/`。
+2. `tools/art/trace.py`：去背、清白邊、vtracer 描成平塗色塊、展平曲線、earcut 三角化；小而鮮豔的青／紅／粉色塊標為發光器官，另描一個外輪廓供邊緣光與外框使用；可依物種調整彩度與明度。輸出 `assets/art/creatures.bin`（嵌入執行檔）。
+3. `src/creature_art.{hpp,cpp}`：依魚的位置、朝向、體型畫三角形，左右翻面時腹部保持朝下，尾巴依游速擺動；深海變暗、淡出用顏色而非透明度（避免層疊透出）。沒有描摹圖的物種仍用原本的程序化外形。
+- 已完成 7 種：玩家魚群、銀色小魚、礁岩獵魚、燈籠魚、梭魚、鮟鱇、吞噬鰻。生圖額度用完（HTTP 429，約 7 天後重置），魷魚、水母、章魚、河豚、蝦、巨獸待補。
+- Sonnet 獨立審查（和諧度 2→3/5，約完成六成）後已做：巨獸戰降低玩家發光與 bloom；暮光帶起改用邊緣光取代紅圈（深度 0.30–0.46 過渡）；近景岩柱改純暗剪影加頂緣亮邊、遠景靠近水色；午夜水色提亮、光束加強；礁岩獵魚降彩度；食物光降 30%。
+- 截圖：[遊戲內 6 場景](evidence/art-traced/in-game-960.jpg)、[描摹美術一覽](evidence/art-traced/traced-set.jpg)。
