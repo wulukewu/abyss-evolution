@@ -16,6 +16,7 @@ libgl1、libx11-6、libxrandr2、libxinerama1、libxcursor1 和 libxi6。
 
 Enter 開始，移動滑鼠指揮魚群。按住左鍵或 Space 衝刺，兩者都放開再按才能重新衝刺。
 按住右鍵散開，或按 Tab 切換散開／收攏。M 開關音效與音樂，Esc 暫停，Q 退出。
+吃東西回復體力；接連吃 15 口觸發 Frenzy，短暫免費衝刺，紅色掠食者仍致命。
 勝利統計畫面可按 Continue 或 Enter 繼續探索。
 
 展示用：在終端機執行 ./abyss --demo-mode，Windows PowerShell 執行 .\abyss.exe --demo-mode。

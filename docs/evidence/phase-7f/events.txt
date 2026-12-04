@@ -1,0 +1,3 @@
+state=start tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0 combo=0 frenzy=0
+state=frenzy tick=380 population=6 level=1 breeding=11.32 x=2094.4 y=1160.22 stamina=300 fps=5 spread=0 combo=15 frenzy=300
+state=exit tick=410 population=6 level=1 breeding=24.32 x=2081.27 y=1262.01 stamina=300 fps=0 spread=0 combo=16 frenzy=300
