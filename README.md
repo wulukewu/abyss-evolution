@@ -43,7 +43,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **48 項測試**：38 個功能案例、1 個同平台重播、3 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **54 項測試**：43 個功能案例、1 個同平台重播、3 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家路線與 1 個配對閃避測試。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
 
 ```sh
 cmake --preset headless-release
@@ -67,7 +67,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-預期 CTest 48/48。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
+預期 CTest 54/54。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
 
 ## Windows x64：原生建置與試玩
 
@@ -80,7 +80,7 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-預期 CTest 48/48。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
+預期 CTest 54/54。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
 
 ```powershell
 Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
@@ -108,7 +108,7 @@ ctest --preset desktop-debug --output-on-failure
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
 - `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
-- `tests/simulation_test.cpp`：38 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線及四組天真玩家策略。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透。
+- `tests/simulation_test.cpp`：43 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關、四種天真路線和配對閃避測試。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透。
 - `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
