@@ -37,7 +37,7 @@ if(BUILD_TESTING)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
-                                swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge pack_hunt wild_responses species_signatures
+                                swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge leviathan_lunge pack_hunt wild_responses species_signatures
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment

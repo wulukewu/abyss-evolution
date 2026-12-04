@@ -15,7 +15,7 @@ PredatorTuning predator_tuning(Zone zone) noexcept {
 }
 
 unsigned lunge_appetite(Species species, float size, float school_size) noexcept {
-    if (species == Species::leviathan) return 6;
+    if (species == Species::leviathan) return Simulation::leviathan_appetite;
     if (food_relation(school_size, size) != FoodRelation::danger) return 1;
     return size / school_size < 2.5F ? 3 : 4;
 }

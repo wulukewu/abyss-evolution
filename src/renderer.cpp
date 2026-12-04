@@ -197,16 +197,28 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
     const float size = fish.size();
     if (fish.attack.phase == AttackPhase::windup) {
         const auto tuning = predator_tuning(zone_at(run.world().depth_at(fish.position)));
-        const float charge = 1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / tuning.windup_ticks);
+        const bool boss = fish.species == Species::leviathan;
+        const unsigned duration = boss ? Simulation::leviathan_windup : tuning.windup_ticks;
+        const float charge = 1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration);
         scale *= 1 - .23F * charge;
-        DrawCircleGradient(p.x, p.y, 2.2F * size, Fade(danger_light, (.26F + .57F * charge) * visibility),
+        const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
+        const float glow = boss ? .53F + .40F * charge : .26F + .57F * charge;
+        DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 2.2F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
+        if (boss) {
+            for (int i = 0; i < 3; ++i) {
+                const float wave = std::fmod(charge * 2 + i / 3.0F, 1.0F);
+                const float radius = size * (1.22F + 1.55F * wave);
+                DrawRing(p, radius, radius + 2.5F, 0, 360, 60, Fade(flare, .64F * (1 - wave) * visibility));
+            }
+        }
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
         for (int i = 0; i < 5; ++i) {
             const auto start = fish.position + fish.attack.heading * (size + i * reach / 5);
             const auto end = start + fish.attack.heading * (reach / 9);
-            DrawLineEx(point(start), point(end), 2 + 2 * charge, Fade(danger_light, (.38F + .57F * charge) * visibility));
+            DrawLineEx(point(start), point(end), boss ? 6 + 4 * charge : 2 + 2 * charge,
+                       Fade(flare, (boss ? .78F + .22F * charge : .38F + .57F * charge) * visibility));
         }
         DrawRing(p, 1.75F * size, 1.75F * size + 3, -90, -90 + 360 * charge, 32,
                  Fade(Color{255, 201, 154, 255}, visibility));
@@ -547,6 +559,25 @@ void draw_execution_info(const UiFont& font, const Simulation& run, const ViewSt
               x, 61, 14, interface_muted);
 }
 
+void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size) {
+    const bool charging = boss.attack.phase == AttackPhase::windup;
+    const bool recovering = boss.attack.phase == AttackPhase::recovery &&
+                            boss.attack.ticks > Simulation::lunge_recovery;
+    if (!charging && !recovering) return;
+    const Color accent = charging ? Color{255, 141, 91, 255} : swarm_light;
+    const char* title = charging ? "LEVIATHAN CHARGING" : "LEVIATHAN MISSED";
+    const char* detail = charging ? "Dash out of the attack path" : "Counterattack while it recovers";
+    const float x = size.x * .5F;
+    const float y = size.y - 115;
+    draw_panel({x - 169, y, 338, 62}, interface_panel, accent);
+    font.text(title, x - font.width(title, 18) * .5F, y + 8, 18, accent);
+    font.text(detail, x - font.width(detail, 14) * .5F, y + 31, 14, interface_text);
+    if (charging) {
+        draw_meter({x - 154, y + 51, 308, 4},
+                   1.0F - static_cast<float>(boss.attack.ticks) / Simulation::leviathan_windup, accent);
+    }
+}
+
 void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
     switch (menu) {
     case Menu::evolution: draw_evolution(font, run); break;
@@ -579,10 +610,22 @@ void draw_scene(const UiFont& font, const Simulation& run, Camera2D camera, cons
     const bool front = is_front_page(state.menu);
     if (!front) {
         camera = frame.world_camera(camera);
+        const auto* boss = state.leviathan ? run.find_agent(*state.leviathan) : nullptr;
+        const bool near_boss = boss && !run.game_over() &&
+            length_squared(boss->position - run.school_center()) < 750.0 * 750.0;
+        float shake = state.shake;
+        if (near_boss && boss->attack.phase == AttackPhase::windup) {
+            const float charge = 1.0F - static_cast<float>(boss->attack.ticks) / Simulation::leviathan_windup;
+            shake = std::max(shake, .40F + 1.25F * charge);
+        }
+        if (near_boss && boss->attack.phase == AttackPhase::lunge && boss->attack.ticks > 17) {
+            shake = std::max(shake, 1.8F);
+        }
         // Only the drawing camera shakes. The pointer always uses the stable camera.
-        camera.offset.x += 5.0F * state.shake * std::sin(state.time * 89.0F);
-        camera.offset.y += 4.0F * state.shake * std::cos(state.time * 111.0F);
+        camera.offset.x += 5.0F * shake * std::sin(state.time * 89.0F);
+        camera.offset.y += 4.0F * shake * std::cos(state.time * 111.0F);
         draw_game(font, run, camera, state, frame.size);
+        if (near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *boss, frame.size);
         if (state.developer_info && !state.demo) draw_execution_info(font, run, state, frame.size);
         switch (state.menu) {
         case Menu::evolution: case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct: case Menu::demo:
