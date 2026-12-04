@@ -4,9 +4,10 @@
 
 namespace abyss {
 
-enum class DemoScene { opening, twilight, evolution, leviathan, extinction };
+enum class DemoScene { opening, twilight, evolution, leviathan, extinction, status };
 inline constexpr std::array demo_scene_names{
-    "Opening", "Twilight swarm", "About to evolve", "Leviathan battle", "Extinction"
+    "Opening", "Twilight swarm", "About to evolve", "Leviathan battle", "Extinction",
+    "Status effects"
 };
 
 /** @brief Desktop-only construction and shortcuts for explicitly labeled demo runs. */
