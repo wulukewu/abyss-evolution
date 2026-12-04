@@ -12,6 +12,7 @@ struct ViewState {
     Menu menu = Menu::playing;
     bool hitboxes = false;
     bool developer_info = false;
+    bool demo = false;
     int fps = 0;
     std::optional<double> last_tick_ms;
     double mean_tick_ms = 0;

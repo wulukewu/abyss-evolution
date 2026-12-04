@@ -14,9 +14,10 @@ inline constexpr Color interface_text{232, 246, 248, 255};
 inline constexpr Color interface_muted{159, 187, 203, 255};
 inline constexpr Color interface_violet{186, 163, 255, 255};
 
-enum class Menu { playing, paused, evolving, evolution, extinct, restart, title, victory, guide, credits, atlas };
+enum class Menu { playing, paused, evolving, evolution, extinct, restart, title, victory, guide, credits, atlas, demo };
 enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choice1, choice2, choice3,
-                      start, fullscreen, guide, credits, atlas, back };
+                      start, fullscreen, guide, credits, atlas, back,
+                      demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction };
 
 class UiFont {
 public:

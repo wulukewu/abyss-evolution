@@ -1,5 +1,6 @@
 #include "renderer.hpp"
 #include "audio.hpp"
+#include "demo.hpp"
 #include "embedded_assets.hpp"
 
 #include <algorithm>
@@ -92,6 +93,13 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_TWO)) return UiAction::choice2;
         if (IsKeyPressed(KEY_THREE)) return UiAction::choice3;
         break;
+    case Menu::demo:
+        if (IsKeyPressed(KEY_ONE)) return UiAction::demo_opening;
+        if (IsKeyPressed(KEY_TWO)) return UiAction::demo_twilight;
+        if (IsKeyPressed(KEY_THREE)) return UiAction::demo_evolution;
+        if (IsKeyPressed(KEY_FOUR)) return UiAction::demo_leviathan;
+        if (IsKeyPressed(KEY_FIVE)) return UiAction::demo_extinction;
+        break;
     case Menu::evolving: break;
     }
     return UiAction::none;
@@ -154,14 +162,34 @@ void play(const Options& options) {
     ViewState view;
     view.menu = options.quick ? Menu::playing : Menu::title;
     view.developer_info = options.developer || options.demo;
+    view.demo = options.demo;
     CombatFeedback feedback;
     float hit_hold = 0;
     bool left_used_by_menu = false;
     bool right_used_by_menu = false;
     bool spread_latched = false;
     Menu restart_from = Menu::paused;
+    Menu demo_from = Menu::title;
     double accumulator = 0;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
+
+    const auto reset_view = [&] {
+        camera = initial_camera(run);
+        if (run.game_over()) {
+            const auto center = run.world().nursery.value_or(Vec2{});
+            camera.target = {center.x, center.y};
+        } else {
+            follow_school(camera, run, 3);
+        }
+        feedback = {};
+        spread_latched = false;
+        hit_hold = view.shake = view.loss_flash = 0;
+        accumulator = 0;
+        view.last_tick_ms.reset();
+        view.mean_tick_ms = 0;
+        view.timed_ticks = 0;
+        view.menu = run.game_over() ? Menu::extinct : Menu::playing;
+    };
 
     while (!WindowShouldClose()) {
         const float elapsed = std::clamp(GetFrameTime(), 0.0F, 0.15F);
@@ -183,6 +211,15 @@ void play(const Options& options) {
         const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
         view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
+        if (options.demo && (IsKeyPressed(KEY_F2) ||
+                            (view.menu == Menu::demo && IsKeyPressed(KEY_ESCAPE)))) {
+            if (view.menu == Menu::demo) {
+                view.menu = demo_from;
+            } else {
+                demo_from = view.menu;
+                view.menu = Menu::demo;
+            }
+        }
         if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (options.demo && IsKeyPressed(KEY_F4)) {
             auto execution = run.execution();
@@ -237,17 +274,24 @@ void play(const Options& options) {
         case UiAction::cancel: view.menu = restart_from; break;
         case UiAction::confirm:
             run = Simulation(options.seed, run.execution());
-            camera = initial_camera(run);
-            feedback = {};
-            spread_latched = false;
-            hit_hold = view.shake = view.loss_flash = 0;
-            accumulator = 0;
-            view.last_tick_ms.reset();
-            view.mean_tick_ms = 0;
-            view.timed_ticks = 0;
-            view.menu = Menu::playing;
+            reset_view();
             if (options.trace) trace_state(run, "restart");
             break;
+        case UiAction::demo_opening:
+        case UiAction::demo_twilight:
+        case UiAction::demo_evolution:
+        case UiAction::demo_leviathan:
+        case UiAction::demo_extinction: {
+            const auto scene = static_cast<DemoScene>(
+                static_cast<unsigned>(action) - static_cast<unsigned>(UiAction::demo_opening));
+            run = DemoRun::create(scene, options.seed, run.execution());
+            reset_view();
+            if (options.trace) {
+                trace_state(run, demo_scene_names[static_cast<std::size_t>(scene)]);
+                std::cout << "demo_digest=" << run.digest() << std::endl;
+            }
+            break;
+        }
         case UiAction::choice1:
         case UiAction::choice2:
         case UiAction::choice3: {
@@ -260,6 +304,28 @@ void play(const Options& options) {
         }
         case UiAction::none:
         case UiAction::quit: break;
+        }
+
+        if (options.demo && view.menu == Menu::playing && previous_menu == Menu::playing) {
+            if (IsKeyPressed(KEY_F6)) {
+                DemoRun::add_fish(run);
+                if (options.trace) trace_state(run, "demo_fish");
+            }
+            if (IsKeyPressed(KEY_F7)) {
+                DemoRun::change_depth(run);
+                camera = initial_camera(run);
+                follow_school(camera, run, 3);
+                if (options.trace) trace_state(run, "demo_depth");
+            }
+            if (IsKeyPressed(KEY_F5)) {
+                DemoRun::grant_growth(run);
+                if (!run.evolution_options().empty()) {
+                    view.menu = Menu::evolving;
+                    view.evolution_time = 0;
+                    audio.play(SoundCue::evolved);
+                    if (options.trace) trace_state(run, "demo_growth");
+                }
+            }
         }
 
         if (view.menu == Menu::playing) {
