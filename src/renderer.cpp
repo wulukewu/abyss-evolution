@@ -616,7 +616,7 @@ void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
     case Menu::demo:
         draw_panel({248, 104, 464, 356});
         font.text("Demo scenes", 277, 121, 35);
-        font.text("Choose a preset  /  1–5   •   F2 or Esc to close", 277, 169, 16, interface_muted);
+        font.text("Choose a preset  /  1-5   /   F2 or Esc to close", 277, 169, 16, interface_muted);
         break;
     default: break;
     }
@@ -676,10 +676,11 @@ void draw_scene(const UiFont& font, const Simulation& run, Camera2D camera, cons
     rlPopMatrix();
     if (state.demo) {
         draw_execution_info(font, run, state, frame.size);
+        const float x = frame.size.x - 543;
         const float y = frame.size.y - 43;
-        draw_panel({12, y, 531, 33}, interface_panel, interface_violet);
-        font.text("DEMO", 24, y + 7, 16, interface_violet);
-        font.text("F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth", 94, y + 8, 14);
+        draw_panel({x, y, 531, 33}, interface_panel, interface_violet);
+        font.text("DEMO", x + 12, y + 7, 16, interface_violet);
+        font.text("F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth", x + 82, y + 8, 14);
     }
 }
 

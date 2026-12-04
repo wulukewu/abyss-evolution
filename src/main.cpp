@@ -218,8 +218,9 @@ void play(const Options& options) {
         const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
         view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
-        if (options.demo && (IsKeyPressed(KEY_F2) ||
-                            (view.menu == Menu::demo && IsKeyPressed(KEY_ESCAPE)))) {
+        const bool toggle_scenes = options.demo &&
+            (IsKeyPressed(KEY_F2) || (view.menu == Menu::demo && IsKeyPressed(KEY_ESCAPE)));
+        if (toggle_scenes) {
             if (view.menu == Menu::demo) {
                 view.menu = demo_from;
             } else {
@@ -252,7 +253,7 @@ void play(const Options& options) {
             if (view.evolution_time >= evolution_duration) view.menu = Menu::evolution;
         }
 
-        auto action = keyboard_action(view.menu);
+        auto action = toggle_scenes ? UiAction::none : keyboard_action(view.menu);
         if (!IsWindowFocused() && view.menu == Menu::playing) action = UiAction::pause;
         if (action == UiAction::none && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             const auto controls = layout(view.menu, run);
