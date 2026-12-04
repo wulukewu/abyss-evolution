@@ -267,6 +267,8 @@ void lethal_predation() {
     advance(run, predator_tuning(Zone::sunlight).windup_ticks, {Vec2{317, 200}});
     require(run.game_over() && !run.find_agent(1) && run.last_deaths().size() == 1 &&
         run.last_deaths()[0].agent == 1, "Even slightly larger hunter kills on contact");
+    require(run.statistics().losses == 1 && run.statistics().peak_population == 1 &&
+            run.statistics().kills == 0, "A player loss counts once and does not erase the peak");
     const auto death_tick = run.tick();
     run.step({Vec2{200, 200}, true});
     require(run.tick() == death_tick, "Extinction freezes the run");
@@ -566,6 +568,8 @@ void automatic_birth() {
         feeding.progress().reached(Milestone::first_birth), "Exact fill produces one birth at the school center");
     feeding.step();
     require(!feeding.last_birth(), "Birth event is only published on its own tick");
+    require(feeding.statistics().peak_population == 2 && feeding.statistics().kills == 0,
+            "Birth increases peak population; plankton does not count as a kill");
     invariants(feeding);
 }
 
@@ -707,6 +711,7 @@ void trait_effects() {
     for (unsigned seed = 0; seed < 32; ++seed) {
         Simulation run(feast(3000), seed);
         run.step();
+        std::vector<Upgrade> chosen;
         while (!run.evolution_options().empty()) {
             const auto options = run.evolution_options();
             const auto trait = options.front();
@@ -719,6 +724,8 @@ void trait_effects() {
                 case Upgrade::burst: expected.sprint_capacity += 60; break;
             }
             require(run.choose_upgrade(trait) && run.effects() == expected, "Trait applies cumulatively");
+            chosen.push_back(trait);
+            require(run.statistics().upgrades == chosen, "Statistics preserve trait order and repeats");
             ++seen[static_cast<std::size_t>(trait)];
         }
         invariants(run);
@@ -903,8 +910,11 @@ void victory_and_continuation() {
     Simulation run(world, 73, {Backend::grid});
     run.step({Vec2{338, 858}});
     require(run.won() && !run.game_over() && !run.find_agent(7), "Eating the Leviathan wins");
+    require(run.statistics().kills == 1, "Multiple attackers receive exactly one kill for the Leviathan");
+    const auto victory_position = run.school_center();
     advance(run, 250, {Vec2{325, 855}});
-    require(run.tick() == 251 && run.won() && !run.game_over(), "Winning allows play to continue");
+    require(run.tick() == 251 && run.won() && !run.game_over() &&
+            run.school_center() != victory_position, "Winning allows movement and play to continue");
     require(std::ranges::none_of(run.world().agents, [](const auto& agent) {
         return agent.species == Species::leviathan;
     }), "No second boss");

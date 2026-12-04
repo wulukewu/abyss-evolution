@@ -494,6 +494,34 @@ void draw_overlay(const UiFont& font, const char* title, const char* detail) {
     font.text(detail, 246, 284, 17, interface_muted);
 }
 
+void draw_victory(const UiFont& font, const Simulation& run) {
+    draw_panel({194, 105, 572, 395}, interface_panel, interface_violet);
+    font.text("VICTORY  /  RUN SUMMARY", 218, 126, 14, interface_violet);
+    font.text("Leviathan defeated", 218, 149, 39);
+    const auto& statistics = run.statistics();
+    const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
+    const auto number = [&](int column, int row, const char* label, const char* value) {
+        const float x = 218 + column * 180.0F;
+        const float y = 217 + row * 54.0F;
+        font.text(label, x, y, 13, interface_muted);
+        font.text(value, x, y + 15, 23);
+    };
+    number(0, 0, "PLAY TIME", TextFormat("%llu:%02llu", seconds / 60, seconds % 60));
+    number(1, 0, "PEAK SCHOOL", TextFormat("%zu", statistics.peak_population));
+    number(2, 0, "FISH LOST", TextFormat("%llu", static_cast<unsigned long long>(statistics.losses)));
+    number(0, 1, "FINAL LEVEL", TextFormat("%u", run.level()));
+    number(1, 1, "SURVIVORS", TextFormat("%zu", run.population()));
+    number(2, 1, "PREY KILLED", TextFormat("%llu", static_cast<unsigned long long>(statistics.kills)));
+    font.text("TRAITS CHOSEN", 218, 334, 13, interface_violet);
+    if (statistics.upgrades.empty()) font.text("None chosen this run", 218, 354, 16, interface_muted);
+    for (std::size_t i = 0; i < statistics.upgrades.size(); ++i) {
+        const float x = 218 + static_cast<float>(i % 3) * 180;
+        const float y = 354 + static_cast<float>(i / 3) * 23;
+        font.text(TextFormat("%zu. %s", i + 1, upgrade_info(statistics.upgrades[i]).name), x, y, 16);
+    }
+    font.text("Your school can keep exploring.", 218, 407, 16, interface_muted);
+}
+
 void draw_pressure(bool pursued, const ViewState& state, Vector2 size) {
     if (!pursued && state.loss_flash <= 0) return;
     const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
@@ -583,7 +611,7 @@ void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
     case Menu::evolution: draw_evolution(font, run); break;
     case Menu::paused: draw_overlay(font, "Paused", "Esc to resume."); break;
     case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
-    case Menu::victory: draw_overlay(font, "Victory", "You ate the Leviathan. Keep exploring."); break;
+    case Menu::victory: draw_victory(font, run); break;
     case Menu::extinct: draw_overlay(font, "Game Over", "Your school has gone extinct."); break;
     case Menu::demo:
         draw_panel({248, 104, 464, 356});

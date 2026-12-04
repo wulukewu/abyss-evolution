@@ -25,6 +25,7 @@ Simulation DemoRun::create(DemoScene scene, std::uint32_t seed, Execution execut
         const bool selected = run.choose_upgrade(run.evolution_options().front());
         if (!selected) throw std::logic_error("Missing demo upgrade");
     }
+    run.statistics_.upgrades.clear();
     const bool twilight = scene == DemoScene::twilight;
     const Vec2 lair{run.world_.size.x * .5F,
                     run.world_.size.y * species_parameters(Species::leviathan).preferred_depth};
@@ -65,6 +66,7 @@ void DemoRun::add_fish(Simulation& run) {
                                     position, {}, run.body_size_});
         ++run.population_;
     }
+    run.statistics_.peak_population = std::max(run.statistics_.peak_population, run.population_);
 }
 
 void DemoRun::move_school(Simulation& run, Vec2 center) {

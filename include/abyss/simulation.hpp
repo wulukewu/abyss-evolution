@@ -205,6 +205,15 @@ struct Progress {
 
 [[nodiscard]] const char* milestone_name(Milestone milestone) noexcept;
 
+/** @brief Cumulative outcomes for one simulation, including play after victory. */
+struct RunStatistics {
+    std::size_t peak_population = 0;
+    std::uint64_t losses = 0;
+    std::uint64_t kills = 0;
+    std::vector<Upgrade> upgrades;
+    bool operator==(const RunStatistics&) const = default;
+};
+
 class Simulation {
 public:
     static constexpr double step_seconds = 1.0 / 60.0;
@@ -271,6 +280,10 @@ public:
     [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
     [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
+    /** @brief Read cumulative statistics; tick() and level() supply the current time and level.
+     * @return Statistics for this run.
+     */
+    [[nodiscard]] const RunStatistics& statistics() const noexcept { return statistics_; }
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
     [[nodiscard]] const std::vector<MealEvent>& last_meals() const noexcept { return meals_; }
     [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
@@ -354,6 +367,7 @@ private:
     std::array<Upgrade, 3> offer_{};
     bool choosing_ = false;
     Progress progress_;
+    RunStatistics statistics_;
     std::uint64_t tick_ = 0;
 };
 
