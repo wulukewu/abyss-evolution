@@ -227,6 +227,7 @@ void play(const Options& options) {
                 demo_from = view.menu;
                 view.menu = Menu::demo;
             }
+            if (options.trace) trace_state(run, view.menu == Menu::demo ? "demo_menu" : "demo_closed");
         }
         if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (options.demo && IsKeyPressed(KEY_F4)) {
