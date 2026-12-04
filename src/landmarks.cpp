@@ -140,6 +140,27 @@ void draw_landmarks(const World& world, Rectangle view, float time) {
     }
 }
 
+void draw_landmark_glow(const World& world, Rectangle view, float time) {
+    for (const auto& site : world.hotspots) {
+        if (site.zone != Zone::midnight) continue;
+        const Vector2 p{site.center.x, site.center.y};
+        if (!CheckCollisionCircleRec(p, 330, view)) continue;
+        const auto tint = tints[static_cast<std::size_t>(site.zone)];
+        const float glow = .25F + .75F * site.richness();
+        for (int i = 0; i < 5; ++i) {
+            const float x = p.x - 149 + i * 69;
+            const float y = p.y + 99 - (i * 19 % 92);
+            DrawCircleGradient(x, y, 26, Fade(tint, .70F * glow), Fade(tint, 0));
+            DrawLineEx({x - 9, y}, {x + 10, y}, 4, Fade(tint, glow));
+            for (int j = 0; j < 10; ++j) {
+                const float life = std::fmod(time * .36F + j * .11F + i * .28F, 1.0F);
+                const Vector2 bubble{x + 26 * life * std::sin(life * 5.0F + i), y - 170 * life};
+                DrawCircleSector(bubble, 2.0F + life * 2.0F, 0, 360, 8, Fade(tint, .40F * glow * (1 - life)));
+            }
+        }
+    }
+}
+
 void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, Camera2D camera,
                           Rectangle view, Vector2 size) {
     const Hotspot* nearest = nullptr;

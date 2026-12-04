@@ -206,6 +206,16 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
     }
 }
 
+Vector2 creature_eye(const Agent& fish) {
+    const auto& f = profile(fish.species);
+    if (f.form == Form::jelly) return {fish.position.x, fish.position.y};
+    const bool upright = f.form == Form::octopus;
+    const Vec2 down = upright ? Vec2{0, 1} : Vec2{-fish.facing.y, fish.facing.x} * (fish.facing.x < 0 ? -1.0F : 1.0F);
+    const Vec2 forward = upright ? Vec2{1, 0} : fish.facing;
+    const PoseBrush p{{fish.position.x, fish.position.y}, forward, down, fish.body_size, 1};
+    return p.at(f.front * .60F, -.16F);
+}
+
 void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity) {
     if (relation == FoodRelation::swallow) return;
     const auto pos = Vector2{fish.position.x, fish.position.y};

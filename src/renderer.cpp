@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace abyss {
 namespace {
@@ -94,7 +95,8 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
         const auto top = sample(y), bottom = sample(y + height);
         DrawRectangleGradientEx({0, y, size.x, height}, top, bottom, bottom, top);
     }
-    const float surface = 1 - smooth(0, .32F, light.center.y / world.size.y);
+    // Shafts fade through the upper twilight so deeper water still feels lit from above.
+    const float surface = 1 - smooth(0, .46F, light.center.y / world.size.y);
     if (surface > 0) draw_light_shafts(surface, view.x, time, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
@@ -390,7 +392,9 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
 
 struct HudPulse { float meal = 0; float lost = 0; float birth = 0; };
 
-HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::uint64_t tick, Rectangle view) {
+/// Draw world-space event cues. The emissive variant (light layer) skips text.
+HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::uint64_t tick, Rectangle view,
+                       bool emissive = false) {
     HudPulse pulse;
     for (const auto& cue : cues) {
         if (cue.cue == Cue::none) continue;
@@ -407,12 +411,15 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
         } else if (cue.cue == Cue::birth) {
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 34,
                                Fade(school_light, .6F * strength), Fade(school_light, 0));
+            if (emissive) continue;
             font.text("+1", cue.position.x - 9, cue.position.y - 30 - 26 * age, 22,
                       Fade(school_light, 1 - age));
         } else if (cue.cue == Cue::streak) {
+            if (emissive) continue;
             font.text(TextFormat("%u kills", cue.count), cue.position.x - 23, cue.position.y - 39 - 32 * age,
                       20, Fade(plankton, 1 - age));
         } else if (cue.cue == Cue::charge) {
+            if (emissive) continue;
             const auto tint = Fade(Color{122, 221, 255, 255}, 1 - age);
             const auto p = point(cue.position);
             font.text(TextFormat("%ux", cue.count), p.x + 13 + 9 * age, p.y - 27 - 15 * age, 22, tint);
@@ -549,37 +556,128 @@ void draw_screen_rim(Vector2 size, Color tint) {
     DrawRectangleGradientEx({size.x - rim, 0, rim, size.y}, clear, clear, tint, tint);
 }
 
-void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state, Vector2 size) {
-    const auto& world = run.world();
-    const auto center = run.game_over() ? Vec2{camera.target.x, camera.target.y} : run.school_center();
-    const auto depth = world.depth_at(center);
-    const bool in_kelp = run.kelp_at(center);
-    const WaterLight light{center, smooth(.58F, .60F, depth), 258.0F * run.effects().perception};
-    const auto view = camera_view(camera, size);
-    draw_water(world, view, camera, light, state.time, size);
-    BeginMode2D(camera);
-    draw_water_marks(view, light, state.time);
-    draw_boundaries(world, view, light, state.time);
-    draw_landmarks(world, view, state.time);
-    draw_ink(world, view, state.time);
-    draw_food(world, view, light);
+/// What one frame of the world view knows; shared by the color, light and interface passes.
+struct WorldPass {
+    Camera2D camera{};
+    Vec2 center{};
+    float depth = 0;
+    bool in_kelp = false;
+    WaterLight light{};
+    Rectangle view{};
     Threats threats{};
     bool pursued = false;
-    draw_agents(font, run, state, view, light, in_kelp, threats, pursued);
-    const auto pulse = draw_feedback(font, state.feedback, run.tick(), view);
+    HudPulse pulse{};
+};
+
+WorldPass world_pass(const Simulation& run, Camera2D camera, Vector2 size) {
+    WorldPass pass;
+    pass.camera = camera;
+    pass.center = run.game_over() ? Vec2{camera.target.x, camera.target.y} : run.school_center();
+    pass.depth = run.world().depth_at(pass.center);
+    pass.in_kelp = run.kelp_at(pass.center);
+    pass.light = {pass.center, smooth(.58F, .60F, pass.depth), 258.0F * run.effects().perception};
+    pass.view = camera_view(camera, size);
+    return pass;
+}
+
+/// Ordinary colors of the ocean and everything in it (graded later when layered).
+void draw_world(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size, WorldPass& pass) {
+    const auto& world = run.world();
+    draw_water(world, pass.view, pass.camera, pass.light, state.time, size);
+    BeginMode2D(pass.camera);
+    draw_water_marks(pass.view, pass.light, state.time);
+    draw_boundaries(world, pass.view, pass.light, state.time);
+    draw_landmarks(world, pass.view, state.time);
+    draw_ink(world, pass.view, state.time);
+    draw_food(world, pass.view, pass.light);
+    draw_agents(font, run, state, pass.view, pass.light, pass.in_kelp, pass.threats, pass.pursued);
+    pass.pulse = draw_feedback(font, state.feedback, run.tick(), pass.view);
     EndMode2D();
     rlLoadIdentity(); // The frame projection already accounts for framebuffer scaling.
+}
+
+/// The light layer: only things that emit light (docs/ART_DIRECTION.md section 4).
+void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass) {
+    const auto& world = run.world();
+    BeginMode2D(pass.camera);
+    draw_landmark_glow(world, pass.view, state.time);
+    for (const auto& food : world.food) {
+        if (!food.active() || !CheckCollisionCircleRec(point(food.position), 12, pass.view)) continue;
+        const auto zone = zone_at(world.depth_at(food.position));
+        const Color color = zone == Zone::midnight ? Color{226, 155, 246, 255}
+                          : zone == Zone::twilight ? Color{249, 178, 137, 255} : plankton;
+        const float intensity = std::max(.38F, pass.light.visibility(food.position)) * (food.scraps ? .55F : 1.0F);
+        DrawCircleGradient(food.position.x, food.position.y, 10, Fade(color, .30F * intensity), Fade(color, 0));
+        DrawPoly(point(food.position), 4, Food::radius * .7F, 0, Fade(color, .45F * intensity));
+    }
+    const float body_scale = state.menu == Menu::evolving
+        ? 1 + .38F * std::sin(PI * state.evolution_time / evolution_duration) : 1.0F;
+    // The school's light uses max blending: a packed school reads as one glow instead
+    // of adding up to a white blob. Max ignores alpha, so colors are pre-scaled.
+    const auto scaled = [](Color color, float amount) {
+        return Color{static_cast<unsigned char>(color.r * amount), static_cast<unsigned char>(color.g * amount),
+                     static_cast<unsigned char>(color.b * amount), 255};
+    };
+    rlDrawRenderBatchActive();
+    rlSetBlendFactors(RL_ONE, RL_ONE, RL_MAX);
+    BeginBlendMode(BLEND_CUSTOM);
+    const Color core = run.frenzied() ? frenzy_light : school_light;
+    const float strength = pass.in_kelp ? .55F : 1.0F;
+    for (const auto& fish : world.agents) {
+        if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
+        DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.2F, scaled(core, .16F * strength),
+                           Color{0, 0, 0, 255});
+    }
+    for (const auto& fish : world.agents) {
+        if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
+        draw_creature(fish, state.time, scaled(core, .42F * strength), 1, body_scale);
+    }
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (const auto& fish : world.agents) {
+        if (fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
+        if (fish.camouflaged) continue;
+        const float visibility = pass.light.visibility(fish.position);
+        const auto relation = food_relation(run.body_size(), fish.size());
+        const Color tint = species_tints[static_cast<std::size_t>(fish.species)];
+        if (luminous(fish.species)) draw_creature(fish, state.time, ColorLerp(tint, WHITE, .25F), 1, 1, true);
+        if (fish.species == Species::angler && fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0) {
+            constexpr Color lure_color{227, 171, 245, 255};
+            const auto lure = angler_lure(fish);
+            DrawCircleGradient(lure.x, lure.y, 18, Fade(lure_color, .85F), Fade(lure_color, 0));
+        }
+        // Eyes carry the danger light; eyeless jellyfish keep their own spots only.
+        const bool threat = relation == FoodRelation::danger && fish.species != Species::jellyfish &&
+            (fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle);
+        if (threat) {
+            const auto eye = creature_eye(fish);
+            const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : .65F;
+            DrawCircleGradient(eye.x, eye.y, std::max(5.0F, fish.size() * .32F),
+                               Fade(danger_light, charge * std::max(.5F, visibility)), Fade(danger_light, 0));
+        }
+        if (relation == FoodRelation::swallow && fish.body_size >= 6) {
+            DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 1.5F,
+                               Fade(prey_light, .16F * visibility), Fade(prey_light, 0));
+        }
+    }
+    draw_feedback(font, state.feedback, run.tick(), pass.view, true);
+    EndMode2D();
+    rlLoadIdentity();
+}
+
+/// Screen-space interface over the world: alert rims, markers, edge threats and HUD.
+void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
+                        const WorldPass& pass) {
     if (run.frenzied() && !run.game_over()) {
         draw_screen_rim(size, Fade(frenzy_light, .29F + .055F * std::sin(state.time * 8)));
     }
-    if (pursued || state.loss_flash > 0) {
-        const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
+    if (pass.pursued || state.loss_flash > 0) {
+        const float pulse = pass.pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
         draw_screen_rim(size, Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash));
     }
     if (!run.game_over()) {
-        draw_landmark_marker(font, world, center, camera, view, size);
-        draw_threats(threats, camera, state.time, size);
-        draw_hud(font, run, state, pulse, in_kelp, depth, size.x);
+        draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
+        draw_threats(pass.threats, pass.camera, state.time, size);
+        draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
     }
 }
 
@@ -640,29 +738,50 @@ void frame_projection(int width, int height, Vector2 size) {
     rlLoadIdentity();
 }
 
-void draw_scene(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state,
-                const FrameLayout& frame) {
+/// The shaken drawing camera plus the nearby boss, decided once per frame.
+struct SceneCamera {
+    Camera2D camera{};
+    const Agent* boss = nullptr;
+    bool near_boss = false;
+};
+
+SceneCamera scene_camera(const Simulation& run, Camera2D camera, const ViewState& state, const FrameLayout& frame) {
+    SceneCamera scene;
+    scene.camera = frame.world_camera(camera);
+    scene.boss = state.leviathan ? run.find_agent(*state.leviathan) : nullptr;
+    scene.near_boss = scene.boss && !run.game_over() &&
+        length_squared(scene.boss->position - run.school_center()) < 750.0 * 750.0;
+    float shake = state.shake;
+    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::windup) {
+        const float charge = 1.0F - static_cast<float>(scene.boss->attack.ticks) / Simulation::leviathan_windup;
+        shake = std::max(shake, .40F + 1.25F * charge);
+    }
+    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::lunge && scene.boss->attack.ticks > 17) {
+        shake = std::max(shake, 1.8F);
+    }
+    // Only the drawing camera shakes. The pointer always uses the stable camera.
+    scene.camera.offset.x += 5.0F * shake * std::sin(state.time * 89.0F);
+    scene.camera.offset.y += 4.0F * shake * std::cos(state.time * 111.0F);
+    return scene;
+}
+
+/// Compose one full frame. `scene`/`pass` are null on front pages; `layers` is null when drawing directly.
+void draw_scene(const UiFont& font, const Simulation& run, const ViewState& state, const FrameLayout& frame,
+                const SceneCamera* scene, WorldPass* pass, PostFx* layers) {
     frame_projection(frame.width, frame.height, frame.size);
     ClearBackground(interface_ink);
     const bool front = is_front_page(state.menu);
-    if (!front) {
-        camera = frame.world_camera(camera);
-        const auto* boss = state.leviathan ? run.find_agent(*state.leviathan) : nullptr;
-        const bool near_boss = boss && !run.game_over() &&
-            length_squared(boss->position - run.school_center()) < 750.0 * 750.0;
-        float shake = state.shake;
-        if (near_boss && boss->attack.phase == AttackPhase::windup) {
-            const float charge = 1.0F - static_cast<float>(boss->attack.ticks) / Simulation::leviathan_windup;
-            shake = std::max(shake, .40F + 1.25F * charge);
+    if (!front && scene && pass) {
+        if (layers) {
+            const Vector2 pixels{static_cast<float>(frame.width), static_cast<float>(frame.height)};
+            frame_projection(frame.width, frame.height, pixels);
+            layers->composite({pass->view, state.time, pass->depth});
+            frame_projection(frame.width, frame.height, frame.size);
+        } else {
+            draw_world(font, run, state, frame.size, *pass);
         }
-        if (near_boss && boss->attack.phase == AttackPhase::lunge && boss->attack.ticks > 17) {
-            shake = std::max(shake, 1.8F);
-        }
-        // Only the drawing camera shakes. The pointer always uses the stable camera.
-        camera.offset.x += 5.0F * shake * std::sin(state.time * 89.0F);
-        camera.offset.y += 4.0F * shake * std::cos(state.time * 111.0F);
-        draw_game(font, run, camera, state, frame.size);
-        if (near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *boss, frame.size);
+        draw_world_overlay(font, run, state, frame.size, *pass);
+        if (scene->near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *scene->boss, frame.size);
         if (state.developer_info && !state.demo) draw_execution_info(font, run, state, frame.size);
         switch (state.menu) {
         case Menu::evolution: case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct: case Menu::demo:
@@ -728,12 +847,34 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
         impact_ = {};
         impact_valid_ = false;
     }
+    const bool replay = impact_valid_ && !state.capture_impact && state.hold_picture;
+    std::optional<SceneCamera> scene;
+    std::optional<WorldPass> pass;
+    PostFx* layers = nullptr;
+    if (!is_front_page(state.menu) && !replay) {
+        scene = scene_camera(run, camera, state, frame);
+        pass = world_pass(run, scene->camera, frame.size);
+        if (postfx_.prepare(frame.width, frame.height)) {
+            layers = &postfx_;
+            postfx_.begin_color();
+            frame_projection(frame.width, frame.height, frame.size);
+            draw_world(font, run, state, frame.size, *pass);
+            postfx_.end_color();
+            postfx_.begin_glow();
+            frame_projection(frame.width, frame.height, frame.size);
+            draw_world_glow(font, run, state, *pass);
+            postfx_.end_glow();
+        }
+    }
+    const auto compose = [&] {
+        draw_scene(font, run, state, frame, scene ? &*scene : nullptr, pass ? &*pass : nullptr, layers);
+    };
     if (state.capture_impact) {
         if (!impact_.id) impact_ = LoadRenderTexture(frame.width, frame.height);
         impact_valid_ = IsRenderTextureValid(impact_);
         if (impact_valid_) {
             BeginTextureMode(impact_);
-            draw_scene(font, run, camera, state, frame);
+            compose();
             EndTextureMode();
         }
     }
@@ -750,7 +891,7 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
         rlEnableColorBlend();
     } else {
         impact_valid_ = false;
-        draw_scene(font, run, camera, state, frame);
+        compose();
     }
     EndDrawing();
 }

@@ -50,6 +50,13 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.
                    float scale = 1.0F, bool glow_only = false);
 
 /**
+ * @brief Eye position of a creature's drawn silhouette, used to light danger eyes.
+ * @param fish Agent whose current pose places the eye.
+ * @return World-space centre of the eye (body centre for eyeless forms).
+ */
+[[nodiscard]] Vector2 creature_eye(const Agent& fish);
+
+/**
  * @brief Paint food-relation indicator rings around one fish.
  *
  * Swarm targets get four dashed ring arcs, dangerous ones a full ring; hunting
