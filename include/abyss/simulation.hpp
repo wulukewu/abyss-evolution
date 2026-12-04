@@ -233,6 +233,10 @@ public:
     Simulation& operator=(const Simulation&) = delete;
 
     void step(const PlayerInput& input = {}, TickProfile* profile = nullptr);
+    /** @brief Replace execution resources between ticks without changing committed state.
+     * @param execution Backend, grid size and workers; population limit must remain unchanged.
+     */
+    void set_execution(Execution execution);
     [[nodiscard]] const Execution& execution() const noexcept { return execution_; }
     [[nodiscard]] bool same_state(const Simulation& other) const;
     [[nodiscard]] std::uint64_t digest() const;

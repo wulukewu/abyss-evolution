@@ -533,13 +533,15 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
         draw_hud(font, run, pulse, in_kelp, depth, size.x);
     }
     if (state.developer_info) {
-        const float x = size.x - 268;
-        draw_panel({x - 12, 34, 256, 49});
+        const float x = size.x - 298;
+        draw_panel({x - 12, 34, 286, 49});
         const auto& config = run.execution();
         const auto backend = backend_names[static_cast<std::size_t>(config.backend)];
         font.text(TextFormat("%s / %zu workers / %zu fish", backend.data(), config.workers, world.agents.size()),
                   x, 41, 14);
-        font.text(TextFormat("%d FPS / %.2f ms per tick", state.fps, state.last_tick_ms.value_or(0)),
+        font.text(TextFormat("%d FPS / %s", state.fps, state.last_tick_ms
+                  ? TextFormat("%.2f / %.2f ms (avg / last)", state.mean_tick_ms, *state.last_tick_ms)
+                  : "Awaiting tick timing"),
                   x, 61, 14, interface_muted);
     }
 }

@@ -155,6 +155,45 @@ void full_equivalence(unsigned formal_ticks) {
     std::cout << "Full-ocean exact comparison: " << formal_ticks << " ticks\n";
 }
 
+void switch_execution() {
+    World world{{1200, 900}, {agent(1, {127, 126}, Species::player),
+        agent(2, {128, 126}, Species::player), agent(3, {600, 125}, Species::shallow_hunter)}};
+    world.food.resize(90, {{127, 126}});
+    Simulation oracle(world, 73);
+    Simulation switched(world, 73);
+    constexpr Execution backends[] = {{Backend::grid, 256}, {Backend::parallel, 64, 2},
+        {Backend::parallel, 128, 4}, {Backend::brute}};
+    bool evolved = false;
+    for (unsigned tick = 0; tick < 300; ++tick) {
+        if (tick % 17 == 0 || !oracle.evolution_options().empty()) {
+            switched.set_execution(backends[(tick / 17) % std::size(backends)]);
+            compare(oracle, switched);
+        }
+        if (!oracle.evolution_options().empty()) {
+            const auto choice = oracle.evolution_options().front();
+            require(oracle.choose_upgrade(choice) && switched.choose_upgrade(choice), "Retain pending evolution");
+            evolved = true;
+        }
+        const PlayerInput input{Vec2{140.0F + static_cast<float>(tick % 59), 125}, tick % 37 < 5, tick % 45 < 12};
+        oracle.step(input);
+        switched.step(input);
+        compare(oracle, switched);
+    }
+    require(evolved && switched.tick() == 300, "Switch fixture must evolve and reach all ticks");
+    const auto before = switched.execution();
+    try {
+        switched.set_execution({Backend::parallel, 128, 65});
+        throw std::runtime_error("Invalid execution accepted");
+    } catch (const std::invalid_argument&) {
+        require(switched.execution().backend == before.backend && switched.execution().workers == before.workers,
+                "Failed switch must retain execution");
+        compare(oracle, switched);
+    }
+    switched.step();
+    oracle.step();
+    compare(oracle, switched);
+}
+
 void pool_lifecycle() {
     for (auto workers : {1u, 2u, 4u, 8u}) {
         for (int cycle = 0; cycle < 3; ++cycle) {
@@ -193,6 +232,7 @@ int main(int argc, char** argv) try {
         full_equivalence(argc == 3 ? 120 : 650);
     }
     else if (mode == "pool") pool_lifecycle();
+    else if (mode == "switch") switch_execution();
     else return 2;
     return 0;
 } catch (const std::exception& error) {
