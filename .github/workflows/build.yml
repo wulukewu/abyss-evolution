@@ -2,11 +2,17 @@ name: Build and test
 
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux-shards:
@@ -138,7 +144,7 @@ jobs:
           c++ --version
           cmake --version
           ninja --version
-      - name: Configure, build and test
+      - name: Configure and build desktop
         run: |
           cmake --preset desktop-release
           cmake --build --preset desktop-release
@@ -156,7 +162,6 @@ jobs:
       - name: Test and record both traces
         run: |
           ctest --preset desktop-release -LE '^playthrough$' -j 3
-          ctest --preset desktop-release -V -L '^playthrough$' -j 2
           mkdir traces
           for seed in 20261130 73; do
             build/desktop-release/abyss_playthrough --trace-grid "$seed" > "traces/$seed.trace"
@@ -226,8 +231,6 @@ jobs:
         run: |
           ctest --preset windows-release -LE '^playthrough$' -j 3
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ctest --preset windows-release -V -L '^playthrough$' -j 2
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory traces
           foreach ($seed in 20261130,73) {
             & build/windows-release/Release/abyss_playthrough.exe --trace-grid $seed > "traces/$seed.trace"
@@ -245,6 +248,42 @@ jobs:
           path: source with spaces/out/abyss-windows-x64.zip
           compression-level: 0
           if-no-files-found: error
+
+  desktop-playthrough:
+    name: ${{ matrix.platform }} (${{ matrix.suite }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [macOS arm64, Windows x64]
+        suite: [normal_playthrough, alternate_playthrough]
+        include:
+          - platform: macOS arm64
+            runner: macos-15
+            preset: desktop-release
+            workspace: .
+          - platform: Windows x64
+            runner: windows-2022
+            preset: windows-release
+            workspace: source with spaces
+    defaults:
+      run:
+        working-directory: ${{ matrix.workspace }}
+        shell: bash
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          path: ${{ matrix.workspace }}
+      - name: Configure, build and run one full playthrough
+        env:
+          PRESET: ${{ matrix.preset }}
+          SUITE: ${{ matrix.suite }}
+        run: |
+          cmake --preset "$PRESET"
+          cmake --build --preset "$PRESET" --target abyss_playthrough --parallel 3
+          ctest --preset "$PRESET" --no-tests=error -V -R "^${SUITE}$"
 
   compare-traces:
     name: Compare both playthroughs across four toolchains
