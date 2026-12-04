@@ -108,3 +108,10 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 兩者皆僅在開發機與 CI 作為**建置工具**執行，其輸出為靜態網頁；本遊戲不散布也不連結它們，執行檔無任何新增依賴。
 
 - 2026-12-04 起的公開介面規則見 `AGENTS.md`：新增或修改公開 API 必須附英文 Doxygen 註解（`@brief`、`@param`、`@return`）。`docs.yml` 的 PR job 上傳 HTML artifact 預覽，push 到 `main` 才部署 Pages。
+
+## 美術方向（平行軌道，2026-12-05 起）
+
+- `docs/art/concept-a-target.jpg` 與 `docs/art/direction-comparison.jpg` 中的兩張概念圖，由 Google Gemini 圖像模型依文字描述生成（經 Composio 呼叫），只作為方向示意，不打包進遊戲、不作為素材。比較圖左欄是本專案實際截圖。
+- 後製管線（顏色層＋光層、bloom、調色、水下光紋）由本專案以 raylib 5.5 的 render texture 與 GLSL 330 shader 實作；高斯模糊使用常見的「線性取樣 9-tap」權重（Rákos, "Efficient Gaussian blur with linear sampling", 2010）。未引入外部程式或素材。
+- 「顏色層＋光層」與「預備、命中停格、餘韻」的觀念參考 [pixelfx](https://github.com/patch-gg/pixelfx)（MIT）的公開說明；未使用其程式碼或特效素材。
+- OpenCode 中的 AI 助手（Claude）協助規劃美術規則書、實作與 Linux 截圖驗證；方向選擇與驗收由作者決定。
