@@ -271,6 +271,8 @@ public:
     [[nodiscard]] std::optional<AgentId> last_birth() const noexcept { return birth_; }
 
 private:
+    friend class DemoRun;
+
     struct HuntOrder {
         const Agent* leader = nullptr;
         const Agent* target = nullptr;

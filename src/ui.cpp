@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "demo.hpp"
 
 #include "creatures.hpp"
 #include "embedded_assets.hpp"
@@ -306,6 +307,12 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     case Menu::extinct:
         add({244, 328, 145, 38}, UiAction::confirm, "Restart");
         add({402, 328, 145, 38}, UiAction::quit, "Quit");
+        break;
+    case Menu::demo:
+        for (std::size_t i = 0; i < demo_scene_names.size(); ++i) {
+            add({277, 202 + static_cast<float>(i) * 48, 406, 39},
+                static_cast<UiAction>(static_cast<unsigned>(UiAction::demo_opening) + i), demo_scene_names[i]);
+        }
         break;
     }
     return result;
