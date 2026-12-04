@@ -111,3 +111,16 @@ if(ABYSS_BUILD_GAME)
     target_include_directories(abyss PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(abyss PRIVATE abyss_core raylib)
 endif()
+
+# ---------------------------------------------------------------------------
+# Optional API documentation (Doxygen + Graphviz).
+# Only added when Doxygen is found, so plain builds never depend on it.
+find_package(Doxygen QUIET OPTIONAL_COMPONENTS dot)
+if(DOXYGEN_FOUND)
+    add_custom_target(docs
+        COMMAND ${DOXYGEN_EXECUTABLE} "${CMAKE_SOURCE_DIR}/Doxyfile"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        COMMENT "Generating API documentation with Doxygen into build/docs/html"
+        VERBATIM
+        USES_TERMINAL)
+endif()
