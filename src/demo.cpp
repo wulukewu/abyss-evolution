@@ -18,7 +18,71 @@ Simulation DemoRun::create(DemoScene scene, std::uint32_t seed, Execution execut
         run.growth_ = run.growth_needed() - 1;
         return run;
     }
+    if (scene == DemoScene::status) {
+        // Every wild behaviour driver idles so each staged effect holds its pose:
+        // predators rest mid-digestion, species timers park mid-cycle, and ink
+        // clouds linger far past their usual lifetime for inspection.
+        // Anchor the stage on a real kelp forest so `kelp_at()` marks the cover tint.
+        auto anchor = std::ranges::find_if(run.world_.hotspots,
+            [](const Hotspot& spot) { return spot.zone == Zone::twilight; });
+        const Vec2 stage = anchor != run.world_.hotspots.end() ? anchor->center
+            : Vec2{run.world_.size.x * .5F, run.world_.size.y * .40F};
+        move_school(run, stage);
+        std::erase_if(run.world_.agents, [&](const Agent& fish) {
+            return !fish.player() && length_squared(fish.position - stage) < 620.0 * 620.0;
+        });
+        for (unsigned i = 0; i < 4; ++i) add_fish(run);
 
+        // Live id counter: add_fish() advanced run.next_id_ before staging began.
+        const auto place = [&](Species species, Vec2 offset, float size,
+                               unsigned trait_ticks, unsigned paralysis) {
+            Agent fish{};
+            fish.id = run.next_id_++;
+            fish.species = species;
+            fish.body_size = size > 0 ? size : species_parameters(species).size;
+            fish.trait_ticks = trait_ticks;
+            fish.paralysis_ticks = paralysis;
+            // Park digestion toward the stage so the post-meal drift curls back
+            // around the props instead of fleeing off-screen within seconds.
+            fish.meal_position = run.school_center() + Vec2{180, 90};
+            fish.wild_health = .85F * fish.body_size;
+            fish.facing = {-1, 0};
+            run.world_.agents.push_back(fish);
+            return &run.world_.agents.back();
+        };
+
+        // Two stung school members over a jellyfish that has just finished a sting.
+        const Vec2 jelly_spot = stage + Vec2{-90, -70};
+        for (const int drift : {-26, 22}) {
+            Agent victim{};
+            victim.id = run.next_id_++;
+            victim.species = Species::player;
+            victim.position = stage + Vec2{static_cast<float>(drift), -60};
+            victim.body_size = 14.0F;
+            // Stagger sting ages so one fish shows a fresh strike and one a fading jolt.
+            victim.paralysis_ticks = Agent::paralysis_duration - (drift < 0 ? 45u : 95u);
+            run.world_.agents.push_back(victim);
+            ++run.population_;
+        }
+        place(Species::jellyfish, jelly_spot, 0, 8u /*mid-cooldown*/, 0);
+
+        // A squid's freshly released ink cloud, drawn from the committed snapshot.
+        run.world_.ink.push_back({stage + Vec2{150, 55}, InkCloud::duration - 40});
+
+        // One puffer fully inflated and one nearly deflated; both park at rest so
+        // the elastic scale animation reads from a single screenshot pair.
+        const auto inflate = [&](Vec2 offset, unsigned ticks) {
+            (void)place(Species::puffer, offset, 0, ticks, 0);
+        };
+        inflate(stage + Vec2{-150, 105}, Agent::inflation_duration + Agent::inflation_cooldown - 40);
+        inflate(stage + Vec2{-215, 165}, Agent::inflation_cooldown + 14);
+
+        // An idle angler glowing at its lure nearby.
+        place(Species::angler, stage + Vec2{205, -135}, 0, 0u, 0);
+
+        std::ranges::sort(run.world_.agents, {}, &Agent::id);   // keep the constructor ordering contract
+        return run;
+    }
     const unsigned level = scene == DemoScene::twilight ? 3 : Simulation::max_level;
     while (run.level() < level) {
         grant_growth(run);

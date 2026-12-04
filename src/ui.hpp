@@ -30,7 +30,8 @@ enum class Menu { playing, paused, evolving, evolution, extinct, restart, title,
 /// Intents produced by keyboard/mouse handling; the play loop performs each action.
 enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choice1, choice2, choice3,
                       start, fullscreen, guide, credits, atlas, back,
-                      demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction };
+                      demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction,
+                      demo_status };
 
 /**
  * @brief Owner of the two embedded Inter atlases (body and display sizes).
@@ -89,7 +90,7 @@ struct Button {
  * @brief The handful of active buttons for the current menu screen.
  */
 struct UiLayout {
-    std::array<Button, 5> buttons{}; ///< Fixed-capacity button list; entries beyond count are unused.
+    std::array<Button, 8> buttons{}; ///< Fixed-capacity button list; entries beyond count are unused.
     std::size_t count = 0;           ///< Number of valid entries in buttons.
     /**
      * @brief First button whose bounds contain the mouse point.
