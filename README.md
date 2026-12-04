@@ -29,6 +29,22 @@
 
 展示計時從最近一次切換或載入重算；桌面 FPS 和刻耗時用於展示，正式基準請使用 `abyss_benchmark`。上述快捷鍵在正式開局無效。
 
+## API documentation
+
+公開類別、函式、常數的參考頁由 Doxygen 從標頭註解自動產生，並由 GitHub Actions（`docs.yml`）在推送到 `main` 後部署至：
+
+> https://wulukewu.github.io/abyss-evolution/
+
+頁面包含各類別的成員說明、UML 關係圖，以及每個函式的呼叫圖與被呼叫圖（需 Graphviz）。拉取請求也會建立 HTML artifact 供預覽，並在執行紀錄印出 `build/docs/warnings.log`。在本機重新產生相同內容：
+
+```sh
+doxygen Doxyfile                       # 直接輸出到 build/docs/html/
+cmake --preset headless-debug && cmake --build build/headless-debug --target docs   # 找得到 Doxygen 時才會有 docs 目標
+```
+
+結果與線上站點相同，可用瀏覽器打開 `build/docs/html/index.html` 檢查。
+
+
 ## 下載桌面版
 
 登入 GitHub，打開 [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml)，選擇欲下載分支的一筆成功執行紀錄，捲到 **Artifacts**。Windows 支援開發期間可從 [Draft PR #8 的檢查](https://github.com/wulukewu/abyss-evolution/pull/8/checks)進入該次執行。
