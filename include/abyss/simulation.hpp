@@ -1,3 +1,7 @@
+/**
+ * @file
+ * @brief Fixed-timestep ocean simulation and its public state and controls.
+ */
 #pragma once
 
 #include "abyss/execution.hpp"
@@ -457,8 +461,10 @@ public:
     static constexpr unsigned nursery_ticks = 12 * 60;
     /// Radius around the nursery where hostile spawning is avoided.
     static constexpr float nursery_radius = 620.0F;
-    /// Hard refuge radius inside which players cannot be seen or bitten.
+    /** @brief Radius inside which players cannot be seen or bitten during the refuge window. */
     static constexpr float nursery_refuge_radius = 240.0F;
+    /** @brief Exclusive expiry tick for the inner nursery refuge. */
+    static constexpr unsigned nursery_refuge_ticks = 30 * 60;
     /// Final level reachable; the growth bar retires at this point.
     static constexpr unsigned max_level = 7;
     /// Stamina threshold required to start sprinting again after exhaustion.
@@ -699,6 +705,12 @@ private:
                                    std::optional<std::size_t>& scrap_claim, WorkerScratch& scratch,
                                    TickProfile* profile) const;
     void plan_hunts();
+    /**
+     * @brief Scale a hunter's detection distance for the player school.
+     * @param hunter Hunter testing whether it can detect the school.
+     * @return Multiplier applied to the hunter's base perception of player fish.
+     */
+    [[nodiscard]] float player_detection_scale(const Agent& hunter) const noexcept;
     void index_ink();
     void update_species();
     [[nodiscard]] bool visible_to(const Agent& target, Vec2 observer) const;
