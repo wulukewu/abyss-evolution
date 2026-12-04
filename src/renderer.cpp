@@ -16,6 +16,7 @@ constexpr Color sea_light{24, 86, 101, 255};
 constexpr Color sea_twilight{18, 39, 72, 255};
 constexpr Color sea_midnight{5, 8, 22, 255};
 constexpr Color plankton{249, 218, 144, 255};
+constexpr Color frenzy_light{255, 182, 91, 255};
 constexpr Color violet = interface_violet;
 constexpr std::array species_tints{
     school_light, prey_light, Color{202, 156, 114, 255}, Color{205, 177, 111, 255},
@@ -170,16 +171,19 @@ void draw_food(const World& world, Rectangle view, const WaterLight& light) {
 void draw_ink(const World& world, Rectangle view, float time) {
     for (const auto& ink : world.ink) {
         if (!CheckCollisionCircleRec(point(ink.center), InkCloud::radius, view)) continue;
-        constexpr Color cloud{36, 24, 65, 255};
-        constexpr Color rim{165, 132, 223, 255};
-        const float opacity = std::min(1.0F, ink.ticks / 35.0F);
-        DrawCircleGradient(ink.center.x, ink.center.y, InkCloud::radius, Fade(cloud, .88F * opacity), Fade(cloud, 0));
-        for (int i = 0; i < 7; ++i) {
-            const float angle = i * 2.4F + time * .18F;
-            const auto p = ink.center + Vec2{std::cos(angle), std::sin(angle)} * (25 + i * 8);
-            DrawCircleGradient(p.x, p.y, 39, Fade(rim, .16F * opacity), Fade(rim, 0));
+        constexpr Color cloud{24, 17, 49, 255};
+        constexpr Color fringe{72, 52, 111, 255};
+        const float age = 1.0F - static_cast<float>(ink.ticks) / InkCloud::duration;
+        const float opacity = 1 - smooth(.60F, 1, age);
+        const float scale = (.64F + .46F * smooth(0, .28F, age)) * (1 - .32F * smooth(.62F, 1, age));
+        DrawCircleGradient(ink.center.x, ink.center.y, InkCloud::radius * scale,
+                           Fade(cloud, .95F * opacity), Fade(cloud, 0));
+        for (int i = 0; i < 8; ++i) {
+            const float angle = i * 2.4F + time * .23F;
+            const auto p = ink.center + Vec2{std::cos(angle), std::sin(angle)} * ((26 + i * 7) * scale);
+            DrawCircleGradient(p.x, p.y, (48 + i % 3 * 9) * scale,
+                               Fade(fringe, .37F * opacity), Fade(fringe, 0));
         }
-        DrawRing(point(ink.center), 118, 120, 0, 360, 48, Fade(rim, .20F * opacity));
     }
 }
 
@@ -205,13 +209,6 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         const float glow = boss ? .53F + .40F * charge : .26F + .57F * charge;
         DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 2.2F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
-        if (boss) {
-            for (int i = 0; i < 3; ++i) {
-                const float wave = std::fmod(charge * 2 + i / 3.0F, 1.0F);
-                const float radius = size * (1.22F + 1.55F * wave);
-                DrawRing(p, radius, radius + 2.5F, 0, 360, 60, Fade(flare, .64F * (1 - wave) * visibility));
-            }
-        }
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
         for (int i = 0; i < 5; ++i) {
@@ -220,8 +217,6 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
             DrawLineEx(point(start), point(end), boss ? 6 + 4 * charge : 2 + 2 * charge,
                        Fade(flare, (boss ? .78F + .22F * charge : .38F + .57F * charge) * visibility));
         }
-        DrawRing(p, 1.75F * size, 1.75F * size + 3, -90, -90 + 360 * charge, 32,
-                 Fade(Color{255, 201, 154, 255}, visibility));
     } else if (fish.attack.phase == AttackPhase::lunge) {
         const Vec2 side{-fish.attack.heading.y, fish.attack.heading.x};
         for (int i = -2; i <= 2; ++i) {
@@ -230,8 +225,6 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
             DrawLineEx(point(start), point(tail), std::max(2.0F, size * .12F),
                        Fade(danger_light, visibility * (i == 0 ? .78F : .36F)));
         }
-    } else if (fish.attack.phase == AttackPhase::recovery) {
-        DrawRing(p, size * 1.8F, size * 1.8F + 2, 30, 150, 16, Fade(swarm_light, visibility * .63F));
     }
 }
 
@@ -295,8 +288,22 @@ void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 s
     }
 }
 
-void draw_agents(const Simulation& run, const ViewState& state, Rectangle view, const WaterLight& light,
-                 Threats& threats, bool& pursued) {
+void draw_stung(const UiFont& font, const Agent& fish, float time) {
+    constexpr Color spark{173, 227, 255, 255};
+    const auto head = fish.position + fish.facing * (.52F * fish.size()) + Vec2{0, -.95F * fish.size()};
+    for (int i = 0; i < 3; ++i) {
+        const float flicker = .45F + .48F * std::abs(std::sin(time * 31 + i * 1.94F));
+        const auto start = head + Vec2{(i - 1) * 7.0F, i % 2 * -6.0F};
+        const auto corner = start + Vec2{-3, -5};
+        DrawLineEx(point(start), point(corner), 1.4F, Fade(spark, flicker));
+        DrawLineEx(point(corner), point(corner + Vec2{4, -4}), 1.4F, Fade(spark, flicker));
+    }
+    const auto age = Agent::paralysis_duration - std::min(Agent::paralysis_duration, fish.paralysis_ticks);
+    if (age < 32) font.text("STUNG", head.x - 20, head.y - 16 - age * .55F, 13, Fade(spark, 1 - age / 32.0F));
+}
+
+void draw_agents(const UiFont& font, const Simulation& run, const ViewState& state, Rectangle view,
+                 const WaterLight& light, bool in_kelp, Threats& threats, bool& pursued) {
     // Reject the vast majority of the ocean before geometry and relationship work.
     const float margin = species_parameters(Species::leviathan).size * 3 + 4;
     const Rectangle nearby{view.x - margin, view.y - margin, view.width + 2 * margin, view.height + 2 * margin};
@@ -334,35 +341,48 @@ void draw_agents(const Simulation& run, const ViewState& state, Rectangle view, 
         }
         if (fish.motion == Motion::fleeing) draw_escape(fish, state.time, visibility);
         draw_relation(fish, relation, state.time, visibility);
-        float scale = fish.inflated() ? 1.8F : 1.0F;
+        float scale = 1;
         if (fish.inflated()) {
-            DrawRing(point(fish.position), fish.size() * .91F, fish.size() * .91F + 2.8F,
-                     0, 360, 32, Fade(Color{255, 190, 113, 255}, .70F * visibility));
+            const auto left = fish.trait_ticks - Agent::inflation_cooldown;
+            const float age = static_cast<float>(Agent::inflation_duration - left);
+            scale += .8F * smooth(0, 12, age) * smooth(0, 18, static_cast<float>(left)) +
+                     .16F * std::sin(age * .45F) * (1 - smooth(0, 30, age));
         }
         if (fish.species == Species::octopus && fish.trait_ticks > Agent::camouflage_cooldown - 30) {
             const float reveal = (fish.trait_ticks - (Agent::camouflage_cooldown - 30)) / 30.0F;
-            DrawRing(point(fish.position), fish.size() * (1.8F - .9F * reveal), fish.size() * (1.8F - .9F * reveal) + 3,
-                     0, 360, 32, Fade(interface_violet, reveal * .85F));
+            DrawCircleGradient(fish.position.x, fish.position.y, fish.size() * 2.0F,
+                               Fade(interface_violet, reveal * .50F), Fade(interface_violet, 0));
         }
         draw_hunt_cue(run, fish, std::max(.48F, visibility), scale);
         if (player) {
             const float pulse = state.menu == Menu::evolving ? std::sin(PI * state.evolution_time / evolution_duration) : 0;
             scale += .38F * pulse;
-            if (run.sprinting() || pulse > 0) {
+            if (run.frenzied()) {
+                tint = ColorLerp(tint, frenzy_light, .7F);
+                for (int trail = 3; trail > 0; --trail) {
+                    Agent echo = fish;
+                    echo.position = fish.position - fish.velocity * (.038F * trail);
+                    draw_creature(echo, state.time - trail * .035F, frenzy_light, .34F / trail, scale);
+                }
+                DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.4F,
+                                   Fade(frenzy_light, .54F), Fade(frenzy_light, 0));
+            } else if (run.sprinting() || pulse > 0) {
                 DrawCircleGradient(static_cast<int>(fish.position.x), static_cast<int>(fish.position.y),
                                    fish.body_size * (1.85F + pulse),
                                    Fade(tint, .20F + .48F * pulse), Fade(tint, 0));
             }
         }
-        draw_creature(fish, state.time, tint, visibility, scale);
-        if (fish.paralysis_ticks != 0 ||
-            (fish.species == Species::jellyfish && fish.trait_ticks > Agent::sting_cooldown - 18)) {
-            constexpr Color stun{143, 234, 255, 255};
-            for (int i = 0; i < 4; ++i) {
-                const float start = 90.0F * i + state.time * 95;
-                DrawRing(point(fish.position), fish.size() + 5, fish.size() + 7, start, start + 53,
-                         8, Fade(stun, .91F));
-            }
+        const float opacity = player && in_kelp ? .65F : visibility;
+        if (player && in_kelp) tint = ColorLerp(tint, Color{111, 213, 157, 255}, .45F);
+        if (fish.paralysis_ticks != 0) {
+            Agent twitch = fish;
+            twitch.position.y += 2.0F * std::sin(state.time * 43 + fish.id);
+            twitch.facing = normalized(fish.facing + Vec2{-fish.facing.y, fish.facing.x} *
+                                        (.16F * std::sin(state.time * 39 + fish.id)));
+            draw_creature(twitch, 0, Color{155, 166, 172, 255}, opacity, scale);
+            draw_stung(font, twitch, state.time);
+        } else {
+            draw_creature(fish, state.time, tint, opacity, scale);
         }
         if (state.hitboxes) draw_hitboxes(fish);
     }
@@ -384,8 +404,6 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
         if (cue.cue == Cue::lost) {
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 42 + 18 * age,
                                Fade(danger_light, .8F * strength), Fade(danger_light, 0));
-            DrawRing(point(cue.position), 10 + 30 * age, 12 + 30 * age, 0, 360, 30,
-                     Fade(danger_light, strength));
         } else if (cue.cue == Cue::birth) {
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 34,
                                Fade(school_light, .6F * strength), Fade(school_light, 0));
@@ -397,12 +415,8 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
         } else if (cue.cue == Cue::charge) {
             const auto tint = Fade(Color{122, 221, 255, 255}, 1 - age);
             const auto p = point(cue.position);
-            const float size = 14 + age * 28;
-            DrawRing(p, size, size + 2, 35, 300, 22, tint);
-            font.text("3x", p.x + 13 + 9 * age, p.y - 27 - 15 * age, 22, tint);
+            font.text(TextFormat("%ux", cue.count), p.x + 13 + 9 * age, p.y - 27 - 15 * age, 22, tint);
         } else if (cue.cue == Cue::impact) {
-            const float ring = 11 + 63 * age;
-            DrawRing(point(cue.position), ring, ring + 2.4F, 0, 360, 32, Fade(plankton, strength));
             for (int i = 0; i < 17; ++i) {
                 const float angle = i * 2.4F + (cue.tick % 7);
                 const float spread = 7 + std::sqrt(age) * (37 + (i * 17 % 39));
@@ -435,7 +449,8 @@ void draw_hud_text(const UiFont& font, const char* label, float x, float y, Colo
     font.text(label, x, y, hud_text_size, color, hud_spacing);
 }
 
-void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, bool in_kelp, float depth, float width) {
+void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state, HudPulse pulse,
+              bool in_kelp, float depth, float width) {
     constexpr float margin = 16, gap = 23, meter_gap = 8, meter_width = 48;
     const auto growth = run.growth_needed();
     const auto zone = zone_at(depth);
@@ -453,7 +468,10 @@ void draw_hud(const UiFont& font, const Simulation& run, HudPulse pulse, bool in
         Status{run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
                run.breeding() / Simulation::breeding_goal, ColorLerp(school_light, WHITE, pulse.meal)},
         Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? school_light : interface_text,
-               static_cast<float>(run.stamina()) / run.effects().sprint_capacity, {116, 206, 244, 255}},
+               state.stamina_fill, ColorLerp(Color{116, 206, 244, 255}, WHITE, pulse.meal * .72F)},
+        Status{run.frenzied() ? "FRENZY" : "", frenzy_light,
+               static_cast<float>(run.frenzy()) / (Simulation::frenzy_max + run.effects().frenzy_bonus),
+               frenzy_light},
         Status{TextFormat("%s ZONE %.0f%%", zone_label, depth * 100), interface_text},
         Status{run.feeding_combo() > 1 ? TextFormat("COMBO x%.1f", run.growth_multiplier()) : "", violet},
         Status{run.spread() > 0 ? "SPREAD" : "", {130, 224, 237, 255}},
@@ -522,16 +540,13 @@ void draw_victory(const UiFont& font, const Simulation& run) {
     font.text("Your school can keep exploring.", 218, 407, 16, interface_muted);
 }
 
-void draw_pressure(bool pursued, const ViewState& state, Vector2 size) {
-    if (!pursued && state.loss_flash <= 0) return;
-    const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
-    const Color red = Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash);
-    const Color clear = Fade(red, 0);
+void draw_screen_rim(Vector2 size, Color tint) {
+    const Color clear = Fade(tint, 0);
     constexpr int rim = 101;
-    DrawRectangleGradientEx({0, 0, size.x, rim}, red, clear, clear, red);
-    DrawRectangleGradientEx({0, size.y - rim, size.x, rim}, clear, red, red, clear);
-    DrawRectangleGradientEx({0, 0, rim, size.y}, red, red, clear, clear);
-    DrawRectangleGradientEx({size.x - rim, 0, rim, size.y}, clear, clear, red, red);
+    DrawRectangleGradientEx({0, 0, size.x, rim}, tint, clear, clear, tint);
+    DrawRectangleGradientEx({0, size.y - rim, size.x, rim}, clear, tint, tint, clear);
+    DrawRectangleGradientEx({0, 0, rim, size.y}, tint, tint, clear, clear);
+    DrawRectangleGradientEx({size.x - rim, 0, rim, size.y}, clear, clear, tint, tint);
 }
 
 void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const ViewState& state, Vector2 size) {
@@ -547,30 +562,24 @@ void draw_game(const UiFont& font, const Simulation& run, Camera2D camera, const
     draw_boundaries(world, view, light, state.time);
     draw_landmarks(world, view, state.time);
     draw_ink(world, view, state.time);
-    if (run.spread() > 0 && !run.game_over()) {
-        double furthest = 0;
-        for (const auto& fish : world.agents) {
-            if (fish.player()) furthest = std::max(furthest, length_squared(center - fish.position));
-        }
-        const float range = run.forage_radius() + static_cast<float>(std::sqrt(furthest));
-        for (int i = 0; i < 12; ++i) {
-            const float angle = i * 30.0F;
-            DrawRing(point(center), range, range + 1.7F, angle, angle + 17, 5,
-                     Fade(Color{140, 239, 244, 255}, .48F * run.spread()));
-        }
-    }
     draw_food(world, view, light);
     Threats threats{};
     bool pursued = false;
-    draw_agents(run, state, view, light, threats, pursued);
+    draw_agents(font, run, state, view, light, in_kelp, threats, pursued);
     const auto pulse = draw_feedback(font, state.feedback, run.tick(), view);
     EndMode2D();
     rlLoadIdentity(); // The frame projection already accounts for framebuffer scaling.
-    draw_pressure(pursued, state, size);
+    if (run.frenzied() && !run.game_over()) {
+        draw_screen_rim(size, Fade(frenzy_light, .29F + .055F * std::sin(state.time * 8)));
+    }
+    if (pursued || state.loss_flash > 0) {
+        const float pulse = pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
+        draw_screen_rim(size, Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash));
+    }
     if (!run.game_over()) {
         draw_landmark_marker(font, world, center, camera, view, size);
         draw_threats(threats, camera, state.time, size);
-        draw_hud(font, run, pulse, in_kelp, depth, size.x);
+        draw_hud(font, run, state, pulse, in_kelp, depth, size.x);
     }
 }
 

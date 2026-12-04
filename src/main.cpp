@@ -128,7 +128,8 @@ void trace_state(const Simulation& run, const char* state, int fps = 0) {
     std::cout << "state=" << state << " tick=" << run.tick() << " population=" << run.population()
               << " level=" << run.level() << " breeding=" << run.breeding() << " x=" << center.x
               << " y=" << center.y << " stamina=" << run.stamina()
-              << " fps=" << fps << " spread=" << run.spread() << std::endl;
+              << " fps=" << fps << " spread=" << run.spread()
+              << " combo=" << run.feeding_combo() << " frenzy=" << run.frenzy() << std::endl;
 }
 
 void trace_hunter(const Simulation& run, Camera2D camera) {
@@ -191,6 +192,7 @@ void play(const Options& options) {
         feedback = {};
         spread_latched = false;
         hit_hold = view.shake = view.loss_flash = 0;
+        view.stamina_fill = 1;
         accumulator = 0;
         view.last_tick_ms.reset();
         view.mean_tick_ms = 0;
@@ -349,6 +351,7 @@ void play(const Options& options) {
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
                 const bool sprinting = run.sprinting();
+                const bool frenzied = run.frenzied();
                 const auto level = run.level();
                 const auto size = run.body_size();
                 const auto* boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
@@ -365,6 +368,10 @@ void play(const Options& options) {
                 }
                 accumulator -= Simulation::step_seconds;
                 feedback.record(run, size);
+                if (run.frenzied() && !frenzied) {
+                    audio.play(SoundCue::evolved);
+                    if (options.trace) trace_state(run, "frenzy", view.fps);
+                }
                 boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
                 if (boss && boss->attack.phase != boss_phase) {
                     if (boss->attack.phase == AttackPhase::windup) audio.play(SoundCue::roar);
@@ -436,6 +443,8 @@ void play(const Options& options) {
             view.shake = view.loss_flash = 1;
             hit_hold = 0;
         }
+        const float stamina = static_cast<float>(run.stamina()) / run.effects().sprint_capacity;
+        view.stamina_fill = std::min(stamina, view.stamina_fill + 2.5F * elapsed);
         renderer.draw(font, run, camera, view, frame_layout(GetRenderWidth(), GetRenderHeight()));
     }
     if (options.trace) trace_state(run, "exit");
