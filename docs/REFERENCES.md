@@ -78,7 +78,7 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 | 攝食 | [bubbles 'pop'](https://opengameart.org/content/bubbles-pop)／farfadet46 | CC0 1.0 | `pop.ogg`，未修改 |
 | 失魚 | [Low Thud](https://freesound.org/people/Qvantor/sounds/879272/)／Qvantor | CC0 1.0 | `low-thud.ogg`，站方 HQ 預覽，未修改 |
 | 升級 | [Shine Chime](https://freesound.org/people/Qvantor/sounds/879797/)／Qvantor | CC0 1.0 | `shine.ogg`，站方 HQ 預覽，未修改 |
-| 巨獸預警 | [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar)／trazzz123 | CC0 1.0 | `roar.wav`，未修改；觸發留至 7D |
+| 巨獸預警 | [CC0 Deep Monster Roar](https://opengameart.org/content/cc0-deep-monster-roar)／trazzz123 | CC0 1.0 | `roar.wav`，未修改；7D 在每次蓄力開始時播放 |
 | 衝刺 | [bubble bursting](https://freesound.org/people/florianreichelt/sounds/683097/)／florianreichelt | CC0 1.0 | `burst.ogg`，站方 HQ 預覽，未修改 |
 | 出生 | [health_restore](https://opengameart.org/content/magic-words-healing-sound-effect)／Spring Spring | CC0 1.0 | `birth.wav`，未修改 |
 | 勝利 | [Win Jingle](https://opengameart.org/content/win-jingle)／Fupi | CC0 1.0 | `win.ogg`，未修改 |
@@ -89,3 +89,7 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 > "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
 
 作者挑選音樂、音效並決定呈現方向。OpenCode 的 AI 助手協助實作輪廓、介面、美術、音訊與 Linux 驗證；所有生物輪廓由本專案程式生成，未使用外部角色圖片。
+
+## Phase 7D 目標與展示
+
+作者定案巨獸戰、結算項目、展示場景及節奏目標。OpenCode 的 AI 助手協助實作、回歸測試及 Linux/Xvfb 驗證。沒有新增遊戲依賴或素材；巨獸吼聲和戰鬥音樂沿用上表，截圖是實際視窗擷取後轉成 PNG。真人正式通關與課程交付仍由作者驗收。

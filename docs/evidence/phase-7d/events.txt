@@ -1,0 +1,45 @@
+[demo]
+state=Opening tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0
+demo_digest=9260378439063205873
+backend=parallel workers=8 tick=11
+backend=brute workers=0 tick=50
+backend=grid workers=0 tick=71
+state=Opening tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0
+demo_digest=9260378439063205873
+state=demo_fish tick=35 population=8 level=1 breeding=13 x=1171.75 y=440 stamina=300 fps=0 spread=0
+state=demo_depth tick=73 population=8 level=1 breeding=13 x=1175.58 y=6720 stamina=300 fps=0 spread=0
+state=demo_growth tick=111 population=8 level=2 breeding=13 x=1175.38 y=6720.18 stamina=300 fps=0 spread=0
+state=Twilight swarm tick=0 population=8 level=3 breeding=0 x=9786.81 y=7700 stamina=300 fps=0 spread=0
+demo_digest=9013887897563207032
+state=About to evolve tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0
+demo_digest=9876492366407792625
+state=Extinction tick=0 population=0 level=1 breeding=0 x=0 y=0 stamina=300 fps=0 spread=0
+demo_digest=13825594863022200705
+state=restart tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0
+state=exit tick=34 population=3 level=1 breeding=26 x=1253.01 y=440 stamina=300 fps=0 spread=0
+
+[boss]
+state=Leviathan battle tick=0 population=18 level=7 breeding=0 x=9742.6 y=15280 stamina=300 fps=0 spread=0
+demo_digest=12531902245602343575
+leviathan_tick=1 phase=1 remaining_ticks=60 appetite=6
+leviathan_tick=61 phase=2 remaining_ticks=24 appetite=6
+leviathan_tick=85 phase=3 remaining_ticks=72 appetite=0
+state=Leviathan battle tick=0 population=18 level=7 breeding=0 x=9742.6 y=15280 stamina=300 fps=0 spread=0
+demo_digest=12531902245602343575
+leviathan_tick=1 phase=1 remaining_ticks=60 appetite=6
+state=victory tick=51 population=19 level=7 breeding=0 x=9771.25 y=15283.9 stamina=303 fps=8 spread=0
+state=resumed tick=51 population=19 level=7 breeding=0 x=9771.25 y=15283.9 stamina=303 fps=0 spread=0
+state=exit tick=183 population=19 level=7 breeding=30 x=10247.7 y=15381.9 stamina=360 fps=0 spread=0
+
+[formal]
+state=start tick=0 population=3 level=1 breeding=0 x=1170 y=440 stamina=300 fps=0 spread=0
+state=playing tick=60 population=3 level=1 breeding=13 x=1181.87 y=440 stamina=300 fps=25 spread=0
+state=exit tick=254 population=3 level=1 breeding=13 x=1181.84 y=440 stamina=300 fps=0 spread=0
+
+[counterattack]
+state=Leviathan battle tick=0 population=18 level=7 breeding=0 x=9742.6 y=15280 stamina=300 fps=0 spread=0
+leviathan_tick=1 phase=1 remaining_ticks=60 appetite=6
+leviathan_tick=61 phase=2 remaining_ticks=24 appetite=6
+leviathan_tick=85 phase=3 remaining_ticks=72 appetite=0
+state=victory tick=128 population=19 level=7 breeding=0 x=9858.49 y=15070.4 stamina=80 fps=16 spread=0
+state=exit tick=128 population=19 level=7 breeding=0 x=9858.49 y=15070.4 stamina=80 fps=0 spread=0

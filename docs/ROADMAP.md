@@ -20,7 +20,9 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 
 Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具鏈逐刻比較。三平台下載檔與限制見 [Windows 支援驗證紀錄](PHASE_7.md#windows-支援驗證紀錄)；Windows 11 實機試玩與高解析度縮放仍待作者確認。
 
-7E 生態互動、掠食者與滑鼠操作已實作於 [Draft PR #9](https://github.com/wulukewu/abyss-evolution/pull/9)。本機、四工具鏈及截圖證據見 [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄)；待作者實機試玩驗收。
+7E 生態互動、掠食者與滑鼠操作已於 [PR #9](https://github.com/wulukewu/abyss-evolution/pull/9) 合併進 main。本機、四工具鏈及截圖證據見 [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄)；待作者實機試玩驗收。
+
+Phase 7D 已實作巨獸戰預警、勝利統計、展示場景及即時後端切換。驗證內容見 [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄)；作者驗收與原生正式通關計時仍待執行。
 
 ## Phase 1 驗證紀錄
 

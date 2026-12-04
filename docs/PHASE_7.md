@@ -727,9 +727,89 @@ Headless Debug 與 Desktop Debug 首輪和其他組態共用 CPU 時，各通過
 
 ## 7D 最終平衡
 
-正式開局保留 7E 的成長門檻、物種與資源配置、兩個試跑種子及兩組既有策略。自動路線仍須在第 18,000–25,200 刻（5–7 分鐘）擊殺巨獸，而且勝利後要存活並繼續執行 240 刻。天真玩家的五種子存活／覓食門檻，以及獨行與獵群遭遇的閃避減損門檻，維持原斷言。
+正式開局保留 7E 的成長門檻、物種與資源配置、兩個試跑種子及既有策略。自動路線仍須在第 18,000–25,200 刻（5–7 分鐘）擊殺巨獸，而且勝利後要存活並繼續執行 240 刻。天真玩家的五種子存活／覓食門檻，以及獨行與獵群遭遇的閃避減損門檻，維持原斷言。
 
 巨獸調整的是預警及反擊空間：蓄力 60 刻，沿鎖定方向突進 24 刻，最多吃六隻；撲空時停住 72 刻，可從側面接近咬擊。曾吃到魚但未吃滿時維持 36 刻硬直，吃滿則維持既有 180 刻飽足。真人正式開局至勝利的設計目標為 **8–12 分鐘**，仍待作者的原生完整試玩；展示場景與自動路線的耗時不能作為真人成績。
+
+## 7D 驗證紀錄
+
+### 戰鬥、結算與展示
+
+- 巨獸蓄力開始播放一次內嵌吼聲，畫面用暖色波紋、加寬路徑、倒數條與相機震動預警。相機震動只影響繪圖，不移動滑鼠的世界目標。沿用午夜帶距離 750／950 的巨獸戰音樂切入／退出門檻及 1.45 秒交叉淡入淡出。
+- 勝利統計時間取模擬刻（固定 60 Hz），不含主選單、暫停或選卡等待。統計包含峰值魚數、被吃的己方魚、己方造成的唯一死亡、等級、存活數、依序選過的特質；屍體未重複計算，浮游生物和殘渣不算擊殺。勝利結算時暫停，Continue 可續玩。若勝利同刻還有演化選卡，Continue 先回到選卡；同刻全滅則優先顯示滅絕。
+- `--demo-mode` 全程顯示 **DEMO**；F2 開啟五個場景，滑鼠點選或按 1 開局、2 暮光帶圍攻、3 即將升級、4 巨獸戰、5 滅絕，F2 或 Esc 可取消。種子與場景相同時，初態與摘要可重現。F5 填滿成長條、F6 加至多五魚、F7 循環切換深度。展示場景建構與捷徑只編入桌面執行檔；正式開局、通關驅動與基準沒有展示入口。
+- F4 即時循環 Brute → Grid → Parallel，循序後端顯示零個背景工作者（由主執行緒執行）。疊層顯示總魚數、FPS、平均及最近一刻耗時；平均隨後端切換／重開清零。桌面讀數含除錯或繪圖環境差異，不用於正式效能比較。
+
+### 即時後端等價
+
+`optimization_switch` 使用同一種子、起始世界與輸入，讓對照組全程 Brute，另一組在 300 刻內反覆切換 Brute、Grid、Parallel（含 2／4 工作者和不同格寬），比較每刻的 `same_state()` 及 `digest()`。另在有演化選項時切換，且用不合法工作者數驗證失敗後仍保留設定與狀態、可繼續步進。`set_execution()` 先配置新資源，發布後只替換網格及工作池等執行資源；族群上限屬規則，不能藉切換改變。
+
+### 重現方式
+
+Ubuntu 24.04 x86_64、GCC 13.3.0、CMake 3.28.3、Ninja、raylib 5.5：
+
+```sh
+cmake --preset headless-release -B build/p7d-release
+cmake --build build/p7d-release --parallel 6
+ctest --test-dir build/p7d-release --no-tests=error -j 4 -V
+cmake --preset headless-debug -B build/p7d-debug
+cmake --build build/p7d-debug --parallel 6
+ctest --test-dir build/p7d-debug --no-tests=error -L '^functional$' -j 4 --output-on-failure
+cmake --preset desktop-debug -B build/p7d-desktop -DFETCHCONTENT_SOURCE_DIR_RAYLIB="$RAYLIB_SOURCE"
+cmake --build build/p7d-desktop --parallel 5
+```
+
+`RAYLIB_SOURCE` 指固定版本的本機原始碼；允許下載時可省略。TSan 採用 [開發流程的 TSan 命令](DEVELOPMENT.md#linux-無圖形消毒器sanitizers)，組態另加 `-O1`、將目錄改為 `build/p7d-tsan`。最佳化標籤內的正式海洋等價案例使用原有 120 刻 TSan 前綴，換後端案例完整跑 300 刻。
+
+### 本機回歸
+
+| 組態 | 結果 |
+|---|---|
+| Headless Release：完整 CTest | 56/56；1,571.89 秒 |
+| Headless Debug：`functional` | 44/44；151.24 秒 |
+| Headless Debug＋TSan：`optimization` | 4/4；420.27 秒 |
+| Desktop Debug | 離線完成建置 |
+
+兩條完整正式路線都逐刻比較 Brute、Grid 與 Parallel，勝利及續玩刻如下表，三後端皆以 30 隻存活。此次未執行選配的 ASan／UBSan。
+
+四種天真策略各跑五個種子，全部存活 3,600 刻。巡游組各局損失 `4 / 3 / 5 / 2 / 2` 隻，四局達到第二級。閃避回歸的五組獨行及五組獵群配對均從固定隊形損失四隻降至閃避損失零隻。巨獸功能案例另驗 60 刻預警、鎖定方向、1.2 秒撲空硬直與硬直內反擊扣血。
+
+以 `abyss_benchmark <backend> uniform 100 <workers> 128 3 10 1 73` 驗證基準入口（Brute／Grid 的工作者填 `0`，Parallel 填 `2`）。三後端皆回傳摘要 `14232958262480495162`；這組驗證不報告效能。
+
+Linux GCC Release 用 `abyss_playthrough --trace-grid <seed> 1` 輸出第零刻至續玩完成，共得到下列記錄（SHA-256 包含勝利及結果行）：
+
+| 種子 | 勝利刻（分鐘） | 續玩刻 | 摘要筆數 | 完整輸出 SHA-256 |
+|---|---:|---:|---:|---|
+| `20261130` | 22,180（6.16） | 22,420 | 22,421 | `5686d5ee47704c4375a9f9cb2602ebea6b0972facc648e496fb4b920215c890b` |
+| `73` | 19,944（5.54） | 20,184 | 20,185 | `0916758c226124971222ccc4b7516b9c7a69dff0b74dbd9e7e26dba4dd5a6cb5` |
+
+### Linux 桌面操作與截圖索引
+
+在同一離線容器另建 `desktop-release`（同樣掛載 raylib，建置 `abyss`），使用 Xvfb `1200×800×24`、Mesa llvmpipe 和 `xdotool`。啟動 `abyss --demo-mode --trace --seed=73`，點選場景並送出真正的 X11 鍵盤／滑鼠事件；另以 `--quick-start --trace --seed=73 --no-audio` 確認正式開局不回應 F2／F4–F7。透過 `xwd -silent -id "$window"` 取得原始視窗畫面，再轉成 PNG（未縮放）。
+
+已建置 Release 後，可在隔離的 Xvfb 會話重跑主要流程：
+
+```sh
+xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
+  bash tests/linux_demo.sh build/p7d-desktop-release/abyss build/p7d-desktop/gui
+```
+
+| 操作 | 截圖 |
+|---|---|
+| 主選單及遊玩中以 Esc 關閉 Demo 選單會回原畫面；主選單按 M 顯示 Muted | [主選單與靜音狀態](evidence/phase-7d/demo-title-muted.png) |
+| F2 開啟選單，點選開局；以按鍵重載時初始摘要相同 | [五個場景](evidence/phase-7d/demo-scenes.png) |
+| 同局第 11、50、71 刻依序切至 Parallel（8 工作者）、Brute、Grid | [平行後端疊層](evidence/phase-7d/demo-parallel.png) |
+| F6 從三隻增至八隻、F7 瞬移到暮光帶、F5 升至第二級 | [操作事件摘錄](evidence/phase-7d/events.txt) |
+| 暮光帶圍攻、即將升級後攝食出現選卡、滅絕後用 R 重開 | [暮光帶圍攻](evidence/phase-7d/demo-twilight.png) · [演化](evidence/phase-7d/demo-evolution.png) · [滅絕](evidence/phase-7d/demo-extinction.png) |
+| 巨獸第 1 刻預警，第 61 刻出擊；往上衝刺後第 85 刻撲空，18 隻全數存活；另外一輪在同樣閃開後反擊，第 128 刻勝利 | [巨獸預警](evidence/phase-7d/leviathan-warning.png) · [撲空硬直](evidence/phase-7d/leviathan-missed.png) · [反擊事件摘錄](evidence/phase-7d/events.txt) |
+| 重載巨獸戰，正式咬擊造成勝利（第 51 刻），點 Continue 後魚群移動至第 183 刻 | [勝利統計](evidence/phase-7d/victory.png) · [繼續探索](evidence/phase-7d/continued.png) |
+| 正式開局送出展示鍵，仍為第 1 級、日照帶三隻魚 | [正式開局](evidence/phase-7d/formal.png) |
+
+### 已知限制
+
+- Xvfb 音訊裝置使用 miniaudio Null 後端，已初始化並載入素材；吼聲可聞性、混音與原生高解析度操作仍待作者在 macOS／Windows 驗收。原生測試可依上述場景操作，開啟音訊接近巨獸、聽戰鬥音樂與吼聲，按 M 確認可靜音／恢復。
+- 截圖的 FPS 和刻耗時是容器內畫面讀數，包含當時 CPU 競爭，不能作為基準或原生效能結論。後端等價使用相同的逐刻輸入；以相同實時手勢操作時，不同幀率可能改變滑鼠採樣時點。真人 8–12 分鐘需從普通開局另行計時。
+- 7D 改變了核心狀態摘要及巨獸節奏；本機 GCC 記錄須與新版本的 musl、AppleClang 與 MSVC 比較，不能沿用 Windows 支援小節的歷史檢查當作本次通過。
 
 ## 7E 生態互動、掠食者強化與操作（2026-12-03 作者定案）
 

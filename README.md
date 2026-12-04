@@ -2,7 +2,7 @@
 
 中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
 
-**目前進度：Phase 7C 和 Fun pass 的 Mac 試玩已完成；試玩後加入原生解析度繪製、頂部狀態列及衝刺回充修正。** [Phase 7 規格與驗證](docs/PHASE_7.md)記錄規則、無圖形回歸與截圖。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)及 [Phase 6 交付資料](docs/delivery/README.md)保留原型歷史紀錄。
+**目前進度：Phase 7D 加入巨獸預警與反擊、勝利統計和展示模式；新版真人正式通關待試玩。** [Phase 7 規格與驗證](docs/PHASE_7.md)記錄規則、無圖形回歸與截圖。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)及 [Phase 6 交付資料](docs/delivery/README.md)保留原型歷史紀錄。
 
 ## 怎麼玩
 
@@ -11,12 +11,23 @@
 - 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚可吞、會逃跑（淡綠、無外圈）；**超過 80%、未達 160%** 的魚要合力咬（黃圈）；**160% 以上**咬不動（紅圈）。正在追你的掠食者會脈動發紅光，畫外接近的危險魚會在邊緣顯示箭頭。魚群會反咬靠近且體型允許的掠食者。掠食者吃掉一隻魚後會離開約三秒，開局前 12 秒避開出生點一帶。
 - 攝食填充 **Next fish** 繁殖條。填滿會自動生一隻魚並清空；30 隻滿編時保留滿格，遭掠食造成空缺後可補一隻。魚群不會餓死；太小的食物仍能累積繁殖進度，但提供的升級成長較少。
 - 每兩秒內接著攝食可維持 **Combo**，每一口將成長倍率多加 `0.1`，上限 `1.5` 倍。沿淡色邊緣標記可尋找珊瑚礁、海藻林或熱泉，附近有密集食物也有掠食者巡游。
-- 升級會放大整群魚、解鎖可吞的物種。選卡用輪廓圖示列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）；勝利後可以繼續遊玩，魚群全被吃掉則結束。
+- 升級會放大整群魚、解鎖可吞的物種。選卡用輪廓圖示列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）。巨獸發光、吼叫並震動畫面時，衝刺離開撲擊路徑；撲空時可以反擊。勝利結算時間、最大族群、損失、最終等級、擊殺數及選過的特質，按 **Continue** 或 **Enter** 繼續探索；魚群全滅則本局結束。
 - **M** 開關音樂與音效，重開本局保留設定。**Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
 
 可調整視窗大小或從主選單切換全螢幕。遊戲依畫面緩衝區（framebuffer）的原生像素繪製，海洋視野依長寬比調整，頂部一列顯示魚群、成長、繁殖、體力、深度與有效連擊。`--quick-start` 跳過主選單，`--seed=73` 指定正式開局種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。`--dev-info` 可在啟動時開啟開發者資訊，`--no-audio` 跳過音訊裝置。重開保留後端、工作者及種子；`--help` 顯示參數。
 
-目前只有正式開局，**Demo 場景於 7D 重做**。
+### 展示模式
+
+執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–5** 載入開局、暮光帶圍攻、即將升級、巨獸戰或滅絕；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
+
+| 按鍵 | 展示用途 |
+|---|---|
+| **F4** | 即時循環切換 Brute → Grid → Parallel。疊層顯示後端、背景工作者數、總魚數、每刻平均／最近耗時與 FPS。 |
+| **F5** | 在遊玩中填滿下一級成長條，進入演化選卡。 |
+| **F6** | 最多新增五隻己方魚；全隊最多 30 隻。 |
+| **F7** | 瞬移到下一個深度帶：日照帶 → 暮光帶 → 午夜帶 → 日照帶。 |
+
+展示計時從最近一次切換或載入重算；桌面 FPS 和刻耗時用於展示，正式基準請使用 `abyss_benchmark`。上述快捷鍵在正式開局無效。
 
 ## 下載桌面版
 
@@ -43,7 +54,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **54 項測試**：43 個功能案例、1 個同平台重播、3 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家路線與 1 個配對閃避測試。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **56 項測試**：44 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
 
 ```sh
 cmake --preset headless-release
@@ -67,7 +78,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-預期 CTest 54/54。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
+預期 CTest 56/56。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
 
 ## Windows x64：原生建置與試玩
 
@@ -80,7 +91,7 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-預期 CTest 54/54。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
+預期 CTest 56/56。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
 
 ```powershell
 Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
@@ -108,7 +119,7 @@ ctest --preset desktop-debug --output-on-failure
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
 - `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
-- `tests/simulation_test.cpp`：43 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關、四種天真路線和配對閃避測試。`tests/optimization_test.cpp`：網格、等價與工作池測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透。
+- `tests/simulation_test.cpp`：44 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線、四組天真玩家策略與閃避。`tests/optimization_test.cpp`：網格、等價、工作池與途中切換後端測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透；`tests/linux_demo.sh`：展示模式的場景、快捷鍵與後端切換。
 - `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
