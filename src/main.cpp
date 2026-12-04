@@ -351,7 +351,8 @@ void play(const Options& options) {
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
                 const bool sprinting = run.sprinting();
-                const bool frenzied = run.frenzied();
+                // The timer decrements before combat; a meal can trigger Frenzy after the bites resolve.
+                const bool frenzy_bite = run.frenzy() > 1;
                 const auto level = run.level();
                 const auto size = run.body_size();
                 const auto* boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
@@ -367,8 +368,8 @@ void play(const Options& options) {
                                          static_cast<double>(view.timed_ticks);
                 }
                 accumulator -= Simulation::step_seconds;
-                feedback.record(run, size);
-                if (run.frenzied() && !frenzied) {
+                feedback.record(run, size, frenzy_bite);
+                if (run.frenzied() && !frenzy_bite) {
                     audio.play(SoundCue::evolved);
                     if (options.trace) trace_state(run, "frenzy", view.fps);
                 }

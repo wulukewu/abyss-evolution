@@ -39,8 +39,9 @@ public:
      * @brief Ingest this tick's simulation events into cue slots.
      * @param simulation    Run stepped just before this call.
      * @param previous_size Player body size before stepping, used to score impact heaviness.
+     * @param frenzy_bite   Whether Frenzy was active during this tick's combat.
      */
-    void record(const Simulation& simulation, float previous_size);
+    void record(const Simulation& simulation, float previous_size, bool frenzy_bite);
     /**
      * @brief Consume the pending kill/loss impact.
      * @return The latched Impact, resetting internal state to Impact::none.
