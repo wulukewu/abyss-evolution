@@ -969,13 +969,143 @@ void bite_geometry() {
     require(std::isfinite(body_distance_squared({}, fish_geometry({{}, {}, 0}))), "Degenerate geometry is finite");
 }
 
+void expect_sprint_meal(Simulation& run, Vec2 depot, unsigned reward) {
+    for (unsigned attempt = 0; attempt < 70; ++attempt) {
+        const unsigned before = run.stamina();
+        run.step({depot, true});
+        if (run.last_meals().empty()) continue;
+        require(run.last_meals().size() == 1 && run.sprinting() && before >= 2,
+                "Fixture delivers one meal while sprinting with room in the meter");
+        require(run.stamina() == before - 2 + reward, "Meal restores exact stamina after sprint cost");
+        return;
+    }
+    throw std::runtime_error("School did not reach the depot");
+}
+
+void feeding_stamina() {
+    const Vec2 depot{510, 200};
+    for (const bool whole_fish : {false, true}) {
+        auto world = fixture();
+        if (whole_fish) {
+            auto prey = fish(2, depot, Species::shoal);
+            prey.paralysis_ticks = 1000;
+            world.agents.push_back(prey);
+        } else {
+            world.food.push_back({depot});
+            world.food.push_back({depot + Vec2{40, 0}});
+        }
+        Simulation run(world);
+        advance(run, 60, {Vec2{300, 200}, true});
+        require(run.stamina() == 180 && run.feeding_combo() == 0, "Start the encounter below full stamina");
+        expect_sprint_meal(run, depot + Vec2{8, 0}, whole_fish ? 30 : 15);
+        if (!whole_fish) expect_sprint_meal(run, depot + Vec2{48, 0}, 18);
+    }
+    Simulation full(feast(1));
+    full.step({std::nullopt, true});
+    require(full.stamina() == 300, "A meal cannot overfill the meter");
+    full.step({std::nullopt, true});
+    require(full.stamina() == 298, "Overflow cannot be saved for a later tick");
+}
+
+void frenzy_lifecycle() {
+    Simulation short_chain(feast(14));
+    short_chain.step();
+    require(short_chain.feeding_combo() == 14 && !short_chain.frenzied(), "Fourteen meals do not start Frenzy");
+
+    auto world = fixture();
+    world.food.resize(14, {{300, 200}, 0, std::nullopt, true, 100, 1});
+    world.food.push_back({{300, 200}, 0, std::nullopt, true, 100, 10});
+    Simulation run(world, 73, {Backend::grid});
+    run.step();
+    require(run.feeding_combo() == 15 && run.frenzy() == 300, "The fifteenth meal starts a five-second Frenzy");
+    const PlayerInput held{Vec2{300, 202}, true};
+    run.step(held);
+    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 329,
+            "A further meal extends the free-sprint window by thirty ticks");
+    advance(run, 8, held);
+    require(run.frenzy() == 471 && run.feeding_combo() == 24, "Extra meals cannot move expiry beyond eight seconds from entry");
+    advance(run, 470, held);
+    require(run.frenzy() == 1 && run.feeding_combo() == 24 && run.stamina() == 300,
+            "Frenzy keeps the combo beyond its normal deadline without spending stamina");
+    run.step(held);
+    require(!run.frenzied() && run.feeding_combo() == 0 && run.stamina() == 298,
+            "The countdown clears the chain and restores normal sprint cost");
+}
+
+void frenzy_defense() {
+    // Both hunters are already committed to a lunge when the school enters Frenzy.
+    for (const float size : {18.0F, 24.0F}) {
+        auto hunter = fish(7, {326, 200}, Species::shallow_hunter, size);
+        hunter.facing = {-1, 0};
+        hunter.attack = {AttackPhase::windup, 2, {-1, 0}, 1};
+        auto world = fixture();
+        world.food.resize(15, {{300, 200}});
+        world.agents.push_back(hunter);
+        Simulation run(world);
+        run.step();
+        require(run.frenzied() && run.find_agent(7)->attack.phase == AttackPhase::windup,
+                "The school reaches Frenzy before the directed lunge");
+        run.step({Vec2{350, 200}, true});
+        require(run.frenzied(), "The lunge resolves inside the active window");
+        if (size == 18) {
+            require(run.statistics().losses == 0 && run.find_agent(7)->attack.phase == AttackPhase::lunge,
+                    "A committed yellow lunge cannot consume a frenzied fish");
+            const auto bite = std::ranges::find_if(run.last_bites(), [](const BiteEvent& event) {
+                return event.attacker == 1 && event.victim == 7;
+            });
+            require(bite != run.last_bites().end(), "The school can sprint into yellow prey");
+            near(bite->damage, 14 * .022F * 4, "The frenzied sprint bite does four times ordinary damage");
+        } else {
+            require(run.statistics().losses == 1 && !run.find_agent(1), "A red lunge remains lethal in Frenzy");
+        }
+    }
+    auto world = feast(15);
+    auto hunter = fish(7, {355, 200}, Species::shallow_hunter, 18);
+    hunter.sated_ticks = 1;
+    hunter.meal_position = {290, 200};
+    world.agents.push_back(hunter);
+    Simulation run(world);
+    advance(run, 2);
+    const auto* avoiding = run.find_agent(7);
+    require(run.frenzied() && avoiding && avoiding->motion == Motion::fleeing &&
+            avoiding->pursuit == 0 && avoiding->velocity.x > 0,
+            "An uncommitted yellow predator turns away instead of starting a hunt");
+}
+
+void burst_trait() {
+    auto world = fixture();
+    for (unsigned slot = 0; slot < 120; ++slot) {
+        world.food.push_back({{300, 200}, 0, std::nullopt, true, 60, 1});
+    }
+    world.food.push_back({{455, 200}});
+    for (unsigned slot = 0; slot < 14; ++slot) world.food.push_back({{645, 200}});
+    for (unsigned seed = 0; seed < 16; ++seed) {
+        Simulation run(world, seed);
+        run.step();
+        if (std::ranges::find(run.evolution_options(), Upgrade::burst) == run.evolution_options().end()) continue;
+        require(run.choose_upgrade(Upgrade::burst) && run.effects().feed_gain == 1.25F &&
+                run.effects().frenzy_bonus == 90 && run.effects().sprint_capacity == 300,
+                "Burst adds duration and meal strength, preserving the stamina capacity");
+        advance(run, run.frenzy(), {Vec2{300, 200}});
+        advance(run, 50, {Vec2{300, 200}, true});
+        expect_sprint_meal(run, {465, 200}, 18);
+        for (unsigned tick = 0; tick < 120 && !run.frenzied(); ++tick) {
+            run.step({Vec2{650, 200}, true});
+        }
+        require(run.frenzy() == 390, "A new chain with Burst starts at 6.5 seconds");
+        return;
+    }
+    throw std::runtime_error("No tested seed offered Burst");
+}
+
 struct Test {
     std::string_view name;
     void (*run)();
 };
 
 constexpr std::array tests{
-    Test{"simulation_tick", simulation_tick}, Test{"vector_math", vector_math}, Test{"world_bounds", world_bounds},
+    Test{"simulation_tick", simulation_tick}, Test{"vector_math", vector_math},
+    Test{"world_bounds", world_bounds},
     Test{"portable_trigonometry", portable_trigonometry},
     Test{"player_movement", player_movement}, Test{"brute_force_neighbors", brute_force_neighbors},
     Test{"boids_forces", boids_forces_test}, Test{"schooling_tick", schooling_tick},
@@ -984,12 +1114,15 @@ constexpr std::array tests{
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
-    Test{"predator_lunge", predator_lunge}, Test{"leviathan_lunge", leviathan_lunge}, Test{"pack_hunt", pack_hunt},
+    Test{"predator_lunge", predator_lunge}, Test{"leviathan_lunge", leviathan_lunge},
+    Test{"pack_hunt", pack_hunt},
     Test{"species_signatures", species_signatures},
     Test{"sprint_stamina", sprint_stamina}, Test{"spread_transition", spread_transition},
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
-    Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives}, Test{"automatic_birth", automatic_birth},
-    Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size}, Test{"growth_diminishes", growth_diminishes},
+    Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives},
+    Test{"automatic_birth", automatic_birth},
+    Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size},
+    Test{"growth_diminishes", growth_diminishes},
     Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
@@ -997,7 +1130,10 @@ constexpr std::array tests{
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"ecology_resources", ecology_resources},
-    Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world}, Test{"bite_geometry", bite_geometry},
+    Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},
+    Test{"bite_geometry", bite_geometry},
+    Test{"feeding_stamina", feeding_stamina}, Test{"frenzy_lifecycle", frenzy_lifecycle},
+    Test{"frenzy_defense", frenzy_defense}, Test{"burst_trait", burst_trait},
 };
 }  // namespace
 
