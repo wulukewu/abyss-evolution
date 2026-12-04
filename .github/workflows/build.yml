@@ -27,8 +27,50 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  build-scope:
+    name: Check whether this update needs a build
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.paths.outputs.run }}
+    steps:
+      # GitHub's PR path filter uses the whole PR diff, not the individual push.
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: Check paths in a PR push
+        id: paths
+        shell: bash
+        env:
+          CHECK_PUSH: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          result=true
+          paths="$RUNNER_TEMP/build-paths"
+          if [[ "$CHECK_PUSH" == true && -n "$BEFORE" && -n "$AFTER" ]] &&
+             git diff --no-renames --name-only -z "$BEFORE" "$AFTER" -- > "$paths" &&
+             [[ -s "$paths" ]]; then
+            result=false
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                docs/delivery/HOW_TO_RUN.txt) result=true; break ;;
+                docs/*|*.md|LICENSE) ;;
+                *) result=true; break ;;
+              esac
+            done < "$paths"
+          fi
+          if [[ "$result" == false ]]; then
+            echo 'Documentation-only push: skipping all build and test jobs.'
+          fi
+          echo "run=$result" >> "$GITHUB_OUTPUT"
+
   linux-shards:
     name: Linux headless Release (${{ matrix.suite }})
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -73,8 +115,8 @@ jobs:
   linux-headless:
     name: Linux headless
     runs-on: ubuntu-24.04
-    needs: linux-shards
-    if: ${{ always() }}
+    needs: [build-scope, linux-shards]
+    if: ${{ always() && !cancelled() && needs.build-scope.outputs.run == 'true' }}
     steps:
       - name: Require all Linux shards
         env:
@@ -83,6 +125,8 @@ jobs:
 
   linux-musl:
     name: Linux x86_64 musl trace
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -113,6 +157,8 @@ jobs:
 
   linux-desktop:
     name: Linux x86_64 desktop download
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -144,6 +190,8 @@ jobs:
 
   macos-desktop:
     name: macOS arm64 Desktop Release and core tests
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -193,6 +241,8 @@ jobs:
 
   windows-desktop:
     name: Windows x64 Desktop Release and core tests
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true'
     runs-on: windows-2022
     defaults:
       run:
@@ -263,7 +313,8 @@ jobs:
 
   desktop-playthrough:
     name: ${{ matrix.platform }} (${{ matrix.suite }})
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    needs: build-scope
+    if: needs.build-scope.outputs.run == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
