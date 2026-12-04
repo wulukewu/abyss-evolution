@@ -1,0 +1,87 @@
+# Doxyfile for Abyss: Evolution
+#
+# Generates the browsable API reference published to GitHub Pages.
+# HTML output lands in build/docs/html; warnings accumulate in
+# build/docs/warnings.log (see .github/workflows/docs.yml).
+#
+# Build locally with: doxygen Doxyfile
+# (or) cmake --build <dir> --target docs   when CMake finds Doxygen.
+
+# ---------------------------------------------------------------- Project ----
+DOXYFILE_ENCODING      = UTF-8
+PROJECT_NAME           = "Abyss: Evolution"
+PROJECT_BRIEF          = "API reference for a 2D ocean survival game built on a deterministic simulation core (abyss_core) and a raylib desktop layer"
+PROJECT_LOGO           =
+
+# ------------------------------------------------------------- Input files ---
+INPUT                  = include src README.md
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+# Only library code is documented; benches, tests, assets and build artifacts stay out.
+EXCLUDE_PATTERNS       = */build/* \
+                         */tests/* \
+                         */benchmarks/* \
+                         */cmake/* \
+                         */_deps/*
+# Windows-only resource accessor whose declaration lives in a CMake-generated header
+# outside the repository, so Doxygen cannot resolve it (prevents "not declared" noise).
+EXCLUDE                = src/embedded_resource.cpp
+EXCLUDE_SYMBOLS        =
+EXAMPLE_PATH           =
+
+# ------------------------------------------------------------ Documentation --
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+HIDE_UNDOC_MEMBERS     = NO
+TYPEDEF_HIDES_STRUCT   = NO
+JAVADOC_AUTOBRIEF      = NO
+QT_AUTOBRIEF           = NO
+MULTILINE_CPP_IS_BRIEF = NO
+BUILTIN_STL_SUPPORT    = YES
+ALIASES                =
+ENABLED_SECTIONS       =
+SORT_MEMBER_DOCS       = YES
+FULL_PATH_NAMES        = NO
+STRIP_CODE_COMMENTS    = YES
+
+# ------------------------------------------------------------------- Output --
+OUTPUT_DIRECTORY       = build/docs
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+GENERATE_MAN           = NO
+GENERATE_XML           = NO
+GENERATE_TREEVIEW      = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+USE_HTAGS              = NO
+
+# ------------------------------------------------------------------ Graphs ---
+HAVE_DOT               = YES
+DOT_NUM_THREADS        = 4
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+INCLUDE_GRAPH          = NO
+INCLUDED_BY_GRAPH      = NO
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+GRAPHICAL_HIERARCHY    = YES
+DIRECTORY_GRAPH        = NO
+UML_LOOK               = YES
+UML_LIMIT_NUM_FIELDS   = 20
+TEMPLATE_RELATIONS     = NO
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+DOT_CLEANUP            = YES
+MAX_DOT_GRAPH_DEPTH    = 25
+
+# ----------------------------------------------------------------- Warnings --
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = NO
+WARN_FORMAT            = "$file:$line: $text"
+WARN_LOGFILE           = build/docs/warnings.log
