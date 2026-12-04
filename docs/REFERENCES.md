@@ -94,6 +94,10 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 
 作者定案巨獸戰、結算項目、展示場景及節奏目標。OpenCode 的 AI 助手協助實作、回歸測試及 Linux/Xvfb 驗證。沒有新增遊戲依賴或素材；巨獸吼聲和戰鬥音樂沿用上表，截圖是實際視窗擷取後轉成 PNG。真人正式通關與課程交付仍由作者驗收。
 
+## Phase 7F 狂熱與狀態提示
+
+OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb 畫面。沿用 7C 已嵌入的音效及 raylib 程序繪圖，未新增外部素材或函式庫。
+
 ## Documentation toolchain
 
 | 工具 | 用途與授權 |
