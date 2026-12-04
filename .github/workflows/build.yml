@@ -312,7 +312,6 @@ jobs:
           if-no-files-found: error
 
   desktop-playthrough:
-    name: ${{ matrix.platform }} (${{ matrix.suite }})
     needs: build-scope
     if: needs.build-scope.outputs.run == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     runs-on: ${{ matrix.runner }}
