@@ -228,21 +228,40 @@ void Simulation::replenish_population() {
     for (auto species : replenishable) {
         const auto& parameters = species_parameters(species);
         auto& count = counts[static_cast<std::size_t>(species)];
-        if (count >= parameters.minimum) continue;
-        const auto limit = std::min(parameters.maximum, count + std::max<std::size_t>(4, parameters.maximum / 12));
+        const bool mature_hunters = world_.nursery && tick_ >= nursery_refuge_ticks &&
+            parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
+        const auto maximum = mature_hunters ? parameters.maximum * 13 / 10 : parameters.maximum;
+        // Raising the deep refill threshold as far as the shallow one overshot
+        // the target population increase in the deeper bands.
+        const auto minimum_factor = parameters.habitat == Zone::sunlight ? 12u : 10u;
+        const auto minimum = mature_hunters ? maximum * minimum_factor / 13 : parameters.minimum;
+        if (count >= minimum) continue;
+        const auto limit = std::min(maximum, count + std::max<std::size_t>(4, maximum / 12));
         while (count < limit && world_.agents.size() < execution_.population_limit &&
                next_id_ <= std::numeric_limits<AgentId>::max()) {
             bool placed = false;
-            const auto preferred = spawn_hotspot(species, static_cast<std::size_t>(next_id_));
+            auto preferred = spawn_hotspot(species, static_cast<std::size_t>(next_id_));
+            if (mature_hunters && species == Species::shallow_hunter && next_id_ % 2 == 0 &&
+                !world_.hotspots.empty() && world_.hotspots.front().zone == Zone::sunlight) {
+                preferred = 0;
+            }
             for (unsigned attempt = 0; attempt < 8; ++attempt) {
                 // Allow ambient fallback if the school blocks the preferred site.
                 const auto hotspot = attempt < 4 ? preferred : std::nullopt;
                 const Vec2 point = sample_spawn(species, hotspot);
-                if (tick_ <= nursery_ticks && near_nursery(world_, species, point, nursery_radius + 40.0F)) continue;
+                if (near_nursery(world_, species, point, nursery_radius + 40.0F)) continue;
                 if (std::ranges::any_of(std::span(school).first(players), [&](Vec2 fish) {
                         return length_squared(point - fish) < clearance_squared;
                     })) continue;
                 add_wild(species, point, sample(random_) * tau, hotspot);
+                if (mature_hunters && species == Species::shallow_hunter && count >= parameters.maximum &&
+                    (count - parameters.maximum) % 2 == 0) {
+                    // Larger hunters arrive with the late surplus; the starting cohort stays recognizable.
+                    constexpr float adult_scale = 1.35F;
+                    auto& newcomer = world_.agents.back();
+                    newcomer.body_size *= adult_scale;
+                    *newcomer.wild_health *= adult_scale;
+                }
                 ++count;
                 placed = true;
                 break;
