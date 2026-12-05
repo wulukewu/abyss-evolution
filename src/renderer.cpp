@@ -111,7 +111,7 @@ bool draw_traced_backdrop(Rectangle view, const std::array<Layer, N>& layers, fl
         // Far: flat fog silhouette. Mid: fogged colours. Near: dark, keeping only the lit edges.
         style.silhouette = l == 0;
         style.tint = l == 2 ? Color{4, 11, 17, 255} : layer.body;
-        style.tint_amount = l == 0 ? 1.0F : l == 1 ? .74F : .66F;
+        style.tint_amount = l == 0 ? 1.0F : l == 1 ? .82F : .80F;
         const float scroll = view.x * zoom * layer.parallax;
         const int first = static_cast<int>(std::floor(scroll / layer.spacing)) - 1;
         for (int i = first; i * layer.spacing - scroll < size.x + layer.spacing; ++i) {
@@ -337,8 +337,8 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         const float charge = 1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration);
         scale *= 1 - .23F * charge;
         const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
-        const float glow = boss ? .40F + .32F * charge : .18F + .42F * charge;
-        DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 2.2F) * size, Fade(flare, glow * visibility),
+        const float glow = boss ? .40F + .32F * charge : .14F + .36F * charge;
+        DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 1.75F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
@@ -353,7 +353,7 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         for (int i = -2; i <= 2; ++i) {
             const auto start = fish.position + side * (i * size * .22F);
             const auto tail = start - fish.attack.heading * (size * (2.9F - .38F * std::abs(i)) + 20);
-            DrawLineEx(point(start), point(tail), std::max(2.0F, size * .12F),
+            DrawLineEx(point(start), point(tail), std::max(1.5F, size * .075F),
                        Fade(danger_light, visibility * (i == 0 ? .50F : .22F)));
         }
     }
@@ -451,7 +451,10 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
     // Reject the vast majority of the ocean before geometry and relationship work.
     const float margin = species_parameters(Species::leviathan).size * 3 + 4;
     const Rectangle nearby{view.x - margin, view.y - margin, view.width + 2 * margin, view.height + 2 * margin};
+    // Two passes: everything else first, then the school on top so it is never buried.
+    for (int layer = 0; layer < 2; ++layer)
     for (const auto& fish : run.world().agents) {
+        if (fish.player() != (layer == 1)) continue;
         if (!CheckCollisionPointRec(point(fish.position), nearby)) continue;
         const bool player = fish.player();
         const bool on_screen = CheckCollisionPointRec(point(fish.position), view);
@@ -492,7 +495,8 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                                Fade(prey_light, 0));
         }
         if (fish.motion == Motion::fleeing) draw_escape(fish, state.time, visibility);
-        if (cue < 1) draw_relation(fish, relation, state.time, visibility * (1 - cue));
+        // Shallow water keeps rings, thinner and fainter so they sit under the art (owner choice B).
+        if (cue < 1) draw_relation(fish, relation, state.time, visibility * (1 - cue), .45F);
         float scale = 1;
         if (fish.inflated()) {
             const auto left = fish.trait_ticks - Agent::inflation_cooldown;
@@ -828,7 +832,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             // Soft halo of the rim colour so silhouettes separate from the dark water.
             const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
             draw_creature(fish, state.time, relation_rim(relation),
-                          cue * visibility * (relation == FoodRelation::danger ? (hunting ? .12F : .07F) : .04F), 1.22F,
+                          cue * visibility * (relation == FoodRelation::danger ? (hunting ? .14F : .09F) : .04F), 1.22F,
                           false, 0, Paint::flat);
         }
         if (luminous(fish.species) || creature_art().has(fish.species)) {
@@ -847,8 +851,12 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         if (threat) {
             const auto eye = creature_eye(fish);
             const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : .35F;
-            DrawCircleGradient(eye.x, eye.y, std::max(5.0F, fish.size() * .32F),
-                               Fade(danger_light, charge * std::max(.5F, visibility)), Fade(danger_light, 0));
+            const float seen = std::max(.5F, visibility);
+            DrawCircleGradient(eye.x, eye.y, std::max(6.0F, fish.size() * (.36F + .14F * charge)),
+                               Fade(danger_light, charge * seen), Fade(danger_light, 0));
+            // A small hot core keeps the eye readable on distant or dark silhouettes.
+            DrawCircleGradient(eye.x, eye.y, std::max(2.5F, fish.size() * .09F),
+                               Fade(Color{255, 196, 160, 255}, .70F * charge * seen), Fade(danger_light, 0));
         }
         if (relation == FoodRelation::swallow && fish.body_size >= 6) {
             DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 1.5F,

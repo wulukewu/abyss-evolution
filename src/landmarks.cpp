@@ -80,6 +80,9 @@ bool traced_coral(Vector2 p, float time) {
     PropStyle style;
     style.time = time;
     style.sway = 3;
+    // The traced coral is louder than the fish; pull it toward the reef rock (ART_DIRECTION section 3).
+    style.tint = {44, 92, 104, 255};
+    style.tint_amount = .30F;
     art.draw(Prop::coral_b, {p.x - 92, p.y + 142}, 250, style);
     style.mirror = true;
     art.draw(Prop::coral_a, {p.x + 98, p.y + 144}, 230, style);

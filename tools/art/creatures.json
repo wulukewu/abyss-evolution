@@ -16,7 +16,19 @@
     "leviathan": "a huge armored deep-sea monster fish facing right, very dark navy body with a lighter rim on top, three tall spiky dorsal fins, a row of glowing cyan spots along the side, enormous jaws with many sharp pale teeth, glowing red eye, forked tail"
   },
   "adjust": {
-    "_comment": "Post-trace colour tweaks per species: saturation and value multipliers (light organs untouched)."
+    "_comment": "Post-trace colour tweaks per species: saturation and value multipliers (light organs untouched).",
+    "octopus": {
+      "saturation": 0.62,
+      "value": 0.86
+    },
+    "jellyfish": {
+      "saturation": 0.66,
+      "value": 0.9
+    },
+    "puffer": {
+      "saturation": 0.66,
+      "value": 0.9
+    }
   },
   "trace": {
     "_comment": "Per-species full-level overrides: width, speckle, color_precision, layer_difference, max_colors, simplify, pre_tones/pre_blur (smooth before tracing), min_area (drop tiny shapes), warm_glow (flag yellow-orange shapes as light organs).",

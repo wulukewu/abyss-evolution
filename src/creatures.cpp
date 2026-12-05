@@ -233,7 +233,7 @@ Vector2 creature_eye(const Agent& fish) {
     return p.at(f.front * .60F, -.16F);
 }
 
-void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity) {
+void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity, float ring_weight) {
     if (relation == FoodRelation::swallow) return;
     const auto pos = Vector2{fish.position.x, fish.position.y};
     const float radius = fish.size() * (fish.species == Species::leviathan ? 1.40F : 1.38F) + 3;
@@ -243,7 +243,8 @@ void draw_relation(const Agent& fish, FoodRelation relation, float time, float o
         DrawCircleGradient(static_cast<int>(pos.x), static_cast<int>(pos.y), radius * 1.8F,
                            Fade(danger_light, opacity * glow), Fade(danger_light, 0));
     }
-    const float thickness = std::clamp(fish.body_size * .06F, 1.85F, 4.0F);
+    const float thickness = std::clamp(fish.body_size * .06F, 1.85F, 4.0F) * (.4F + .6F * ring_weight);
+    opacity *= ring_weight;
     if (relation == FoodRelation::danger) {
         DrawRing(pos, radius, radius + thickness, 0, 360, 36, Fade(color, .86F * opacity));
     } else {

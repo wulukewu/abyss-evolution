@@ -73,7 +73,10 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.
  * @param relation Verdict computed for this fish versus the school.
  * @param time    Session seconds pulsing hunting auras.
  * @param opacity Alpha multiplier matching the owning creature pass.
+ * @param ring_weight Strength of the ring itself (alpha and thickness); 1 for the menu legend,
+ *                    lower in the world so the rings sit under the creature art.
  */
-void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity = 1.0F);
+void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity = 1.0F,
+                   float ring_weight = 1.0F);
 
 }  // namespace abyss
