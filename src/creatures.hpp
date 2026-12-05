@@ -6,6 +6,7 @@
 #pragma once
 
 #include "abyss/simulation.hpp"
+#include "creature_art.hpp"
 
 #include <raylib.h>
 
@@ -45,9 +46,22 @@ inline constexpr Color danger_light{255, 87, 107, 255};
  * @param opacity   Global alpha multiplier in [0, 1] (default fully visible).
  * @param scale     Extra size multiplier on top of body_size (default 1).
  * @param glow_only When true, skips geometry and paints just the light organs.
+ * @param shade     Silhouette amount in [0, 1]: 0 keeps the species colours, 1 draws a dark
+ *                  body with small dark eyes (deep-water style, docs/ART_DIRECTION.md section 5).
+ * @param paint     Traced-art colouring: natural colours, one flat colour (`tint`) or emissive parts only.
+ *                  Procedural fallback shapes always use `tint`.
+ * @param recolor   Traced art in natural mode: how far colours move toward `tint` [0, 1].
  */
 void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.0F,
-                   float scale = 1.0F, bool glow_only = false);
+                   float scale = 1.0F, bool glow_only = false, float shade = 0.0F,
+                   Paint paint = Paint::natural, float recolor = 0.0F);
+
+/**
+ * @brief Eye position of a creature's drawn silhouette, used to light danger eyes.
+ * @param fish Agent whose current pose places the eye.
+ * @return World-space centre of the eye (body centre for eyeless forms).
+ */
+[[nodiscard]] Vector2 creature_eye(const Agent& fish);
 
 /**
  * @brief Paint food-relation indicator rings around one fish.
@@ -59,7 +73,10 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity = 1.
  * @param relation Verdict computed for this fish versus the school.
  * @param time    Session seconds pulsing hunting auras.
  * @param opacity Alpha multiplier matching the owning creature pass.
+ * @param ring_weight Strength of the ring itself (alpha and thickness); 1 for the menu legend,
+ *                    lower in the world so the rings sit under the creature art.
  */
-void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity = 1.0F);
+void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity = 1.0F,
+                   float ring_weight = 1.0F);
 
 }  // namespace abyss

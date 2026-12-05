@@ -1,7 +1,10 @@
 #include "landmarks.hpp"
 
+#include "prop_art.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace abyss {
 namespace {
@@ -54,7 +57,59 @@ void round_branch(Vector2 from, Vector2 elbow, Vector2 tip, float width, Color c
     DrawCircleSector(tip, width * .385F, 0, 360, 12, color);
 }
 
+// Traced scenery placement around a hotspot centre (bottom-centre bases, world units).
+constexpr float vent_width = 300;
+constexpr std::array<Vector2, 3> vent_mouth_fractions{{{.525F, .816F}, {.253F, .518F}, {.778F, .366F}}};
+
+/// Chimney mouths of a vent site: from the traced prop when present, else the procedural layout.
+std::vector<Vector2> vent_mouths(Vector2 p) {
+    std::vector<Vector2> mouths;
+    if (prop_art().has(Prop::vent)) {
+        for (const auto f : vent_mouth_fractions) {
+            mouths.push_back({p.x + (f.x - .5F) * vent_width, p.y + 150 - f.y * vent_width});
+        }
+    } else {
+        for (int i = 0; i < 5; ++i) mouths.push_back({p.x - 149 + i * 69.0F, p.y + 99 - (i * 19 % 92)});
+    }
+    return mouths;
+}
+
+bool traced_coral(Vector2 p, float time) {
+    const auto& art = prop_art();
+    if (!art.has(Prop::coral_a) || !art.has(Prop::coral_b)) return false;
+    PropStyle style;
+    style.time = time;
+    style.sway = 3;
+    // The traced coral is louder than the fish; pull it toward the reef rock (ART_DIRECTION section 3).
+    style.tint = {44, 92, 104, 255};
+    style.tint_amount = .30F;
+    art.draw(Prop::coral_b, {p.x - 92, p.y + 142}, 250, style);
+    style.mirror = true;
+    art.draw(Prop::coral_a, {p.x + 98, p.y + 144}, 230, style);
+    style.mirror = false;
+    art.draw(Prop::coral_a, {p.x - 4, p.y + 156}, 150, style);
+    return true;
+}
+
+bool traced_kelp(Vector2 p, float time, Color tint) {
+    const auto& art = prop_art();
+    if (!art.has(Prop::kelp)) return false;
+    PropStyle style;
+    style.time = time;
+    style.tint = tint;
+    style.tint_amount = .12F;
+    for (int i = 0; i < 6; ++i) {
+        const float height = 170 + (i * 61 % 120);
+        style.sway = 14 + 4 * (i % 3);
+        style.mirror = i % 2 == 1;
+        art.draw(Prop::kelp, {p.x - 175 + i * 70.0F + (i * 37 % 19), p.y + 150 - (i % 3) * 8.0F},
+                 height / art.aspect(Prop::kelp), style);
+    }
+    return true;
+}
+
 void coral(Vector2 p, float time) {
+    if (traced_coral(p, time)) return;
     constexpr Color stone{19, 57, 76, 255}, crest{35, 88, 100, 255};
     constexpr std::array corals{Color{201, 123, 145, 255}, Color{222, 156, 112, 255}, Color{167, 120, 190, 255}};
     rock_bed({p.x, p.y + 118}, stone, crest);
@@ -82,6 +137,7 @@ void coral(Vector2 p, float time) {
 }
 
 void kelp(Vector2 p, float time, Color tint) {
+    if (traced_kelp(p, time, tint)) return;
     rock_bed({p.x, p.y + 146}, Color{9, 28, 47, 255}, Color{21, 53, 65, 255});
     for (int i = 0; i < 9; ++i) {
         const float x = p.x - 172 + i * 42;
@@ -106,12 +162,43 @@ void kelp(Vector2 p, float time, Color tint) {
 }
 
 void vents(Vector2 p, float time, Color tint) {
+    if (prop_art().has(Prop::vent)) {
+        prop_art().draw(Prop::vent, {p.x, p.y + 150}, vent_width, {});
+        int i = 0;
+        for (const auto mouth : vent_mouths(p)) {
+            // Drifting smoke over the traced plume, plus glowing mouths and bubbles.
+            for (int j = 0; j < 5; ++j) {
+                const float life = std::fmod(time * .11F + j / 5.0F + i * .37F, 1.0F);
+                const Vector2 puff{mouth.x + 26 * life * std::sin(life * 3.1F + i), mouth.y - 10 - 200 * life};
+                const auto smoke = ColorLerp(Color{70, 78, 90, 255}, Color{22, 28, 40, 255}, life);
+                DrawCircleGradient(puff.x, puff.y, 8 + 28 * life, Fade(smoke, .30F * (1 - life) * std::min(1.0F, life * 6)),
+                                   Fade(smoke, 0));
+            }
+            DrawCircleGradient(static_cast<int>(mouth.x), static_cast<int>(mouth.y), 30, Fade(tint, .45F), Fade(tint, 0));
+            for (int j = 0; j < 8; ++j) {
+                const float life = std::fmod(time * .36F + j * .13F + i * .28F, 1.0F);
+                const Vector2 bubble{mouth.x + 22 * life * std::sin(life * 5.0F + i), mouth.y - 160 * life};
+                DrawCircleSector(bubble, 2.4F + life * 2.4F, 0, 360, 10, Fade(tint, .45F * (1 - life)));
+            }
+            ++i;
+        }
+        return;
+    }
     shelf({p.x, p.y + 134}, 231, Color{17, 18, 42, 255});
     for (int i = 0; i < 5; ++i) {
         const float x = p.x - 149 + i * 69;
         const float y = p.y + 99 - (i * 19 % 92);
         DrawLineEx({x - 8, p.y + 122}, {x, y}, 26, Color{31, 32, 66, 255});
         DrawLineEx({x + 4, p.y + 119}, {x + 7, y + 8}, 5, Color{58, 49, 97, 255});
+        // Mineral smoke rising from each chimney: soft, drifting, fading as it widens.
+        for (int j = 0; j < 9; ++j) {
+            const float life = std::fmod(time * .11F + j / 9.0F + i * .37F, 1.0F);
+            const Vector2 puff{x + 30 * life * std::sin(life * 3.1F + i) + 18 * life * life, y - 12 - 230 * life};
+            const float radius = 9 + 34 * life;
+            const auto smoke = ColorLerp(Color{58, 66, 78, 255}, Color{22, 28, 40, 255}, life);
+            DrawCircleGradient(puff.x, puff.y, radius, Fade(smoke, .55F * (1 - life) * std::min(1.0F, life * 6)),
+                               Fade(smoke, 0));
+        }
         DrawCircleGradient(static_cast<int>(x), static_cast<int>(y), 34, Fade(tint, .52F), Fade(tint, 0));
         DrawLineEx({x - 9, y}, {x + 10, y}, 4, tint);
         for (int j = 0; j < 10; ++j) {
@@ -136,6 +223,28 @@ void draw_landmarks(const World& world, Rectangle view, float time) {
         case Zone::sunlight: coral(center, time); break;
         case Zone::twilight: kelp(center, time, tint); break;
         case Zone::midnight: vents(center, time, tint); break;
+        }
+    }
+}
+
+void draw_landmark_glow(const World& world, Rectangle view, float time) {
+    for (const auto& site : world.hotspots) {
+        if (site.zone != Zone::midnight) continue;
+        const Vector2 p{site.center.x, site.center.y};
+        if (!CheckCollisionCircleRec(p, 330, view)) continue;
+        const auto tint = tints[static_cast<std::size_t>(site.zone)];
+        const float glow = .25F + .75F * site.richness();
+        const auto mouths = vent_mouths(p);
+        for (int i = 0; i < static_cast<int>(mouths.size()); ++i) {
+            const float x = mouths[i].x;
+            const float y = mouths[i].y;
+            DrawCircleGradient(x, y, 26, Fade(tint, .70F * glow), Fade(tint, 0));
+            DrawLineEx({x - 9, y}, {x + 10, y}, 4, Fade(tint, glow));
+            for (int j = 0; j < 10; ++j) {
+                const float life = std::fmod(time * .36F + j * .11F + i * .28F, 1.0F);
+                const Vector2 bubble{x + 26 * life * std::sin(life * 5.0F + i), y - 170 * life};
+                DrawCircleSector(bubble, 2.0F + life * 2.0F, 0, 360, 8, Fade(tint, .40F * glow * (1 - life)));
+            }
         }
     }
 }
