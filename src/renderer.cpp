@@ -554,7 +554,8 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         // The school stays the brightest thing, but dims a little in deep water so it does not glare.
         const bool mature = mature_hunter(fish);
         // Mature hunters read darker and more saturated, with an ember rim (see draw below).
-        const float shade = player ? .35F * deep_style(fish_depth)
+        // The school is a touch darker everywhere so packed groups read as fish, not a mint blob.
+        const float shade = player ? .14F + .30F * deep_style(fish_depth)
                                    : std::max(deep_style(fish_depth), mature ? .38F : 0.0F);
         const float cue = player ? 0.0F : rim_cue(fish_depth);
         if (edible && fish.body_size >= 6) {
@@ -565,7 +566,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         }
         if (fish.motion == Motion::fleeing) draw_escape(fish, state.time, visibility);
         // Shallow water keeps rings, thinner and fainter so they sit under the art (owner choice B).
-        if (cue < 1) draw_relation(fish, relation, state.time, visibility * (1 - cue), .45F);
+        if (cue < 1) draw_relation(fish, relation, state.time, visibility * (1 - cue), .30F);
         float scale = 1;
         if (fish.inflated()) {
             const auto left = fish.trait_ticks - Agent::inflation_cooldown;
