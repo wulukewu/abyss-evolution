@@ -925,7 +925,7 @@ void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
     case Menu::victory: draw_victory(font, run); break;
     case Menu::extinct: draw_overlay(font, "Game Over", "Your school has gone extinct."); break;
     case Menu::demo:
-        draw_panel({248, 104, 464, 356});
+        draw_panel({248, 104, 464, 404});  // six 48 px rows from y 202 plus padding
         font.text("Demo scenes", 277, 121, 35);
         font.text("Choose a preset  /  1-6   /   F2 or Esc to close", 277, 169, 16, interface_muted);
         break;
