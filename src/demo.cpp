@@ -93,8 +93,7 @@ Simulation DemoRun::create(DemoScene scene, std::uint32_t seed, Execution execut
     }
     run.statistics_.upgrades.clear();
     const bool twilight = scene == DemoScene::twilight;
-    const Vec2 lair{run.world_.size.x * .5F,
-                    run.world_.size.y * species_parameters(Species::leviathan).preferred_depth};
+    const Vec2 lair = basin_lair(run.world_, species_parameters(Species::leviathan).preferred_depth);
     const Vec2 center = twilight ? Vec2{9800, 7700} : lair - Vec2{205, 0};
     move_school(run, center);
     std::erase_if(run.world_.agents, [&](const Agent& fish) {

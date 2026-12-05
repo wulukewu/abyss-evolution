@@ -61,4 +61,25 @@ struct BasinSpan {
  */
 [[nodiscard]] Vec2 confine_to_basin(const World& world, Vec2 position, float margin = 0.0F) noexcept;
 
+/**
+ * @brief Centre of open water at a depth: the Leviathan's lair at its preferred depth.
+ * @param world World whose basin is used; without a basin this is the horizontal middle.
+ * @param depth Depth fraction of the lair.
+ * @return World-space point midway between the walls at that depth.
+ */
+[[nodiscard]] Vec2 basin_lair(const World& world, float depth) noexcept;
+
+/**
+ * @brief Share of a depth band's full-width rectangle that is open water.
+ *
+ * Normal play scales each band's plankton and wildlife counts by this share so the basin shape
+ * keeps the rectangle's ecological density instead of crowding the narrower deep water.
+ *
+ * @param world World whose basin is measured.
+ * @param top Depth fraction where the band begins.
+ * @param bottom Depth fraction where the band ends.
+ * @return Fraction in (0, 1]; exactly 1 when the world has no basin.
+ */
+[[nodiscard]] float basin_open_fraction(const World& world, float top, float bottom) noexcept;
+
 }  // namespace abyss

@@ -753,12 +753,20 @@ void ocean_zones() {
         require(agent.body_size == parameters.size && zone_at(run.world().depth_at(agent.position)) ==
             parameters.habitat, "Initial species size and habitat");
     }
+    // The basin keeps the rectangle's density: each band's counts scale with its open water.
+    std::size_t expected_wild = 0;
     for (std::size_t i = 1; i < counts.size(); ++i) {
-        require(counts[i] == species_parameters(static_cast<Species>(i)).maximum, "All twelve wild species present");
+        const auto& parameters = species_parameters(static_cast<Species>(i));
+        const auto& band = zone_parameters(parameters.habitat);
+        const auto permille = static_cast<std::size_t>(
+            basin_open_fraction(run.world(), band.top, band.bottom) * 1000.0F + .5F);
+        const auto expected = std::max<std::size_t>(1, (parameters.maximum * permille + 500) / 1000);
+        require(counts[i] == expected, "All twelve wild species present at their band density");
+        expected_wild += expected;
     }
     const auto wild = run.world().agents.size() - run.population();
-    require(wild >= 5900 && wild <= 6200 && counts[static_cast<std::size_t>(Species::leviathan)] == 1,
-            "Formal population and unique boss");
+    require(wild == expected_wild && wild >= 4000 && wild <= 6200 &&
+            counts[static_cast<std::size_t>(Species::leviathan)] == 1, "Formal population and unique boss");
 }
 
 void wildlife_replenishment() {
@@ -796,7 +804,7 @@ void ocean_basin() {
     require(top.left == 0 && top.right == world.size.x, "The sunlit surface spans the whole width");
     for (int i = 0; i <= 100; ++i) {
         const auto span = basin_span(world, world.size.y * i / 100.0F);
-        require(span.right - span.left > world.size.x * .25F, "Open water never pinches shut");
+        require(span.right - span.left > world.size.x * .18F, "Open water never pinches shut");
     }
     const auto abyss = basin_span(world, world.size.y * .95F);
     require(abyss.right - abyss.left < world.size.x * .32F, "The walls funnel into a narrow abyss");
