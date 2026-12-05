@@ -62,12 +62,12 @@ void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, flo
     restored *= effects_.feed_gain;
     stamina_ = std::min(capacity, stamina_ + static_cast<unsigned>(restored));
 
-    // Reaching the combo threshold starts Frenzy; later meals top the countdown up by
-    // frenzy_extension ticks (never below one combo window), capped at frenzy_max plus
-    // any Burst bonus. Eating once per combo window therefore sustains Frenzy.
+    // Reaching the combo threshold starts Frenzy; later meals top the remaining countdown up,
+    // capped at frenzy_max plus any Burst bonus: a swallowed fish adds a second, plankton or
+    // scraps a fifth of one. Steady hunting sustains Frenzy; grazing alone lets it run out.
     if (feeding_combo_ >= frenzy_threshold) {
         if (frenzied()) {
-            frenzy_ticks_ = std::min(std::max(frenzy_ticks_ + frenzy_extension, combo_window),
+            frenzy_ticks_ = std::min(frenzy_ticks_ + (prey != 0 ? frenzy_extension : frenzy_graze_extension),
                                      frenzy_max + effects_.frenzy_bonus);
         } else {
             frenzy_ticks_ = frenzy_duration + effects_.frenzy_bonus;

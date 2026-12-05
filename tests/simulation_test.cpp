@@ -1076,12 +1076,12 @@ void frenzy_lifecycle() {
     require(run.feeding_combo() == 15 && run.frenzy() == 300, "The fifteenth meal starts a five-second Frenzy");
     const PlayerInput held{Vec2{300, 202}, true};
     run.step(held);
-    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 329,
-            "A further meal extends the free-sprint window by thirty ticks");
+    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 311,
+            "A further scrap meal tops the free-sprint window up by twelve ticks");
     advance(run, 8, held);
-    require(run.frenzy() == 480 && run.feeding_combo() == 24,
-            "Extra meals top the remaining countdown up to its eight-second cap");
-    advance(run, 479, held);
+    require(run.frenzy() == 399 && run.feeding_combo() == 24,
+            "Grazing slows the countdown but does not refill it to the cap");
+    advance(run, 398, held);
     require(run.frenzy() == 1 && run.feeding_combo() == 24 && run.stamina() == 300,
             "Without further meals the countdown runs down without spending stamina");
     run.step(held);
@@ -1090,34 +1090,51 @@ void frenzy_lifecycle() {
 }
 
 void frenzy_sustain() {
-    // One meal every 100 ticks (inside the 120-tick combo window) keeps Frenzy going far past
-    // the old eight-second ceiling; the remaining time is bounded, the total duration is not.
-    auto world = fixture();
-    world.hotspots.push_back({{300, 200}, 22, Zone::sunlight});  // delayed plankton reappear on the school
-    world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
-    for (unsigned meal = 0; meal < 20; ++meal) {
-        // Several plankton per slot so the orbiting school reliably reaches at least one.
-        for (unsigned copy = 0; copy < 4; ++copy) world.food.push_back({{300, 200}, 100 + 100 * meal, 0});
-    }
-    Simulation run(world, 73, {Backend::grid});
-    const PlayerInput held{Vec2{300, 200}, true};
-    unsigned frenzied_ticks = 0;
-    for (unsigned tick = 0; tick < 2000; ++tick) {
-        // Level-ups pause the simulation until an upgrade is chosen; Burst would move the cap.
-        while (!run.evolution_options().empty()) {
-            const auto options = run.evolution_options();
-            const auto pick = std::ranges::find_if(options, [](Upgrade up) { return up != Upgrade::burst; });
-            require(run.choose_upgrade(*pick), "The first non-Burst offer is accepted");
+    // Grazing alone: one plankton meal every 100 ticks slows the countdown but cannot sustain it.
+    {
+        auto world = fixture();
+        world.hotspots.push_back({{300, 200}, 22, Zone::sunlight});  // delayed plankton reappear on the school
+        world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
+        for (unsigned meal = 0; meal < 20; ++meal) {
+            for (unsigned copy = 0; copy < 4; ++copy) world.food.push_back({{300, 200}, 100 + 100 * meal, 0});
         }
-        run.step(held);
-        if (tick >= 1) require(run.frenzied(), "Regular meals never let Frenzy lapse");
-        require(run.frenzy() <= Simulation::frenzy_max, "The remaining countdown never exceeds its cap");
-        frenzied_ticks += run.frenzied();
+        Simulation run(world, 73, {Backend::grid});
+        run.step();
+        require(run.frenzied(), "The fifteenth meal starts Frenzy");
+        unsigned lasted = 0;
+        while (run.frenzied() && lasted < 2000) {
+            run.step({Vec2{300, 200}, true});
+            ++lasted;
+        }
+        require(!run.frenzied() && lasted > Simulation::frenzy_duration && lasted < 3 * Simulation::frenzy_max,
+                "Grazing stretches Frenzy a little but it still runs out");
     }
-    require(frenzied_ticks > 3 * Simulation::frenzy_max, "Frenzy outlasts the former fixed eight-second ceiling");
-    // Leaving the feeding ground starves the school; the remaining countdown (at most the cap) then expires.
-    advance(run, Simulation::frenzy_max + 1, {Vec2{900, 200}, true});
-    require(!run.frenzied() && run.feeding_combo() == 0, "Frenzy ends once meals stop for longer than the countdown");
+    // Hunting: swallowing a small fish every few tenths of a second sustains Frenzy at its cap
+    // for as long as prey keeps coming, far past the starting five seconds.
+    {
+        World world{{9000, 900}, {fish(1, {300, 200}), fish(2, {280, 215}), fish(3, {280, 185})}};
+        world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
+        AgentId id = 10;
+        for (float x = 420; x < 8600; x += 70) world.agents.push_back(fish(id++, {x, 200}, Species::shrimp));
+        Simulation run(world, 73, {Backend::grid});
+        run.step();
+        require(run.frenzied(), "The fifteenth meal starts Frenzy");
+        unsigned frenzied = 0, peak = 0;
+        for (unsigned tick = 0; tick < 1500 && run.frenzied(); ++tick) {
+            while (!run.evolution_options().empty()) {
+                const auto options = run.evolution_options();
+                const auto pick = std::ranges::find_if(options, [](Upgrade up) { return up != Upgrade::burst; });
+                require(run.choose_upgrade(*pick), "The first non-Burst offer is accepted");
+            }
+            run.step({Vec2{8900, 200}, true});
+            require(run.frenzy() <= Simulation::frenzy_max, "The remaining countdown never exceeds its cap");
+            peak = std::max(peak, run.frenzy());
+            ++frenzied;
+        }
+        std::cout << "frenzy_sustain hunting: frenzied_ticks=" << frenzied << " peak=" << peak << '\n';
+        require(frenzied > Simulation::frenzy_duration + Simulation::frenzy_max,
+                "Steady fish meals keep Frenzy going well past its starting duration");
+    }
 }
 
 void frenzy_defense() {
