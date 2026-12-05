@@ -1013,13 +1013,14 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
 }
 
 /// Onboarding panel near the bottom centre: icon, headline and a muted detail line. Never covers the school.
-void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size) {
+void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, bool demo_bar) {
     if (hint.alpha <= .01F) return;
     constexpr float icon_r = 10, pad = 14, height = 50;
     const float width = std::max(font.width(hint.title, 17, .5F), font.width(hint.detail, 13, .5F)) + 2 * pad +
                         2 * icon_r + 10;
     const float x = (size.x - width) * .5F;
-    const float y = size.y - 68 + (1 - hint.alpha) * 8;
+    // Sit above the demo shortcut bar when it is shown.
+    const float y = size.y - (demo_bar ? 112 : 68) + (1 - hint.alpha) * 8;
     Icon icon = Icon::fish;
     Color accent = ui_palette::mint;
     switch (hint.topic) {
@@ -1088,7 +1089,7 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
         draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
         draw_threats(pass.threats, pass.camera, state.time, size);
         draw_leviathan_marker(font, run, state, pass, size);
-        if (state.menu == Menu::playing) draw_guide_hint(font, state.hint, size);
+        if (state.menu == Menu::playing) draw_guide_hint(font, state.hint, size, state.demo);
         draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
     }
 }
