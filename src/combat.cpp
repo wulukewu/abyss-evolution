@@ -121,6 +121,16 @@ void Simulation::resolve_combat(TickProfile* profile) {
         }
     }
 
+    // A damaging (non-lethal) player bite keeps Frenzy alive for one combo window without
+    // extending it or advancing the feeding combo; meals still do both.
+    if (frenzied()) {
+        for (const auto& bite : bites_) {
+            if (!bite.lethal && find_agent(bite.attacker)->player()) {
+                frenzy_ticks_ = std::max(frenzy_ticks_, combo_window);
+            }
+        }
+    }
+
     for (std::size_t j = 0; j < previous.size(); ++j) {
         auto& fish = next_agents_[j];
         if (const auto attacker = kill_credit_[j]; attacker != 0) {
