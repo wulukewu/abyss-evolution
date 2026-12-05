@@ -51,6 +51,10 @@ await '^state=title tick=0'
 scene 1 'Opening'
 press_until F6 '^state=demo_fish '
 capture sunlight
+# Swim toward the coral reef (its edge marker sits bottom-right in this preset).
+xdotool mousemove --window "$window" $((width - 30)) $((height - 40))
+sleep 5
+xwd -silent -id "$window" -out "$output/reef.xwd"
 press_until F7 '^state=demo_depth '
 capture twilight-depth
 press_until F7 '^state=demo_depth '
