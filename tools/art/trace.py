@@ -43,7 +43,7 @@ SPECIES = ["player", "shoal", "shrimp", "puffer", "shallow_hunter", "lanternfish
            "squid", "barracuda", "angler", "gulper", "octopus", "leviathan"]
 # Trace resolution per species: small, numerous fish get fewer triangles.
 TRACE_WIDTH = {"player": 280, "shoal": 260, "shrimp": 300, "lanternfish": 300, "puffer": 340,
-               "jellyfish": 380, "squid": 420, "shallow_hunter": 420, "barracuda": 460,
+               "jellyfish": 260, "squid": 420, "shallow_hunter": 420, "barracuda": 460,
                "octopus": 420, "angler": 520, "gulper": 520, "leviathan": 640}
 
 
