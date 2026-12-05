@@ -1,9 +1,11 @@
 #include "renderer.hpp"
 #include "audio.hpp"
+#include "hit_feel.hpp"
 #include "demo.hpp"
 #include "embedded_assets.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <chrono>
 #include <cmath>
@@ -172,6 +174,8 @@ void play(const Options& options) {
     };
     identify_leviathan();
     CombatFeedback feedback;
+    HitFeel hit_feel;
+    std::array<AgentFlash, 12> flash_buffer{};
     float hit_hold = 0;
     bool left_used_by_menu = false;
     bool right_used_by_menu = false;
@@ -191,8 +195,9 @@ void play(const Options& options) {
             follow_school(camera, run, 3);
         }
         feedback = {};
+        hit_feel.clear();
         spread_latched = false;
-        hit_hold = view.shake = view.loss_flash = 0;
+        hit_hold = view.shake = view.loss_flash = view.punch = 0;
         view.stamina_fill = 1;
         accumulator = 0;
         view.last_tick_ms.reset();
@@ -355,6 +360,7 @@ void play(const Options& options) {
                 const bool sprinting = run.sprinting();
                 // The timer decrements before combat; a meal can trigger Frenzy after the bites resolve.
                 const bool frenzy_bite = run.frenzy() > 1;
+                const bool was_frenzied = run.frenzied();
                 const auto level = run.level();
                 const auto size = run.body_size();
                 const auto* boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
@@ -371,10 +377,17 @@ void play(const Options& options) {
                 }
                 accumulator -= Simulation::step_seconds;
                 feedback.record(run, size, frenzy_bite);
-                if (run.frenzied() && !frenzy_bite) {
-                    audio.play(SoundCue::evolved);
+                const auto hits = hit_feel.observe(run, {size, was_frenzied, boss_phase}, view.leviathan);
+                if (hits.team_bite) audio.play(SoundCue::team_bite);
+                if (hits.predator_bite) audio.play(SoundCue::predator_bite);
+                if (hits.leviathan_hit) audio.play(SoundCue::leviathan_hit);
+                if (hits.leviathan_miss || hits.lunge_start) audio.play(SoundCue::leviathan_lunge);
+                if (hits.frenzy_end) audio.play(SoundCue::frenzy_end);
+                if (hits.frenzy_start) {
+                    audio.play(SoundCue::frenzy_start);
                     if (options.trace) trace_state(run, "frenzy", view.fps);
                 }
+                if (!run.last_meals().empty()) audio.play_combo(run.feeding_combo());
                 boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
                 if (boss && boss->attack.phase != boss_phase) {
                     if (boss->attack.phase == AttackPhase::windup) audio.play(SoundCue::roar);
@@ -391,7 +404,7 @@ void play(const Options& options) {
                     return death.species == Species::player;
                 })) audio.play(SoundCue::lost);
                 if (run.last_birth()) audio.play(SoundCue::birth);
-                if (run.level() > level) audio.play(SoundCue::evolved);
+                if (run.level() > level) audio.play(SoundCue::level_up);
                 if (options.trace) {
                     for (const auto& meal : run.last_meals()) {
                         std::cout << "meal tick=" << run.tick() << " eater=" << meal.eater << " prey="
@@ -431,6 +444,17 @@ void play(const Options& options) {
             accumulator = 0;
         }
         audio.update(run, elapsed);
+        if (view.menu != Menu::playing) hit_feel.clear();
+        hit_feel.update(elapsed);
+        view.punch = hit_feel.punch();
+        if (options.trace && view.punch > 0) {
+            // Evidence: the render-only offset, next to the steering target which must not change with it.
+            const auto pv = punch_view(view.punch, view.time);
+            const auto steer = GetScreenToWorld2D(mouse, frame_layout(GetRenderWidth(), GetRenderHeight()).world_camera(camera));
+            std::cout << "punch tick=" << run.tick() << " punch=" << view.punch << " dx=" << pv.dx << " dy=" << pv.dy
+                      << " zoom=" << pv.zoom << " steer_x=" << steer.x << " steer_y=" << steer.y << std::endl;
+        }
+        view.flashes = std::span<const AgentFlash>(flash_buffer.data(), hit_feel.active_flashes(flash_buffer));
         view.feedback = feedback.entries();
         view.shake = std::max(0.0F, view.shake - 5 * elapsed);
         view.loss_flash = std::max(0.0F, view.loss_flash - 6 * elapsed);
