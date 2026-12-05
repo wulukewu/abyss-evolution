@@ -41,14 +41,23 @@ from svgelements import SVG, Close, Move, Path as SvgPath
 
 SPECIES = ["player", "shoal", "shrimp", "puffer", "shallow_hunter", "lanternfish", "jellyfish",
            "squid", "barracuda", "angler", "gulper", "octopus", "leviathan"]
-# Trace resolution per species: small, numerous fish get fewer triangles.
-TRACE_WIDTH = {"player": 280, "shoal": 260, "shrimp": 300, "lanternfish": 300, "puffer": 340,
-               "jellyfish": 260, "squid": 420, "shallow_hunter": 420, "barracuda": 460,
-               "octopus": 420, "angler": 520, "gulper": 520, "leviathan": 640}
-
+# The lite level takes its light organs, pupil and teeth from a coarse trace of the species, exactly as before
+# the v3 retrace (which only raised the detail of the full level): old widths, speckle 3, no adaptive flattening.
+LITE_SOURCE_WIDTH = {"player": 280, "shoal": 260, "shrimp": 300, "lanternfish": 300, "puffer": 340,
+                     "jellyfish": 260, "squid": 420, "shallow_hunter": 420, "barracuda": 460,
+                     "octopus": 420, "angler": 520, "gulper": 520, "leviathan": 640}
+LITE_SOURCE_DEFAULTS = {"warm_glow": False, "speckle": 3, "color_precision": 6, "layer_difference": 24, "max_colors": 10,
+                        "simplify": 2.0}
+LITE_SOURCE_OVERRIDES = {"jellyfish": {"width": 300, "speckle": 5, "pre_tones": 12, "pre_blur": 1.0},
+                         "angler": {"warm_glow": True}}
 
 # Defaults for the two levels; creatures.json "trace" / "lite" entries override them per species.
-FULL_DEFAULTS = {"warm_glow": False, "speckle": 3, "color_precision": 6, "layer_difference": 24, "max_colors": 10, "simplify": 2.0}
+# Full level (v3 retrace): the cut-out (about 700 px wide in the 800 px sources) is upsampled to `width`
+# before tracing so vtracer fits smooth splines; `flatten` is the largest distance in trace pixels between a
+# curve and its straight pieces (curve_steps), about 0.45 px at 960 px wide, i.e. sub-pixel for a sprite drawn
+# 900 px long. `speckle` is vtracer's minimum patch size in trace pixels (area scales with width squared).
+FULL_DEFAULTS = {"width": 960, "warm_glow": False, "speckle": 8, "color_precision": 6, "layer_difference": 28,
+                 "max_colors": 10, "simplify": 1.5, "flatten": 0.45}
 LITE_DEFAULTS = {"width": 200, "tones": 5, "blur": 1.6, "speckle": 6, "simplify": 3.0, "teeth": False}
 
 
@@ -92,7 +101,25 @@ def area(points):
     return abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
 
 
-def rings_of(svg_text):
+def curve_steps(segment, error):
+    """Number of line pieces so a bezier segment deviates at most `error` pixels from its chord pieces.
+
+    error None keeps the legacy fixed 3 pieces (used by the lite level). For a cubic the flattening
+    bound is steps = sqrt(3/4 * dd / error) with dd the largest second difference of the control polygon.
+    """
+    if type(segment).__name__ == "Line":
+        return 1
+    if error is None:
+        return 3
+    controls = [segment.start] + [getattr(segment, n) for n in ("control", "control1", "control2") if hasattr(segment, n)] + [segment.end]
+    pts = np.array([[p.x, p.y] for p in controls if p is not None], dtype=float)
+    if len(pts) < 3:
+        return 3
+    dd = np.abs(pts[:-2] - 2 * pts[1:-1] + pts[2:]).max() * (len(pts) - 1) / 3 if len(pts) == 4 else np.abs(pts[0] - 2 * pts[1] + pts[2]).max()
+    return int(min(64, max(1, np.ceil(np.sqrt(.75 * dd / error)))))
+
+
+def rings_of(svg_text, error=None):
     for element in SVG.parse(io.StringIO(svg_text), reify=True).elements():
         if not isinstance(element, SvgPath) or element.fill is None or element.fill.value is None:
             continue
@@ -107,7 +134,7 @@ def rings_of(svg_text):
                     rings.append(current)
                 current = []
             elif segment.end is not None:
-                steps = 1 if type(segment).__name__ == "Line" else 3
+                steps = curve_steps(segment, error)
                 current += [(segment.point(k / steps).x, segment.point(k / steps).y) for k in range(1, steps + 1)]
         if len(current) > 2:
             rings.append(current)
@@ -121,7 +148,7 @@ def triangulate(ring):
     return points, earcut.triangulate_float64(points, np.array([len(points)], dtype=np.uint32)).astype(np.uint16)
 
 
-def silhouette(image):
+def silhouette(image, error=None):
     """One clean outer outline (no overlapping layers) for flat rim and outline copies."""
     mask = np.asarray(image)[:, :, 3] > 127
     mono = Image.fromarray(np.where(mask, 0, 255).astype(np.uint8)).convert("RGB")
@@ -129,7 +156,7 @@ def silhouette(image):
     cfg.clustering = "bw"
     cfg.simplify = 2.0
     shapes = []
-    for color, rings in rings_of(cfg.convert_pixels(mono.convert("RGBA").tobytes(), mono.width, mono.height)):
+    for color, rings in rings_of(cfg.convert_pixels(mono.convert("RGBA").tobytes(), mono.width, mono.height), error):
         if sum(color) > 380:
             continue
         for ring in rings:
@@ -177,9 +204,13 @@ def trace(image, width, lights=True, level="full", params=None):
                              layer_difference=params["layer_difference"])
         cfg.max_colors = params["max_colors"]
         cfg.simplify = params["simplify"]
+    for name in ("path_precision", "corner_threshold", "length_threshold", "splice_threshold"):
+        if level == "full" and name in params:
+            setattr(cfg, name, params[name])
+    flatten = params.get("flatten") if level == "full" else None
     svg_text = cfg.convert_pixels(image.tobytes(), image.width, image.height)
     shapes = []
-    for color, rings in rings_of(svg_text):
+    for color, rings in rings_of(svg_text, flatten):
         h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in color))
         # Light organs: vivid cyan spots, deep red eyes, hot pink tips (not salmon or mint bodies).
         glowing_hue = v > .7 and ((.45 < h < .56 and s > .6) or ((h < .03 or h > .97) and s > .72)
@@ -195,7 +226,7 @@ def trace(image, width, lights=True, level="full", params=None):
             if not emissive and area(points) < params.get("min_area", 0) * image.width * image.height:
                 continue
             shapes.append((color, 1 if emissive else 0, points, triangles))
-    shapes += silhouette(image)
+    shapes += silhouette(image, flatten)
     return image, shapes
 
 
@@ -329,17 +360,21 @@ def main():
         lights = species != "player"  # The player's light comes from the light layer, not traced organs.
         full_params = {**FULL_DEFAULTS, **config.get("trace", {}).get(species, {})}
         lite_params = {**LITE_DEFAULTS, **config.get("lite", {}).get(species, {})}
-        image, full = trace(cut, full_params.get("width", TRACE_WIDTH[species]), lights, "full", full_params)
+        image, full = trace(cut, full_params["width"], lights, "full", full_params)
         full = adjusted(full, tweaks.get(species))
         w, h = image.width, image.height
         eye = eye_of(full, w, h)
+        source_params = {**LITE_SOURCE_DEFAULTS, **LITE_SOURCE_OVERRIDES.get(species, {})}
+        coarse_image, coarse = trace(cut, source_params.get("width", LITE_SOURCE_WIDTH[species]), lights, "full", source_params)
+        coarse = adjusted(coarse, tweaks.get(species))
+        cw, ch = coarse_image.width, coarse_image.height
         lite_image, lite = trace(cut, lite_params["width"], lights, "lite", lite_params)
         lite = adjusted(lite, tweaks.get(species))
         lw, lh = lite_image.width, lite_image.height
         # Light organs and glowing eyes come from the detailed trace so they stay crisp.
-        teeth = tooth_shapes(full, lite_image, w, h, lw) if lite_params["teeth"] else []
-        lite = ([s for s in lite if s[1] == 0] + bold_eye(full, lite_image, w, h, lw) + teeth
-                + rescaled([s for s in full if s[1] == 1], lw / w) + [s for s in lite if s[1] == 2])
+        teeth = tooth_shapes(coarse, lite_image, cw, ch, lw) if lite_params["teeth"] else []
+        lite = ([s for s in lite if s[1] == 0] + bold_eye(coarse, lite_image, cw, ch, lw) + teeth
+                + rescaled([s for s in coarse if s[1] == 1], lw / cw) + [s for s in lite if s[1] == 2])
         blob = struct.pack("<IfBff", index, h / w, 1 if eye else 0, *(eye or (0, 0)))
         blob += pack_level(full, w, h) + pack_level(lite, lw, lh)
         blobs.append(blob)
