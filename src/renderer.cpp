@@ -96,7 +96,7 @@ bool draw_traced_backdrop(Rectangle view, const std::array<Layer, N>& layers, fl
     if (art.has(Prop::far_ridge)) {
         PropStyle ridge;
         ridge.silhouette = true;
-        ridge.tint = {28, 70, 82, 255};
+        ridge.tint = {20, 52, 62, 255};
         ridge.alpha = presence * .85F;
         const float width = 1500, scroll = std::fmod(view.x * zoom * .05F, width);
         for (float x = -scroll - width * .5F; x < size.x + width; x += width) {
@@ -111,7 +111,7 @@ bool draw_traced_backdrop(Rectangle view, const std::array<Layer, N>& layers, fl
         // Far: flat fog silhouette. Mid: fogged colours. Near: dark, keeping only the lit edges.
         style.silhouette = l == 0;
         style.tint = l == 2 ? Color{4, 11, 17, 255} : layer.body;
-        style.tint_amount = l == 0 ? 1.0F : l == 1 ? .62F : .50F;
+        style.tint_amount = l == 0 ? 1.0F : l == 1 ? .74F : .66F;
         const float scroll = view.x * zoom * layer.parallax;
         const int first = static_cast<int>(std::floor(scroll / layer.spacing)) - 1;
         for (int i = first; i * layer.spacing - scroll < size.x + layer.spacing; ++i) {
@@ -133,7 +133,7 @@ bool draw_traced_backdrop(Rectangle view, const std::array<Layer, N>& layers, fl
         const Color fog{18, 54, 64, 255};
         DrawRectangleGradientV(0, static_cast<int>(size.y * .35F), static_cast<int>(size.x),
                                static_cast<int>(size.y * .65F + 1), Fade(fog, 0),
-                               Fade(fog, presence * (l == 0 ? .50F : l == 1 ? .32F : .10F)));
+                               Fade(fog, presence * (l == 0 ? .36F : l == 1 ? .22F : .06F)));
     }
     return true;
 }
@@ -224,7 +224,7 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
     const float depth = light.center.y / world.size.y;
     const float surface = 1 - smooth(0, .46F, depth);
     // A faint memory of daylight still reaches the deep (as in the target art).
-    const float shafts = std::max(surface, .62F * smooth(.52F, .66F, depth));
+    const float shafts = std::max(surface * .8F, .42F * smooth(.52F, .66F, depth));
     if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
     draw_backdrop(view, depth, size);
     if (light.darkness > 0) {
@@ -337,7 +337,7 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         const float charge = 1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration);
         scale *= 1 - .23F * charge;
         const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
-        const float glow = boss ? .53F + .40F * charge : .26F + .57F * charge;
+        const float glow = boss ? .40F + .32F * charge : .18F + .42F * charge;
         DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 2.2F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
@@ -354,7 +354,7 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
             const auto start = fish.position + side * (i * size * .22F);
             const auto tail = start - fish.attack.heading * (size * (2.9F - .38F * std::abs(i)) + 20);
             DrawLineEx(point(start), point(tail), std::max(2.0F, size * .12F),
-                       Fade(danger_light, visibility * (i == 0 ? .78F : .36F)));
+                       Fade(danger_light, visibility * (i == 0 ? .50F : .22F)));
         }
     }
 }
@@ -482,7 +482,8 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         if (visibility < .04F) continue;
         // Deep water: dark silhouettes whose rim light carries the relation instead of rings.
         const float fish_depth = run.world().depth_at(fish.position);
-        const float shade = player ? 0.0F : deep_style(fish_depth);
+        // The school stays the brightest thing, but dims a little in deep water so it does not glare.
+        const float shade = player ? .35F * deep_style(fish_depth) : deep_style(fish_depth);
         const float cue = player ? 0.0F : rim_cue(fish_depth);
         if (edible && fish.body_size >= 6) {
             // A small feathered mint halo reads as prey, without adding another threat ring.
@@ -807,12 +808,12 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
     const float strength = pass.in_kelp ? .55F : 1.0F;
     for (const auto& fish : world.agents) {
         if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
-        DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.0F, scaled(core, .07F * strength),
+        DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.0F, scaled(core, .04F * strength),
                            Color{0, 0, 0, 255});
     }
     for (const auto& fish : world.agents) {
         if (!fish.player() || !CheckCollisionCircleRec(point(fish.position), fish.size() * 3 + 8, pass.view)) continue;
-        draw_creature(fish, state.time, scaled(core, .14F * strength), 1, body_scale, false, 0, Paint::flat);
+        draw_creature(fish, state.time, scaled(core, .07F * strength), 1, body_scale, false, 0, Paint::flat);
     }
     BeginBlendMode(BLEND_ADDITIVE);
     for (const auto& fish : world.agents) {

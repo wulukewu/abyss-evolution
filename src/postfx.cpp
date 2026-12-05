@@ -64,9 +64,9 @@ void main() {
     c = mix(c, mapped, grade.x * (1.0 - keep));
 
     // Light falls from the surface: brighter top, deeper bottom, moving caustics.
-    c *= 1.0 + grade.z * (0.16 - 0.30 * screen.y);
+    c *= 1.0 + grade.z * (0.08 - 0.26 * screen.y);
     vec2 world = view.xy + screen * view.zw;
-    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.030 - 0.022 * screen.y);
+    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.022 - 0.016 * screen.y);
 
     c += texture(glowTex, fragTexCoord).rgb * lightGain.x;
     c += texture(bloomTex, fragTexCoord).rgb * lightGain.y;
@@ -76,9 +76,9 @@ void main() {
     c *= mix(1.0, smoothstep(0.98, 0.22, length(edge)), grade.w);
     // Hue-preserving soft shoulder: stacked light rolls off instead of clipping to white.
     float peak = max(c.r, max(c.g, c.b));
-    if (peak > 0.84) {
-        float over = peak - 0.84;
-        c *= (0.84 + over / (1.0 + over * 3.2)) / peak;
+    if (peak > 0.78) {
+        float over = peak - 0.78;
+        c *= (0.78 + over / (1.0 + over * 4.0)) / peak;
     }
     finalColor = vec4(c, 1.0);
 }
@@ -95,10 +95,11 @@ struct Grade {
     Vector3 gain;
 };
 
-// Keyframes per depth band (docs/ART_DIRECTION.md section 3).
-constexpr Grade sunlight{{.030F, .115F, .150F}, {.80F, .97F, .93F}, .26F, .22F, 1.0F, .34F, {.55F, .85F, .55F}};
-constexpr Grade twilight{{.018F, .045F, .115F}, {.60F, .76F, .94F}, .32F, .32F, .18F, .40F, {.60F, .95F, .70F}};
-constexpr Grade midnight{{.010F, .030F, .044F}, {.52F, .74F, .82F}, .30F, .34F, .0F, .40F, {.50F, .70F, .58F}};
+// Keyframes per depth band (docs/ART_DIRECTION.md section 3). Toned down after the owner's
+// Mac check (2026-12-05): bright areas no longer pulled toward white, about a third less light.
+constexpr Grade sunlight{{.028F, .105F, .138F}, {.66F, .84F, .82F}, .26F, .22F, 1.0F, .38F, {.34F, .52F, .34F}};
+constexpr Grade twilight{{.016F, .040F, .100F}, {.50F, .64F, .80F}, .32F, .32F, .18F, .44F, {.38F, .58F, .44F}};
+constexpr Grade midnight{{.008F, .024F, .036F}, {.42F, .58F, .66F}, .30F, .34F, .0F, .44F, {.34F, .46F, .38F}};
 
 float smooth(float lower, float upper, float value) {
     const auto t = std::clamp((value - lower) / (upper - lower), 0.0F, 1.0F);
