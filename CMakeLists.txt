@@ -39,7 +39,7 @@ if(BUILD_TESTING)
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge leviathan_lunge pack_hunt wild_responses species_signatures
                                 predator_digestion opening_nursery
-                                sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap growth_and_size
+                                sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap school_capacity_scaling school_capacity_growth_beyond_thirty growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
                                 hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
                                 feeding_stamina frenzy_lifecycle frenzy_defense burst_trait)

@@ -109,7 +109,7 @@ void Simulation::update_population() {
         if (kill_credit_[i] == 0) next_agents_[survivors++] = next_agents_[i];
     }
     next_agents_.resize(survivors);
-    if (population_ == 0 || population_ >= player_limit || world_.breeding < breeding_goal ||
+    if (population_ == 0 || population_ >= school_capacity() || world_.breeding < breeding_goal ||
         next_agents_.size() >= execution_.population_limit ||
         next_id_ > std::numeric_limits<AgentId>::max()) return;
 

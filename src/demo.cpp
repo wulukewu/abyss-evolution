@@ -121,7 +121,7 @@ void DemoRun::add_fish(Simulation& run) {
     if (run.game_over()) return;
     const auto center = run.school_center();
     const float spacing = 12 + .35F * run.body_size_;
-    for (int i = -2; i <= 2 && run.population_ < Simulation::player_limit &&
+    for (int i = -2; i <= 2 && run.population_ < run.school_capacity() &&
          run.world_.agents.size() < run.execution_.population_limit &&
          run.next_id_ <= std::numeric_limits<AgentId>::max(); ++i) {
         const Vec2 position{std::clamp(center.x - spacing, 0.0F, run.world_.size.x),

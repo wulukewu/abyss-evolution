@@ -718,10 +718,10 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
         Color meter{};
     };
     const std::array items{
-        Status{TextFormat("SCHOOL %zu/%zu", run.population(), Simulation::player_limit),
+        Status{TextFormat("SCHOOL %zu/%zu", run.population(), run.school_capacity()),
                ColorLerp(ui_palette::mint, ui_palette::ember, pulse.lost)},
         Status{TextFormat("LEVEL %u", run.level()), violet, growth > 0 ? run.growth() / growth : 1, violet},
-        Status{run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
+        Status{run.population() >= run.school_capacity() ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
                run.breeding() / Simulation::breeding_goal, ColorLerp(ui_palette::mint, ui_palette::text, pulse.meal)},
         Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? ui_palette::mint : interface_text,
                state.stamina_fill, ColorLerp(ui_palette::cool, ui_palette::text, pulse.meal * .72F)},
