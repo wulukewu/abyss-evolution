@@ -983,11 +983,11 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
         if (postfx_.prepare(frame.width, frame.height)) {
             layers = &postfx_;
             postfx_.begin_color();
-            frame_projection(frame.width, frame.height, frame.size);
+            frame_projection(postfx_.layer_width(), postfx_.layer_height(), frame.size);
             draw_world(font, run, state, frame.size, *pass);
             postfx_.end_color();
             postfx_.begin_glow();
-            frame_projection(frame.width, frame.height, frame.size);
+            frame_projection(postfx_.layer_width(), postfx_.layer_height(), frame.size);
             draw_world_glow(font, run, state, *pass);
             postfx_.end_glow();
         }

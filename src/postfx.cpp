@@ -177,8 +177,13 @@ bool PostFx::prepare(int width, int height) {
         for (auto* texture : {&color_, &glow_, &bloom_[0], &bloom_[1], &wide_[0], &wide_[1]}) unload(*texture);
         width_ = width;
         height_ = height;
-        color_ = target(width, height);
-        glow_ = target(width, height);
+        // Supersample the world so traced polygon edges are anti-aliased when scaled down;
+        // large (e.g. Retina) framebuffers already have the pixels and stay at 1x.
+        const float supersample = width <= 1700 ? 2.0F : width <= 2700 ? 1.5F : 1.0F;
+        layer_width_ = static_cast<int>(width * supersample);
+        layer_height_ = static_cast<int>(height * supersample);
+        color_ = target(layer_width_, layer_height_);
+        glow_ = target(layer_width_, layer_height_);
         for (auto& texture : bloom_) texture = target(width / 4, height / 4);
         for (auto& texture : wide_) texture = target(width / 12, height / 12);
         for (auto* texture : {&color_, &glow_, &bloom_[0], &bloom_[1], &wide_[0], &wide_[1]}) {
@@ -254,7 +259,8 @@ void PostFx::composite(const GradeParams& params) {
     SetShaderValue(composite_, locations_[highlight], &g.highlight, SHADER_UNIFORM_VEC3);
     SetShaderValue(composite_, locations_[grade], grade_values, SHADER_UNIFORM_VEC4);
     SetShaderValue(composite_, locations_[gain], &g.gain, SHADER_UNIFORM_VEC3);
-    DrawTextureRec(color_.texture, {0, 0, size[0], -size[1]}, {}, WHITE);
+    DrawTexturePro(color_.texture, {0, 0, static_cast<float>(layer_width_), -static_cast<float>(layer_height_)},
+                   {0, 0, size[0], size[1]}, {}, 0, WHITE);
     EndShaderMode();
     rlDrawRenderBatchActive();
     rlEnableColorBlend();

@@ -60,6 +60,10 @@ public:
     void begin_glow();
     /** @brief Finish the light layer and blur it into the bloom targets. */
     void end_glow();
+    /** @brief Width of the supersampled world layers in pixels. @return Layer width for the viewport. */
+    [[nodiscard]] int layer_width() const { return layer_width_; }
+    /** @brief Height of the supersampled world layers in pixels. @return Layer height for the viewport. */
+    [[nodiscard]] int layer_height() const { return layer_height_; }
     /**
      * @brief Draw the graded, bloomed world onto the currently bound target.
      *
@@ -75,8 +79,10 @@ private:
     void blur(RenderTexture2D& from, RenderTexture2D& to, float dx, float dy);
 
     bool failed_ = false;
-    int width_ = 0;
+    int width_ = 0;          ///< Output framebuffer size.
     int height_ = 0;
+    int layer_width_ = 0;    ///< World layers are supersampled (up to 2x) to smooth polygon edges.
+    int layer_height_ = 0;
     Shader composite_{};
     Shader blur_{};
     int locations_[16]{};  ///< Cached composite/blur uniform locations, indexed by an enum in postfx.cpp.
