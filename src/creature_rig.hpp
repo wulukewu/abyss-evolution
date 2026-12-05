@@ -38,7 +38,8 @@ public:
      * @brief Evaluate the pose of one creature.
      * @param fish    Agent providing id, species, velocity, facing and attack state.
      * @param time    Session seconds driving all cyclic motion.
-     * @param upright True for bell/tentacle forms that stay vertical (jellyfish, octopus).
+     * @param upright True for bell/tentacle forms that stay vertical (jellyfish, octopus); they use a bell
+     *                pulse with trailing tentacles (jellyfish) or a curling arm wave (octopus).
      * @param width   Body units covered by the sprite width (converts sprite y to body units).
      */
     CreatureRig(const Agent& fish, float time, bool upright, float width);
@@ -57,8 +58,8 @@ public:
 
     /** @brief Number of samples of the travelling wave lookup table (including both ends). */
     static constexpr int wave_samples = 17;
-    /** @brief Maximum number of fin capsules a species entry may declare. */
-    static constexpr int max_fins = 6;
+    /** @brief Maximum number of free capsule regions (fins, antennae, tentacles, legs) a species entry may declare. */
+    static constexpr int max_fins = 8;
 
 private:
     struct FinFrame {
@@ -72,6 +73,7 @@ private:
     float upright_phase_ = 0;     ///< Bell breathing and tentacle sway phase.
     float stretch_ = 1, squash_y_ = 1, pivot_x_ = .5F;
     float jaw_angle_ = 0, jaw_cos_ = 1, jaw_sin_ = 0;
+    float lure_angle_ = 0;        ///< Swing angle of the angler lure stalk in radians.
     float tail_start_ = .85F;
     float turn_bend_ = 0;         ///< Sprite-y tail offset caused by turning.
     std::array<float, wave_samples> wave_{};

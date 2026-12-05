@@ -21,5 +21,42 @@
       "saturation": 0.62,
       "value": 0.92
     }
+  },
+  "trace": {
+    "_comment": "Per-species full-level overrides: width, speckle, color_precision, layer_difference, max_colors, simplify, pre_tones/pre_blur (smooth before tracing), min_area (drop tiny shapes), warm_glow (flag yellow-orange shapes as light organs).",
+    "jellyfish": {
+      "width": 300,
+      "speckle": 5,
+      "pre_tones": 12,
+      "pre_blur": 1.0
+    },
+    "angler": {
+      "warm_glow": true
+    }
+  },
+  "lite": {
+    "_comment": "Per-species lite-level overrides: width, tones, blur, speckle, simplify, teeth (re-add pale teeth from the full trace).",
+    "angler": {
+      "tones": 7,
+      "blur": 1.0,
+      "speckle": 3,
+      "teeth": true
+    },
+    "barracuda": {
+      "teeth": true
+    },
+    "shallow_hunter": {
+      "teeth": true
+    },
+    "leviathan": {
+      "teeth": true
+    },
+    "jellyfish": {
+      "width": 160,
+      "tones": 7,
+      "blur": 1.2,
+      "speckle": 16,
+      "simplify": 5.0
+    }
   }
 }

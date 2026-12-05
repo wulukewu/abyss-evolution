@@ -24,6 +24,17 @@ struct JawSpec {
     float depth;         ///< How far below the mouth line the jaw reaches before its weight fades out.
 };
 
+/// Angler lure stalk: everything above the head line swings about a pivot at the stalk root.
+struct LureSpec {
+    float px, py;        ///< Pivot at the stalk root on top of the head.
+    float line_y;        ///< Head top line height at x = px; vertices above it belong to the stalk and bulb.
+    float slope;         ///< How fast the head top line descends toward the nose (sprite y per sprite x).
+    float amplitude;     ///< Peak swing angle in radians.
+};
+
+/// Which procedural rule an upright (non-mirrored) species uses.
+enum class UprightKind { generic, jelly, octopus };
+
 /// Measured rig data for one species. A species without an entry still gets the body wave.
 struct RigSpec {
     float tail_start = .85F;   ///< Normalized x below which the swim wave starts building up toward the tail.
@@ -34,6 +45,9 @@ struct RigSpec {
     std::array<FinSpec, CreatureRig::max_fins> fins{};
     bool has_jaw = false;
     JawSpec jaw{};
+    bool has_lure = false;
+    LureSpec lure{};
+    UprightKind upright = UprightKind::generic;
 };
 
 namespace {
@@ -48,36 +62,67 @@ constexpr FinSpec pectoral(float ax, float ay, float tx, float ty, float hw) { r
 constexpr FinSpec lower(float ax, float ay, float tx, float ty, float hw) { return {ax, ay, tx, ty, hw, .18F, 1.0F}; }
 
 // Regions below were measured from assets/art/source/<species>.png after tracing: the polygons of
-// creatures.bin were rendered with a 0.1 / 0.05 coordinate grid and fin bases, tips and the jaw
-// hinge were read off that grid (normalized sprite space, x tail 0 to nose 1, y centred).
+// creatures.bin were rendered with a 0.1 / 0.05 (and 0.02 for mouths) coordinate grid and fin bases,
+// tips, mouth hinges and arm regions were read off that grid (normalized sprite space, x tail 0 to nose 1,
+// y centred on the sprite bounding box, positive down). Re-measure after replacing any source image.
+// `fin(...)` is a free capsule: base, tip, radius, tip displacement as a fraction of length, rate.
+constexpr FinSpec fin(float ax, float ay, float tx, float ty, float hw, float amplitude, float rate) {
+    return {ax, ay, tx, ty, hw, amplitude, rate};
+}
+
 constexpr std::array<RigSpec, species_count> specs = [] {
     std::array<RigSpec, species_count> table{};
-    table[index_of(Species::player)] = {.fin_count = 4, .fins = {dorsal(.50F, -.15F, .52F, -.25F, .10F),
-        pectoral(.57F, .05F, .70F, .09F, .05F), lower(.27F, .10F, .40F, .14F, .06F),
-        lower(.56F, .17F, .52F, .25F, .07F)}};
-    table[index_of(Species::shoal)] = {.fin_count = 4, .fins = {dorsal(.52F, -.12F, .52F, -.20F, .08F),
-        pectoral(.62F, .075F, .75F, .09F, .035F), lower(.33F, .10F, .40F, .125F, .04F),
-        lower(.52F, .14F, .55F, .19F, .05F)}};
-    table[index_of(Species::lanternfish)] = {.fin_count = 4, .fins = {dorsal(.50F, -.20F, .48F, -.27F, .10F),
-        pectoral(.52F, .00F, .66F, .06F, .05F), lower(.27F, .11F, .31F, .19F, .06F),
-        lower(.58F, .20F, .57F, .27F, .06F)}};
-    table[index_of(Species::shallow_hunter)] = {.fin_count = 4, .fins = {dorsal(.46F, -.15F, .50F, -.28F, .17F),
-        pectoral(.44F, .01F, .60F, .11F, .06F), lower(.28F, .10F, .35F, .14F, .05F),
-        lower(.58F, .19F, .57F, .29F, .07F)},
-        .has_jaw = true, .jaw = {.82F, .11F, 1.0F, .055F, 0.F, .46F, .012F, .13F}};
+    table[index_of(Species::player)] = {.fin_count = 4, .fins = {dorsal(.57F, -.12F, .49F, -.22F, .09F),
+        pectoral(.55F, .04F, .72F, .08F, .06F), lower(.44F, .115F, .31F, .18F, .06F),
+        lower(.68F, .14F, .58F, .20F, .05F)}};
+    table[index_of(Species::shoal)] = {.fin_count = 4, .fins = {dorsal(.56F, -.09F, .49F, -.17F, .07F),
+        pectoral(.69F, .045F, .78F, .06F, .03F), lower(.40F, .095F, .30F, .125F, .04F),
+        lower(.62F, .115F, .54F, .16F, .035F)}};
+    // Segmented body: a gentle wave from the tail half only; the tail fan, antennae and leg groups flap.
+    table[index_of(Species::shrimp)] = {.tail_start = .6F, .amplitude = .5F, .pivot = .6F, .fin_count = 5,
+        .fins = {fin(.17F, .07F, .04F, .13F, .08F, .22F, 1.2F), fin(.72F, -.07F, .97F, -.17F, .035F, .15F, .6F),
+                 fin(.74F, -.05F, .97F, -.05F, .03F, .15F, .75F), fin(.40F, .08F, .37F, .17F, .08F, .12F, 1.4F),
+                 fin(.58F, .08F, .58F, .16F, .08F, .12F, 1.4F)}};
+    // Round body: the wave only builds in the rear half; pectoral and tail fans do the swimming.
+    table[index_of(Species::puffer)] = {.tail_start = .45F, .amplitude = .6F, .fin_count = 3,
+        .fins = {fin(.17F, .02F, .03F, .03F, .13F, .2F, 1.1F), fin(.44F, .02F, .62F, .00F, .09F, .25F, 1.3F),
+                 fin(.46F, .33F, .43F, .40F, .05F, .15F, 1.0F)}};
+    table[index_of(Species::lanternfish)] = {.fin_count = 4, .fins = {dorsal(.56F, -.09F, .49F, -.155F, .08F),
+        pectoral(.67F, .03F, .77F, .05F, .045F), lower(.38F, .075F, .28F, .098F, .035F),
+        lower(.62F, .10F, .53F, .14F, .05F)}};
+    table[index_of(Species::shallow_hunter)] = {.fin_count = 5, .fins = {dorsal(.38F, -.13F, .28F, -.18F, .07F),
+        dorsal(.58F, -.15F, .55F, -.25F, .09F), pectoral(.64F, .06F, .48F, .10F, .07F),
+        lower(.37F, .13F, .26F, .20F, .06F), lower(.60F, .19F, .49F, .27F, .06F)},
+        .has_jaw = true, .jaw = {.80F, .105F, 1.0F, .10F, 0.F, .42F, .012F, .10F}};
+    table[index_of(Species::jellyfish)].upright = UprightKind::jelly;
+    // The squid is a torpedo body with a rear fin and two feeding tentacles; its beak is not visible, so no jaw.
+    table[index_of(Species::squid)] = {.amplitude = .6F, .fin_count = 6,
+        .fins = {fin(.17F, .0F, .02F, .0F, .11F, .18F, 1.0F), fin(.66F, -.11F, 1.0F, -.115F, .07F, .10F, .8F),
+                 fin(.66F, .12F, 1.0F, .105F, .07F, .10F, .8F), fin(.68F, -.05F, .86F, -.075F, .05F, .08F, 1.3F),
+                 fin(.68F, .01F, .88F, .02F, .035F, .08F, 1.5F), fin(.68F, .07F, .85F, .10F, .05F, .08F, 1.3F)}};
     table[index_of(Species::barracuda)] = {.tail_start = .9F, .amplitude = .8F, .fin_count = 5,
-        .fins = {dorsal(.34F, -.05F, .30F, -.12F, .05F), dorsal(.59F, -.05F, .60F, -.12F, .04F),
-                 pectoral(.62F, .03F, .72F, .04F, .025F), lower(.31F, .04F, .30F, .11F, .04F),
-                 lower(.63F, .07F, .64F, .12F, .03F)},
-        .has_jaw = true, .jaw = {.82F, .03F, 1.0F, .03F, 0.F, .30F, .008F, .05F}};
-    table[index_of(Species::angler)] = {.fin_count = 4, .fins = {dorsal(.45F, -.14F, .43F, -.26F, .14F),
-        pectoral(.42F, .01F, .52F, .07F, .05F), lower(.28F, .09F, .31F, .15F, .05F),
-        lower(.52F, .19F, .50F, .27F, .06F)},
-        .has_jaw = true, .jaw = {.64F, .105F, .93F, .115F, -.10F, .42F, .012F, .16F}};
-    // The gulper has no fins; its long whip tail gets a larger, earlier wave. Its art is drawn gaping,
-    // so a negative idle angle swings the lower jaw up to close the mouth.
-    table[index_of(Species::gulper)] = {.tail_start = .78F, .amplitude = 1.6F, .fin_count = 0, .fins = {},
-        .has_jaw = true, .jaw = {.76F, .05F, .98F, .06F, -.22F, .28F, .014F, .20F}};
+        .fins = {dorsal(.37F, -.07F, .31F, -.135F, .05F), dorsal(.62F, -.075F, .55F, -.16F, .07F),
+                 fin(.69F, .045F, .58F, .035F, .03F, .14F, 1.15F), lower(.37F, .075F, .28F, .135F, .05F),
+                 lower(.62F, .10F, .53F, .145F, .04F)},
+        .has_jaw = true, .jaw = {.80F, .056F, 1.0F, .05F, 0.F, .30F, .008F, .045F}};
+    // The art shows the mouth nearly closed, so the idle jaw angle is 0. The lure stalk sways gently.
+    table[index_of(Species::angler)] = {.fin_count = 3, .fins = {dorsal(.40F, -.13F, .29F, -.24F, .12F),
+        pectoral(.50F, .01F, .37F, .045F, .05F), lower(.45F, .20F, .33F, .245F, .06F)},
+        .has_jaw = true, .jaw = {.60F, .09F, .90F, .083F, 0.F, .38F, .012F, .12F},
+        .has_lure = true, .lure = {.70F, -.17F, -.172F, .745F, .14F}};
+    // The gulper has no fins; its long whip tail gets a larger, earlier wave. The art shows the mouth closed,
+    // so the idle angle is 0 and the lower jaw (the big pouch) swings down to gape.
+    table[index_of(Species::gulper)] = {.tail_start = .72F, .amplitude = 1.5F, .fin_count = 0, .fins = {},
+        .has_jaw = true, .jaw = {.675F, .018F, 1.0F, .003F, 0.F, .50F, .014F, .20F}};
+    // Octopus arms curl and ripple, the head stays rigid (see CreatureRig::deform).
+    table[index_of(Species::octopus)].upright = UprightKind::octopus;
+    // The leviathan art is drawn with the jaws already apart: rest is the open art, a swing of the lower jaw
+    // only widens the gape. Upper and lower teeth interleave, hence the wide soft band at the mouth line.
+    table[index_of(Species::leviathan)] = {.fin_count = 6, .fins = {dorsal(.27F, -.05F, .21F, -.16F, .07F),
+        dorsal(.43F, -.09F, .36F, -.23F, .08F), dorsal(.62F, -.13F, .52F, -.29F, .10F),
+        pectoral(.62F, .04F, .50F, .10F, .07F), lower(.36F, .115F, .26F, .19F, .06F),
+        lower(.58F, .22F, .47F, .29F, .06F)},
+        .has_jaw = true, .jaw = {.75F, .125F, 1.0F, .09F, 0.F, .40F, .02F, .11F}};
     table[index_of(Species::leviathan)].windup_ticks = Simulation::leviathan_windup;
     return table;
 }();
@@ -138,6 +183,11 @@ CreatureRig::CreatureRig(const Agent& fish, float time, bool upright, float widt
         jaw_sin_ = std::sin(jaw_angle_);
     }
 
+    if (spec.has_lure) {
+        // Slow, slightly irregular sway so the bait never looks mechanical.
+        lure_angle_ = spec.lure.amplitude * (std::sin(phase * .6F + 1.1F) + .35F * std::sin(phase * 1.7F)) / 1.35F;
+    }
+
     // Turning: the tail trails the velocity, so velocity off the facing axis bends the tail toward the turn.
     const Vec2 forward = fish.facing;
     const Vec2 down = Vec2{-forward.y, forward.x} * (forward.x < 0 ? -1.0F : 1.0F);
@@ -176,6 +226,42 @@ CreatureRig::CreatureRig(const Agent& fish, float time, bool upright, float widt
 
 Vector2 CreatureRig::deform(Vector2 p) const {
     if (upright_) {
+        switch (spec_->upright) {
+        case UprightKind::jelly: {
+            // Sprite space: the bell ends near y = -0.36, tentacles hang from there down to y = 0.86.
+            constexpr float rim = -.36F;
+            const float pulse = std::sin(upright_phase_ * .5F);
+            const float bell = 1 - smoothstep(-.42F, -.33F, p.y);
+            // Tentacle depth below the rim, 0 at the rim to 1 at the tips; lags the bell pulse and ripples
+            // with a per-tentacle phase taken from the horizontal position.
+            const float t = std::clamp((p.y - rim) / .5F, 0.0F, 1.0F);
+            const float ripple = std::sin(upright_phase_ * .8F - 5.5F * t + (p.x - .5F) * 6.0F);
+            const float sway = .07F * t * std::sqrt(t) * ripple;
+            // The bell contracts (narrower, taller) and relaxes; the rim stays put so tentacles stay attached.
+            p.x = .5F + (p.x - .5F) * (1 + .045F * pulse * bell) + sway;
+            p.y += (p.y - rim) * -.06F * pulse * bell;
+            return p;
+        }
+        case UprightKind::octopus: {
+            // Arms spread out from the roots under the head; the head is a rigid ellipse centred near (.48, -.30).
+            const float dx = p.x - .5F, dy = p.y + .08F;
+            const float r = std::hypot(dx, dy);
+            const float head = smoothstep(.27F, .38F, std::hypot(p.x - .48F, p.y + .30F));
+            const float arm = smoothstep(.18F, .45F, r) * head;
+            if (arm > 0 && r > 1e-4F) {
+                // A wave runs outward along each arm; the angle term gives neighbouring arms different phases.
+                const float angle = std::atan2(dy, dx);
+                const float phase = upright_phase_ * .45F + 7.0F * r - 2.0F * angle;
+                const float side = std::sin(phase) * .035F * arm, curl = std::cos(phase) * .02F * arm;
+                p.x += (-dy * side + dx * curl) / r;
+                p.y += (dx * side + dy * curl) / r;
+            }
+            p.y += (p.y + .08F) * .012F * std::sin(upright_phase_ * .3F) * head;  // head breathes slightly
+            return p;
+        }
+        case UprightKind::generic:
+            break;
+        }
         // Generic rule for bell and tentacle forms: tentacles trail and ripple below the body centre,
         // the bell breathes slightly. Computed in body units like the original art transform.
         const float below = std::max(0.0F, p.y * width_);
@@ -204,6 +290,19 @@ Vector2 CreatureRig::deform(Vector2 p) const {
             const float s = weight >= 1 ? jaw_sin_ : std::sin(jaw_angle_ * weight);
             x = jaw.hx + c * qx - s * qy;
             y = jaw.hy + s * qx + c * qy;
+        }
+    }
+
+    // Angler lure: stalk and bulb (everything above the sloping head line) swing about the stalk root.
+    if (spec.has_lure) {
+        const auto& lure = spec.lure;
+        const float above = lure.line_y + (base_x - lure.px) * lure.slope - p.y;
+        const float weight = smoothstep(0.0F, .03F, above) * smoothstep(lure.px - .01F, lure.px + .02F, base_x);
+        if (weight > 0) {
+            const float angle = lure_angle_ * weight;
+            const float qx = x - lure.px, qy = y - lure.py;
+            x -= qy * angle;
+            y += qx * angle;
         }
     }
 
