@@ -318,6 +318,61 @@ void draw_ink(const World& world, Rectangle view, float time) {
     }
 }
 
+/// Late-surplus shallow hunters spawn 1.35x larger; the published body size is the only tell.
+bool mature_hunter(const Agent& fish) {
+    return fish.species == Species::shallow_hunter &&
+           fish.body_size >= species_parameters(Species::shallow_hunter).size * 1.2F;
+}
+
+/// Cheap deterministic hash in [0, 1) for presentation-only variation (no RNG state).
+float hash01(unsigned a, unsigned b) {
+    unsigned h = a * 0x9E3779B1U ^ (b + 0x7F4A7C15U) * 0x85EBCA6BU;
+    h ^= h >> 15; h *= 0x2C1B3C6DU; h ^= h >> 12;
+    return static_cast<float>(h & 0xFFFFU) / 65536.0F;
+}
+
+/// Soft drifting motes marking the inner nursery refuge (only the 240 radius protects, not the spawn-avoid one).
+void draw_nursery_refuge(const Simulation& run, Rectangle view, float time) {
+    const auto& anchor = run.world().nursery;
+    if (!anchor) return;
+    const auto tick = static_cast<float>(run.tick());
+    constexpr float total = static_cast<float>(Simulation::nursery_refuge_ticks);
+    constexpr float warning = 300.0F;   // the last 5 s
+    constexpr float fade_out = 90.0F;   // brief trace after expiry
+    const float left = total - tick;
+    if (left <= -fade_out) return;
+    const float radius = Simulation::nursery_refuge_radius;
+    if (!CheckCollisionCircleRec(point(*anchor), radius + 20, view)) return;
+    const float urgency = 1 - smooth(0, warning, std::max(0.0F, left));
+    const float level = left > 0 ? 1.0F : .35F * (1 + left / fade_out);
+    const float rate = 1.3F + 5.0F * urgency;
+    const float breath = .78F + .22F * std::sin(time * rate);
+    constexpr Color moss{118, 214, 196, 255};
+    constexpr int motes = 56;
+    for (int i = 0; i < motes; ++i) {
+        const float seed = hash01(static_cast<unsigned>(i), 5);
+        // Thinning: motes drop out one by one as the window closes, and survivors flicker.
+        if (left > 0 && seed < urgency * .62F) continue;
+        float flicker = 1;
+        if (urgency > 0 && left > 0) flicker = .35F + .65F * std::abs(std::sin(time * (7 + 9 * seed) + i));
+        const float angle = 2 * PI * i / motes + time * .05F * (seed - .5F) + .06F * std::sin(time * .6F + i * 1.7F);
+        const float wobble = 4.0F * std::sin(time * .8F + i * 2.3F);
+        const auto p = *anchor + Vec2{std::cos(angle), std::sin(angle)} * (radius + wobble);
+        const float size = 2.2F + 1.8F * seed;
+        const float alpha = .62F * level * breath * flicker;
+        DrawCircleGradient(static_cast<int>(p.x), static_cast<int>(p.y), size * 5, Fade(moss, alpha * .42F), Fade(moss, 0));
+        DrawCircleV(point(p), size, Fade(moss, alpha));
+    }
+    // A few motes drift inside the boundary so the safe water reads as a place, not just an edge.
+    for (int i = 0; i < 10; ++i) {
+        const float seed = hash01(static_cast<unsigned>(i), 11);
+        const float angle = 2 * PI * seed + time * .03F;
+        const float reach = radius * (.25F + .6F * hash01(static_cast<unsigned>(i), 17));
+        const auto p = *anchor + Vec2{std::cos(angle), std::sin(angle * 1.3F)} * reach;
+        DrawCircleV(point(p), 1.8F, Fade(moss, .30F * level * breath * (left > 0 ? 1 - .7F * urgency : 1.0F)));
+    }
+}
+
 void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, float& scale) {
     if (fish.pack_leader != 0 && fish.pack_leader != fish.id) {
         if (const auto* leader = run.find_agent(fish.pack_leader)) {
@@ -334,11 +389,15 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         const auto tuning = predator_tuning(zone_at(run.world().depth_at(fish.position)));
         const bool boss = fish.species == Species::leviathan;
         const unsigned duration = boss ? Simulation::leviathan_windup : tuning.windup_ticks;
-        const float charge = 1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration);
+        const bool mature = mature_hunter(fish);
+        // Mature hunters wind up faster, so their telegraph peaks earlier and starts brighter.
+        const float charge = std::min(1.0F, (1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration)) *
+                                            (mature ? 1.35F : 1.0F));
         scale *= 1 - .23F * charge;
         const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
-        const float glow = boss ? .40F + .32F * charge : .14F + .36F * charge;
-        DrawCircleGradient(p.x, p.y, (boss ? 3.1F : 1.75F) * size, Fade(flare, glow * visibility),
+        // Mature hunters wind up faster, so their glow starts higher and spreads wider.
+        const float glow = boss ? .40F + .32F * charge : (mature ? .28F : .14F) + (mature ? .44F : .36F) * charge;
+        DrawCircleGradient(p.x, p.y, (boss ? 3.1F : mature ? 2.1F : 1.75F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
@@ -486,7 +545,10 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         // Deep water: dark silhouettes whose rim light carries the relation instead of rings.
         const float fish_depth = run.world().depth_at(fish.position);
         // The school stays the brightest thing, but dims a little in deep water so it does not glare.
-        const float shade = player ? .35F * deep_style(fish_depth) : deep_style(fish_depth);
+        const bool mature = mature_hunter(fish);
+        // Mature hunters read darker and more saturated, with an ember rim (see draw below).
+        const float shade = player ? .35F * deep_style(fish_depth)
+                                   : std::max(deep_style(fish_depth), mature ? .38F : 0.0F);
         const float cue = player ? 0.0F : rim_cue(fish_depth);
         if (edible && fish.body_size >= 6) {
             // A small feathered mint halo reads as prey, without adding another threat ring.
@@ -546,6 +608,12 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 rim.position.y -= fish.size() * .07F;
                 const float weight = relation == FoodRelation::swarm ? .55F : hunting ? 1.0F : .78F;
                 draw_creature(rim, state.time, relation_rim(relation), opacity * cue * weight, scale * 1.08F, false, 0,
+                              Paint::flat);
+            }
+            if (mature) {
+                Agent ember = fish;
+                ember.position.y -= fish.size() * .05F;
+                draw_creature(ember, state.time, Color{255, 112, 66, 255}, opacity * .85F, scale * 1.10F, false, 0,
                               Paint::flat);
             }
             if (player) {
@@ -847,12 +915,13 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         // Deep predators glow faintly even while lurking, brighter once they hunt you.
         const bool engaged = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
         const bool threat = relation == FoodRelation::danger && fish.species != Species::jellyfish &&
-            (engaged || shade > .5F);
+            (engaged || shade > .5F || mature_hunter(fish));
         if (threat) {
             const auto eye = creature_eye(fish);
-            const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : .35F;
+            const bool mature = mature_hunter(fish);
+            const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : mature ? .60F : .35F;
             const float seen = std::max(.5F, visibility);
-            DrawCircleGradient(eye.x, eye.y, std::max(6.0F, fish.size() * (.36F + .14F * charge)),
+            DrawCircleGradient(eye.x, eye.y, std::max(6.0F, fish.size() * ((mature ? .42F : .36F) + .14F * charge)),
                                Fade(danger_light, charge * seen), Fade(danger_light, 0));
             // A small hot core keeps the eye readable on distant or dark silhouettes.
             DrawCircleGradient(eye.x, eye.y, std::max(2.5F, fish.size() * .09F),
@@ -863,6 +932,8 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
                                Fade(prey_light, .16F * visibility), Fade(prey_light, 0));
         }
     }
+    BeginBlendMode(BLEND_ADDITIVE);
+    draw_nursery_refuge(run, pass.view, state.time);
     draw_feedback(font, state.feedback, run.tick(), pass.view, true);
     EndMode2D();
     rlLoadIdentity();
