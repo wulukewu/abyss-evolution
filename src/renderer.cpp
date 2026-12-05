@@ -446,6 +446,13 @@ Color relation_rim(FoodRelation relation) {
          : relation == FoodRelation::swarm ? swarm_light : prey_light;
 }
 
+/// Where the lure glow sits: on the traced bulb (after stalk sway) when art is present, else the sim's lure point.
+Vector2 lure_glow_position(const Agent& fish, float time) {
+    if (const auto bulb = creature_art().lure(fish, time)) return *bulb;
+    const auto lure = angler_lure(fish);
+    return {lure.x, lure.y};
+}
+
 void draw_agents(const UiFont& font, const Simulation& run, const ViewState& state, Rectangle view,
                  const WaterLight& light, bool in_kelp, Threats& threats, bool& pursued) {
     // Reject the vast majority of the ocean before geometry and relationship work.
@@ -473,7 +480,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         }
         if (fish.species == Species::angler && fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0) {
             constexpr Color lure_color{227, 171, 245, 255};
-            const auto lure = angler_lure(fish);
+            const auto lure = lure_glow_position(fish, state.time);
             DrawCircleGradient(lure.x, lure.y, 12, Fade(lure_color, .65F), Fade(lure_color, 0));
         }
         if (luminous(fish.species) && visibility < .99F) {
@@ -836,7 +843,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         }
         if (fish.species == Species::angler && fish.attack.phase == AttackPhase::idle && fish.sated_ticks == 0) {
             constexpr Color lure_color{227, 171, 245, 255};
-            const auto lure = angler_lure(fish);
+            const auto lure = lure_glow_position(fish, state.time);
             DrawCircleGradient(lure.x, lure.y, 18, Fade(lure_color, .85F), Fade(lure_color, 0));
         }
         // Eyes carry the danger light; eyeless jellyfish keep their own spots only.
