@@ -12,16 +12,30 @@
 namespace abyss {
 namespace {
 
-// Where the normalized sprite (x 0..1 tail to nose) sits along the body, in body-size units.
-// Values follow the procedural profiles in creatures.cpp so art and collision stay comparable.
+// Where the normalized sprite (x 0..1 tail to nose, y centred on the sprite bounding box, in sprite widths)
+// sits on the body, in body-size units. The collision capsule runs from -0.38 to 0.57 with radius 0.58 and
+// the mouth circle sits at 1.02 (src/geometry.cpp), so noses end near 1.0; tails follow the procedural
+// profiles in creatures.cpp. center_y is the sprite y that lands on the body axis: 0 for fish, the bell
+// base for the jellyfish and the root of the head for the octopus (upright forms hang from their position).
 struct Fit {
     float left, right;
     bool upright = false;
+    float center_y = 0;
 };
 constexpr std::array<Fit, static_cast<std::size_t>(Species::count)> fits{{
-    {-1.60F, 1.03F}, {-1.61F, 1.05F}, {-1.49F, 1.60F}, {-1.32F, .96F}, {-1.92F, 1.20F}, {-1.53F, .85F},
-    {-1.00F, 1.00F, true}, {-1.10F, 2.00F}, {-1.95F, 1.15F}, {-1.42F, 1.15F}, {-2.46F, .95F},
-    {-1.15F, 1.15F, true}, {-2.07F, 1.02F},
+    {-1.60F, 1.03F},                 // player
+    {-1.61F, 1.05F},                 // shoal
+    {-1.49F, 1.60F},                 // shrimp (antennae reach past the mouth circle)
+    {-1.32F, .96F},                  // puffer
+    {-1.92F, 1.20F, false, .02F},    // shallow_hunter
+    {-1.53F, .85F},                  // lanternfish
+    {-.825F, .825F, true, -.40F},    // jellyfish: bell above the position, tentacles hang below
+    {-1.05F, 1.80F},                 // squid: mantle behind the position, arms reach forward
+    {-1.95F, 1.15F},                 // barracuda
+    {-1.42F, 1.15F, false, .12F},    // angler: raised so the lure bulb nears angler_lure()
+    {-2.46F, .95F},                  // gulper
+    {-1.25F, 1.25F, true, -.18F},    // octopus: head above the position, arms spread below
+    {-2.07F, 1.02F, false, .03F},    // leviathan
 }};
 
 class Reader {
@@ -55,6 +69,10 @@ struct Pose {
 
     [[nodiscard]] Vector2 place(float bx, float by) const {
         return {origin.x + (forward.x * bx + down.x * by) * size, origin.y + (forward.y * bx + down.y * by) * size};
+    }
+    /// World position of a (rig-deformed) normalized sprite coordinate.
+    [[nodiscard]] Vector2 place_sprite(Vector2 q) const {
+        return place(fit.left + q.x * width, (q.y - fit.center_y) * width);
     }
 };
 
@@ -144,7 +162,7 @@ std::optional<Vector2> CreatureArt::eye(const Agent& fish) const {
     const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
     if (!sprite.present || !sprite.eye) return std::nullopt;
     const auto pose = pose_of(fish, 1);
-    return pose.place(pose.fit.left + sprite.eye->x * pose.width, sprite.eye->y * pose.width);
+    return pose.place_sprite(*sprite.eye);
 }
 
 void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) const {
@@ -161,7 +179,7 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
     placed.resize(sprite.vertices.size());
     for (std::size_t v = 0; v < sprite.vertices.size(); ++v) {
         const auto posed = rig.deform(sprite.vertices[v]);
-        placed[v] = pose.place(pose.fit.left + posed.x * pose.width, posed.y * pose.width);
+        placed[v] = pose.place_sprite(posed);
     }
 
     const Color dark{12, 24, 36, 255};

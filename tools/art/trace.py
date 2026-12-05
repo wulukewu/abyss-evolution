@@ -47,10 +47,9 @@ TRACE_WIDTH = {"player": 280, "shoal": 260, "shrimp": 300, "lanternfish": 300, "
                "octopus": 420, "angler": 520, "gulper": 520, "leviathan": 640}
 
 
-LITE_TONES = 5
-LITE_BLUR = 1.6
-LITE_SPECKLE = 6
-LITE_WIDTH = {"default": 200}
+# Defaults for the two levels; creatures.json "trace" / "lite" entries override them per species.
+FULL_DEFAULTS = {"warm_glow": False, "speckle": 3, "color_precision": 6, "layer_difference": 24, "max_colors": 10, "simplify": 2.0}
+LITE_DEFAULTS = {"width": 200, "tones": 5, "blur": 1.6, "speckle": 6, "simplify": 3.0, "teeth": False}
 
 
 def cut_out(path):
@@ -161,17 +160,23 @@ def posterize(image, tones, sigma):
     return Image.fromarray(np.dstack([out, np.where(alpha, 255, 0)]).astype(np.uint8), "RGBA")
 
 
-def trace(image, width, lights=True, level="full"):
+def trace(image, width, lights=True, level="full", params=None):
+    """Trace one level. `params` overrides FULL_DEFAULTS / LITE_DEFAULTS (see creatures.json)."""
     image = image.resize((width, max(1, round(image.height * width / image.width))), Image.LANCZOS)
     if level == "lite":
-        image = posterize(image, LITE_TONES, LITE_BLUR)
-        cfg = vtracer.Config(mode="spline", filter_speckle=LITE_SPECKLE, color_precision=8, layer_difference=8)
-        cfg.max_colors = LITE_TONES + 1
-        cfg.simplify = 3.0
+        tones, blur = params["tones"], params["blur"]
+        image = posterize(image, tones, blur)
+        cfg = vtracer.Config(mode="spline", filter_speckle=params["speckle"], color_precision=8, layer_difference=8)
+        cfg.max_colors = tones + 1
+        cfg.simplify = params["simplify"]
     else:
-        cfg = vtracer.Config(mode="spline", filter_speckle=3, color_precision=6, layer_difference=24)
-        cfg.max_colors = 10
-        cfg.simplify = 2.0
+        if params.get("pre_tones"):
+            # Optional smoothing before tracing: fewer sliver shapes on thin, busy parts such as tentacles.
+            image = posterize(image, params["pre_tones"], params.get("pre_blur", 1.0))
+        cfg = vtracer.Config(mode="spline", filter_speckle=params["speckle"], color_precision=params["color_precision"],
+                             layer_difference=params["layer_difference"])
+        cfg.max_colors = params["max_colors"]
+        cfg.simplify = params["simplify"]
     svg_text = cfg.convert_pixels(image.tobytes(), image.width, image.height)
     shapes = []
     for color, rings in rings_of(svg_text):
@@ -179,12 +184,16 @@ def trace(image, width, lights=True, level="full"):
         # Light organs: vivid cyan spots, deep red eyes, hot pink tips (not salmon or mint bodies).
         glowing_hue = v > .7 and ((.45 < h < .56 and s > .6) or ((h < .03 or h > .97) and s > .72)
                                   or (.86 < h < .96 and s > .45))
+        # Warm yellow-orange glow (anglerfish lure bulb); off by default because ochre bodies share the hue.
+        glowing_hue = glowing_hue or (params.get("warm_glow", False) and v > .85 and .07 < h < .17 and s > .45)
         for ring in rings:
             points, triangles = triangulate(ring)
             if not len(triangles):
                 continue
             # Light organs are small: large shapes in a bright hue are body colour, not lights.
             emissive = lights and glowing_hue and area(points) < .012 * image.width * image.height
+            if not emissive and area(points) < params.get("min_area", 0) * image.width * image.height:
+                continue
             shapes.append((color, 1 if emissive else 0, points, triangles))
     shapes += silhouette(image)
     return image, shapes
@@ -251,6 +260,34 @@ def bold_eye(full, lite_image, w, h, lw):
     return [(best[1], 0, points, earcut.triangulate_float64(points, np.array([len(points)], dtype=np.uint32)).astype(np.uint16))]
 
 
+def sat_of(color):
+    return colorsys.rgb_to_hsv(*(c / 255 for c in color))[1]
+
+
+def tooth_shapes(full, lite_image, w, h, lw):
+    """Pale, small shapes in the mouth zone that contrast with the lite body tone beneath them.
+
+    Teeth are thin and light: posterizing blurs them into the body tone or into the lure colour. They are
+    taken from the detailed trace and drawn on top of the lite silhouette, slightly enlarged.
+    """
+    picked = []
+    for color, flag, points, _ in full:
+        size = area(points) / (w * h)
+        if flag != 0 or lum(color) < .72 or sat_of(color) > .5 or not (.00004 < size < .006):
+            continue
+        centre = points.mean(axis=0)
+        if not (.55 * w < centre[0] < w and .25 * h < centre[1] < .95 * h):
+            continue
+        cx, cy = (centre * lw / w).astype(int)
+        pixel = lite_image.getpixel((int(min(cx, lite_image.width - 1)), int(min(cy, lite_image.height - 1))))
+        if not pixel[3] or lum(pixel[:3]) > lum(color) - .3:
+            continue
+        points = (points - centre) * 1.25 + centre
+        points = points * lw / w
+        picked.append((color, 0, points, earcut.triangulate_float64(points, np.array([len(points)], dtype=np.uint32)).astype(np.uint16)))
+    return picked
+
+
 def pack_level(shapes, w, h):
     vertices = sum(len(p) for _, _, p, _ in shapes)
     indices = sum(len(t) for _, _, _, t in shapes)
@@ -280,7 +317,8 @@ def render(shapes, w, h, length, supersample=1):
 
 def main():
     source, output = Path(sys.argv[1]), Path(sys.argv[2])
-    tweaks = json.loads((Path(__file__).parent / "creatures.json").read_text()).get("adjust", {})
+    config = json.loads((Path(__file__).parent / "creatures.json").read_text())
+    tweaks = config.get("adjust", {})
     preview_path = Path(sys.argv[3]) if len(sys.argv) > 3 else None
     blobs, rows = [], []
     for index, species in enumerate(SPECIES):
@@ -289,16 +327,19 @@ def main():
             continue
         cut = cut_out(path)
         lights = species != "player"  # The player's light comes from the light layer, not traced organs.
-        image, full = trace(cut, TRACE_WIDTH[species], lights)
+        full_params = {**FULL_DEFAULTS, **config.get("trace", {}).get(species, {})}
+        lite_params = {**LITE_DEFAULTS, **config.get("lite", {}).get(species, {})}
+        image, full = trace(cut, full_params.get("width", TRACE_WIDTH[species]), lights, "full", full_params)
         full = adjusted(full, tweaks.get(species))
         w, h = image.width, image.height
         eye = eye_of(full, w, h)
-        lite_image, lite = trace(cut, LITE_WIDTH["default"], lights, "lite")
+        lite_image, lite = trace(cut, lite_params["width"], lights, "lite", lite_params)
         lite = adjusted(lite, tweaks.get(species))
         lw, lh = lite_image.width, lite_image.height
         # Light organs and glowing eyes come from the detailed trace so they stay crisp.
-        lite = ([s for s in lite if s[1] == 0] + bold_eye(full, lite_image, w, h, lw) + rescaled([s for s in full if s[1] == 1], lw / w)
-                + [s for s in lite if s[1] == 2])
+        teeth = tooth_shapes(full, lite_image, w, h, lw) if lite_params["teeth"] else []
+        lite = ([s for s in lite if s[1] == 0] + bold_eye(full, lite_image, w, h, lw) + teeth
+                + rescaled([s for s in full if s[1] == 1], lw / w) + [s for s in lite if s[1] == 2])
         blob = struct.pack("<IfBff", index, h / w, 1 if eye else 0, *(eye or (0, 0)))
         blob += pack_level(full, w, h) + pack_level(lite, lw, lh)
         blobs.append(blob)
@@ -316,23 +357,33 @@ def main():
 
 
 def write_preview(path, rows):
-    """Per species: full | lite at 360 px, then 80 px and 30 px long versions enlarged 3x (nearest)."""
-    big, zoom, cell_h = 360, 3, 190
-    sheet = Image.new("RGB", (big * 2 + 12 + (80 + 30) * zoom + 24, cell_h * len(rows)), (12, 22, 34))
+    """Per species: full | lite at about 200 px high, then 80 px and 30 px wide versions enlarged (nearest).
+
+    The small tiles are full on the left and lite on the right so the level-of-detail switch is visible.
+    """
+    big, gap = 360, 6
+    heights = []
+    for _, levels in rows:
+        _, w, h = levels[0]
+        heights.append(max(200, round(80 * h / w) * 2) + 20)
+    width = big * 2 + gap * 3 + (80 * 2 * 2 + 30 * 3 * 2 + 3 * gap)
+    sheet = Image.new("RGB", (width, sum(heights)), (12, 22, 34))
     draw = ImageDraw.Draw(sheet)
-    for r, (species, levels) in enumerate(rows):
-        y = r * cell_h
-        draw.text((4, y + 2), f"{species}: full | lite | 80 px | 30 px (full on top, lite below)", fill=(200, 200, 200))
-        x = 4
+    y = 0
+    for (species, levels), height in zip(rows, heights):
+        draw.text((4, y + 2), f"{species}: full | lite | 80 px x2 (full, lite) | 30 px x3 (full, lite)", fill=(200, 200, 200))
+        x = gap
         for shapes, w, h in levels:
-            sheet.paste(render(shapes, w, h, big), (x, y + 16))
-            x += big + 4
-        for length in (80, 30):
-            for n, (shapes, w, h) in enumerate(levels):
+            length = min(big, round(190 * w / h))
+            sheet.paste(render(shapes, w, h, length), (x, y + 16))
+            x += big + gap
+        for length, zoom in ((80, 2), (30, 3)):
+            for shapes, w, h in levels:
                 tile = render(shapes, w, h, length)
                 tile = tile.resize((tile.width * zoom, tile.height * zoom), Image.NEAREST)
-                sheet.paste(tile, (x, y + 16 + n * 90))
-            x += length * zoom + 8
+                sheet.paste(tile, (x, y + 16))
+                x += length * zoom + gap
+        y += height
     sheet.save(path)
 
 
