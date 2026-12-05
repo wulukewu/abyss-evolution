@@ -188,3 +188,10 @@
 - **LOD 與描摹**（`tools/art/trace.py`、`tools/art/creatures.json`）：新增每物種覆寫（`trace`＝full 層、`lite`＝lite 層）。水母 full 用描摹前先平滑（pre_tones 12），7235 降到 2563 個三角形，觸手保留；水母 lite 用 7 個色調與較強的模糊、寬 160。lite 新增「牙齒」回補（淺色、小、對比明顯且在嘴部區域的 full 色塊放大 1.25 倍疊在 lite 上），鮟鱇、梭魚、獵魚、巨獸啟用，鮟鱇另用 7 個色調。新增 `warm_glow`：鮟鱇誘餌球（黃橙色）標為發光器官，深水中不再被壓成暗褐色方塊。預覽圖改為依高寬比排版（舊版高的精靈被裁掉，造成「水母 lite 是一塊青色方塊」的誤判）。
 - 三角形數（full / lite）：player 986/232、shoal 1388/263、shrimp 2203/492、puffer 1968/550、shallow_hunter 3189/832、lanternfish 1194/415、jellyfish 2563/763、squid 2575/654、barracuda 2709/540、angler 2582/729、gulper 1785/298、octopus 3851/687、leviathan 5844/821。
 - 驗證：Linux（Ubuntu 24.04 容器、GCC 13、raylib 5.5）desktop-release 建置無警告；`tests/art_capture.sh` 九個場景截圖與離線接觸表（骨架實際 C++ 數學算出的游動／下頜序列、full 對 lite 30/50/80 px）已目視檢查。Mac 實機與動態手感待作者確認（PENDING）。
+
+### 全套描摹美術與場景物件（2026-12-05 晚）
+
+- 13 種生物與 9 個場景物件（珊瑚 ×2、海藻、熱泉、岩柱 ×3、海床、遠山）統一改用 ChatGPT 生成的一套原圖，風格一致；`tools/art/trace_props.py` 產生 `assets/art/props.bin`，`src/prop_art.{hpp,cpp}` 繪製。珊瑚礁、海藻林、熱泉改用描摹物件（熱泉口光暈與氣泡依原圖煙囪口位置），午夜帶背景改為遠山剪影＋三層岩柱＋海床，越遠越霧化。
+- 平行子代理：動畫（rig-lite：游泳波、鰭、攻擊張嘴、壓縮拉伸、轉向）、細節層級（full／lite，依螢幕上身長 80 px 切換，並修正背面剔除造成的偶發消失）、依新圖重量骨架與適配表。世界層 2 倍超取樣做反鋸齒。
+- 截圖：[改前 vs 現在](evidence/art-full-set/before-vs-now.jpg)、[生物一覽](evidence/art-full-set/creature-set.jpg)、[場景物件](evidence/art-full-set/props.jpg)。
+- 尚未處理：玩法交接的兩項提示（育幼區、成熟獵魚）、HUD 配色、打擊粒子；Mac 實機觀感與效能 PENDING。
