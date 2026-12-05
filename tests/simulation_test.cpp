@@ -758,8 +758,9 @@ void ocean_zones() {
     for (std::size_t i = 1; i < counts.size(); ++i) {
         const auto& parameters = species_parameters(static_cast<Species>(i));
         const auto& band = zone_parameters(parameters.habitat);
-        const auto permille = static_cast<std::size_t>(
+        auto permille = static_cast<std::size_t>(
             basin_open_fraction(run.world(), band.top, band.bottom) * 1000.0F + .5F);
+        if (permille >= 950) permille = 1000;  // nearly open bands keep the rectangle's counts
         const auto expected = std::max<std::size_t>(1, (parameters.maximum * permille + 500) / 1000);
         require(counts[i] == expected, "All twelve wild species present at their band density");
         expected_wild += expected;
@@ -1076,12 +1077,12 @@ void frenzy_lifecycle() {
     require(run.feeding_combo() == 15 && run.frenzy() == 300, "The fifteenth meal starts a five-second Frenzy");
     const PlayerInput held{Vec2{300, 202}, true};
     run.step(held);
-    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 311,
-            "A further scrap meal tops the free-sprint window up by twelve ticks");
+    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 299,
+            "A further scrap meal keeps the chain but does not extend Frenzy");
     advance(run, 8, held);
-    require(run.frenzy() == 399 && run.feeding_combo() == 24,
-            "Grazing slows the countdown but does not refill it to the cap");
-    advance(run, 398, held);
+    require(run.frenzy() == 291 && run.feeding_combo() == 24,
+            "Grazing builds the combo while the countdown keeps running");
+    advance(run, 290, held);
     require(run.frenzy() == 1 && run.feeding_combo() == 24 && run.stamina() == 300,
             "Without further meals the countdown runs down without spending stamina");
     run.step(held);
@@ -1090,7 +1091,7 @@ void frenzy_lifecycle() {
 }
 
 void frenzy_sustain() {
-    // Grazing alone: one plankton meal every 100 ticks slows the countdown but cannot sustain it.
+    // Grazing alone: plankton meals keep the combo but never extend the countdown.
     {
         auto world = fixture();
         world.hotspots.push_back({{300, 200}, 22, Zone::sunlight});  // delayed plankton reappear on the school
@@ -1106,8 +1107,8 @@ void frenzy_sustain() {
             run.step({Vec2{300, 200}, true});
             ++lasted;
         }
-        require(!run.frenzied() && lasted > Simulation::frenzy_duration && lasted < 3 * Simulation::frenzy_max,
-                "Grazing stretches Frenzy a little but it still runs out");
+        require(!run.frenzied() && lasted == Simulation::frenzy_duration,
+                "Grazing does not stretch Frenzy past its starting duration");
     }
     // Hunting: swallowing a small fish every few tenths of a second sustains Frenzy at its cap
     // for as long as prey keeps coming, far past the starting five seconds.

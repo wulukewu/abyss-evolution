@@ -481,9 +481,6 @@ public:
     /// Ticks added to the Frenzy countdown by every whole fish swallowed while already frenzied (1 s):
     /// hunting faster than one fish per second sustains Frenzy indefinitely.
     static constexpr unsigned frenzy_extension = 60;
-    /// Ticks added by every plankton or scrap meal while frenzied (0.2 s): grazing slows the countdown
-    /// without sustaining it, so Frenzy stays a hunting reward rather than the default state.
-    static constexpr unsigned frenzy_graze_extension = 12;
     /// Ceiling on the remaining Frenzy countdown before trait bonuses, in ticks (about 8 s). Total duration is
     /// unbounded while the school keeps hunting.
     static constexpr unsigned frenzy_max = 480;

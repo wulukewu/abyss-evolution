@@ -73,6 +73,9 @@ std::size_t band_permille(const World& world, Zone zone) {
         for (std::size_t i = 0; i < out.size(); ++i) {
             const auto& band = zones[i];
             out[i] = static_cast<std::size_t>(basin_open_fraction(world, band.top, band.bottom) * 1000.0F + .5F);
+            // Bands that are nearly all open water (the sunlit band, ~97%) keep the rectangle's
+            // counts so the accepted opening ecology, and the draws that follow it, stay unchanged.
+            if (out[i] >= 950) out[i] = 1000;
         }
         return out;
     }();
@@ -110,7 +113,11 @@ std::vector<Hotspot> make_hotspots(const World& world, unsigned seed) {
             const auto bottom = basin_span(world, y + radius);
             const float left = std::max(top.left, bottom.left) + radius;
             const float right = std::min(top.right, bottom.right) - radius;
-            const float x = left + (right - left) * ((across - .075F) / .84F);
+            // Keep the rectangle's layout where it already fits between the walls; otherwise
+            // spread the site across the open water at its depth.
+            const float original = ocean_size.x * across;
+            const float x = original >= left && original <= right ? original
+                                                                  : left + (right - left) * ((across - .075F) / .84F);
             // One reef follows the opening eastward route without moving the nursery.
             const bool first_reef = zone == Zone::sunlight && i == 0;
             sites.push_back({first_reef ? Vec2{2200.0F + (x - 2400.0F) * .10F, 1020.0F + (y - 2000.0F) * .07F}
@@ -210,8 +217,10 @@ Vec2 Simulation::sample_in(Zone zone) {
     const auto& band = zone_parameters(zone);
     const float across = interpolate(0.02F, 0.98F, sample(random_));
     const float y = world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)));
-    if (!world_.basin) return {world_.size.x * across, y};
-    // Same draws as the rectangle: spread across the open water at that depth, above the floor.
+    const Vec2 original{world_.size.x * across, y};
+    if (!world_.basin || inside_basin(world_, original, 60.0F)) return original;
+    // Same draws as the rectangle; a point inside the rock is spread across the open water at that
+    // depth instead (and kept above the floor).
     const auto span = basin_span(world_, y);
     return confine_to_basin(world_, {span.left + (span.right - span.left) * across, y}, 60.0F);
 }
