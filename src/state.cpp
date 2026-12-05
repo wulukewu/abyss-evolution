@@ -48,7 +48,7 @@ bool Simulation::same_state(const Simulation& other) const {
 
 std::uint64_t Simulation::digest() const {
     StateDigest out;
-    out.fields(world_.size, world_.replenish_npcs, world_.breeding, world_.nursery.has_value(),
+    out.fields(world_.size, world_.basin, world_.replenish_npcs, world_.breeding, world_.nursery.has_value(),
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
         tick_, next_id_, population_, stamina_, sprint_active_, sprint_held_, spread_ticks_, school_in_kelp_, birth_.value_or(0),
         body_size_, growth_, feeding_combo_, last_meal_tick_, frenzy_ticks_, frenzy_budget_,

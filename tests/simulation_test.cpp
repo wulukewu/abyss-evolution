@@ -1,4 +1,5 @@
 #include "abyss/boids.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include <algorithm>
@@ -752,12 +753,20 @@ void ocean_zones() {
         require(agent.body_size == parameters.size && zone_at(run.world().depth_at(agent.position)) ==
             parameters.habitat, "Initial species size and habitat");
     }
+    // The basin keeps the rectangle's density: each band's counts scale with its open water.
+    std::size_t expected_wild = 0;
     for (std::size_t i = 1; i < counts.size(); ++i) {
-        require(counts[i] == species_parameters(static_cast<Species>(i)).maximum, "All twelve wild species present");
+        const auto& parameters = species_parameters(static_cast<Species>(i));
+        const auto& band = zone_parameters(parameters.habitat);
+        const auto permille = static_cast<std::size_t>(
+            basin_open_fraction(run.world(), band.top, band.bottom) * 1000.0F + .5F);
+        const auto expected = std::max<std::size_t>(1, (parameters.maximum * permille + 500) / 1000);
+        require(counts[i] == expected, "All twelve wild species present at their band density");
+        expected_wild += expected;
     }
     const auto wild = run.world().agents.size() - run.population();
-    require(wild >= 5900 && wild <= 6200 && counts[static_cast<std::size_t>(Species::leviathan)] == 1,
-            "Formal population and unique boss");
+    require(wild == expected_wild && wild >= 4000 && wild <= 6200 &&
+            counts[static_cast<std::size_t>(Species::leviathan)] == 1, "Formal population and unique boss");
 }
 
 void wildlife_replenishment() {
@@ -778,6 +787,51 @@ void wildlife_replenishment() {
     for (std::size_t i = 1; i < static_cast<std::size_t>(Species::leviathan); ++i) {
         require(counts[i] > 0 && counts[i] <= species_parameters(static_cast<Species>(i)).maximum,
             "Every eligible depleted species replenishes within its cap");
+    }
+}
+
+void ocean_basin() {
+    // Test arenas keep the plain rectangle.
+    const Simulation arena(fixture());
+    const auto flat = basin_span(arena.world(), 450);
+    require(!arena.world().basin && flat.left == 0 && flat.right == 900 && basin_floor(arena.world(), 450) == 900,
+            "Worlds without a basin keep the rectangle");
+
+    const Simulation run(73);
+    const auto& world = run.world();
+    require(world.basin, "The normal ocean is a basin");
+    const auto top = basin_span(world, 0);
+    require(top.left == 0 && top.right == world.size.x, "The sunlit surface spans the whole width");
+    for (int i = 0; i <= 100; ++i) {
+        const auto span = basin_span(world, world.size.y * i / 100.0F);
+        require(span.right - span.left > world.size.x * .18F, "Open water never pinches shut");
+    }
+    const auto abyss = basin_span(world, world.size.y * .95F);
+    const auto lair_floor = basin_span(world, world.size.y * .98F);
+    require(lair_floor.right - lair_floor.left < world.size.x * .30F, "The walls funnel into a narrow abyss");
+    const auto& boss = *std::ranges::find(world.agents, Species::leviathan, &Agent::species);
+    require(inside_basin(world, boss.position) && boss.position.x > abyss.left && boss.position.x < abyss.right,
+            "The Leviathan's lair lies inside the abyss");
+    for (const auto& fish : world.agents) require(inside_basin(world, fish.position), "Every fish starts in open water");
+    for (const auto& food : world.food) require(inside_basin(world, food.position), "Plankton starts in open water");
+    for (const auto& spot : world.hotspots) {
+        require(inside_basin(world, spot.center, spot.radius), "Every resource site lies wholly in open water");
+    }
+    const Vec2 rock{1000, world.size.y * .85F};
+    require(!inside_basin(world, rock), "Points behind the wall are rock");
+    require(inside_basin(world, confine_to_basin(world, rock)), "Confinement returns to open water");
+
+    // Fish pressed against the rock wall and floor stay in open water and keep moving.
+    World shaped{world.size, {fish(1, {basin_span(world, 13000).left + 30, 13000}),
+                              fish(2, {basin_span(world, 13000).left + 60, 13030}),
+                              fish(3, {10000, basin_floor(world, 10000) - 40}, Species::barracuda)}};
+    shaped.basin = true;
+    Simulation pressed(shaped);
+    for (int i = 0; i < 300; ++i) {
+        pressed.step({Vec2{0, world.size.y}});
+        for (const auto& fish : pressed.world().agents) {
+            require(inside_basin(pressed.world(), fish.position), "Walls and floor contain every fish");
+        }
     }
 }
 
@@ -1129,7 +1183,7 @@ constexpr std::array tests{
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
-    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"hotspot_layout", hotspot_layout},
+    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},

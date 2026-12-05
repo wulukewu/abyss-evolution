@@ -1,3 +1,4 @@
+#include "abyss/basin.hpp"
 #include "abyss/simulation.hpp"
 #include "abyss/portable_math.hpp"
 
@@ -138,6 +139,21 @@ void evasion(bool pack) {
     }
 }
 
+/// Steer like a player in the basin: head straight for the target when open water allows it,
+/// otherwise follow the middle of the open water up or down toward the target's depth (this is
+/// how the scripted school descends the winding abyss canyon instead of pressing into rock).
+Vec2 navigable(const World& world, Vec2 from, Vec2 to) {
+    if (!world.basin) return to;
+    bool clear = true;
+    for (int i = 1; i <= 16 && clear; ++i) clear = inside_basin(world, from + (to - from) * (i / 16.0F), 30.0F);
+    if (clear) return to;
+    float step = std::clamp(to.y - from.y, -900.0F, 900.0F);
+    if (std::abs(step) < 300.0F) step = to.y < from.y ? -600.0F : 600.0F;
+    const float y = std::clamp(from.y + step, 0.0F, world.size.y);
+    const auto span = basin_span(world, y);
+    return {(span.left + span.right) * 0.5F, y};
+}
+
 class Controller {
 public:
     PlayerInput input(const Simulation& run) {
@@ -145,7 +161,9 @@ public:
         const auto& world = run.world();
         if (!run.won() && run.level() == Simulation::max_level && run.population() >= 10) {
             for (const auto& fish : world.agents) {
-                if (fish.species == Species::leviathan) return {fish.position + fish.velocity * 0.17F};
+                if (fish.species == Species::leviathan) {
+                    return {navigable(world, center, fish.position + fish.velocity * 0.17F)};
+                }
             }
         }
 
@@ -201,8 +219,8 @@ public:
                 prey_ = 0;
             }
         }
-        const Vec2 destination = target_.value_or(Vec2{world.size.x * 0.5F,
-                                                       world.size.y * (band.top + band.bottom) * 0.5F});
+        const Vec2 destination = navigable(world, center, target_.value_or(Vec2{world.size.x * 0.5F,
+                                                       world.size.y * (band.top + band.bottom) * 0.5F}));
         return {destination, (run.sprinting() || run.stamina() > 180) &&
             length_squared(destination - center) > 430.0 * 430.0};
     }

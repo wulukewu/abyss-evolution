@@ -1,4 +1,5 @@
 #include "abyss/boids.hpp"
+#include "abyss/basin.hpp"
 
 #include "profiling.hpp"
 
@@ -19,7 +20,26 @@ Vec2 turn_from_walls(const World& world, Vec2 position, Vec2 desired, float spee
         if (coordinate > extent - margin) return std::min(velocity, -speed * 0.62F);
         return velocity;
     };
-    return {inward(position.x, world.size.x, desired.x), inward(position.y, world.size.y, desired.y)};
+    Vec2 turned{inward(position.x, world.size.x, desired.x), inward(position.y, world.size.y, desired.y)};
+    if (world.basin) {
+        // Rock walls and the seafloor turn fish back the same way the rectangle edges do.
+        constexpr float margin = 160.0F;
+        const auto span = basin_span(world, position.y);
+        if (position.x < span.left + margin) turned.x = std::max(turned.x, speed * 0.62F);
+        if (position.x > span.right - margin) turned.x = std::min(turned.x, -speed * 0.62F);
+        if (position.y > basin_floor(world, position.x) - margin) turned.y = std::min(turned.y, -speed * 0.62F);
+    }
+    return turned;
+}
+
+/// Keep a moved fish in open water: clamp into the basin and stop velocity into the rock.
+void confine(const World& world, Agent& moved) {
+    if (!world.basin) return;
+    const auto inside = confine_to_basin(world, moved.position);
+    if (inside.x > moved.position.x) moved.velocity.x = std::max(0.0F, moved.velocity.x);
+    if (inside.x < moved.position.x) moved.velocity.x = std::min(0.0F, moved.velocity.x);
+    if (inside.y < moved.position.y) moved.velocity.y = std::min(0.0F, moved.velocity.y);
+    moved.position = inside;
 }
 
 void move_axis(float& position, float& velocity, float limit) {
@@ -107,6 +127,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 move_axis(moved.position.x, moved.velocity.x, world_.size.x);
                 move_axis(moved.position.y, moved.velocity.y, world_.size.y);
                 if (moved.species == Species::leviathan) moved.position.y = std::max(moved.position.y, world_.size.y * .90F);
+                confine(world_, moved);
             } else {
                 moved.velocity = {};
             }
@@ -380,7 +401,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 }
             }
             if (agent.species == Species::leviathan) {
-                const Vec2 lair{world_.size.x * 0.5F, world_.size.y * parameters.preferred_depth};
+                const Vec2 lair = basin_lair(world_, parameters.preferred_depth);
                 desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
             }
         }
@@ -431,6 +452,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     if (agent.species == Species::leviathan) {
         moved.position.y = std::max(moved.position.y, world_.size.y * 0.90F);
     }
+    confine(world_, moved);
     return moved;
 }
 
