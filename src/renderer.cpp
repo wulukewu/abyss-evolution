@@ -636,6 +636,13 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                                 : edible ? .50F * body_cue
                                 : fish.motion == Motion::hunting_player ? .55F * body_cue : 0.0F;
             draw_creature(fish, state.time, tint, opacity, scale, false, shade, Paint::natural, recolor);
+            // White-hot bite flash (~0.08 s): a flat additive-looking copy so traced art cannot hide it.
+            for (const auto& flash : state.flashes) {
+                if (flash.id != fish.id) continue;
+                draw_creature(fish, state.time, Color{255, 246, 220, 255}, std::min(1.0F, opacity * flash.strength * .9F),
+                              scale * 1.03F, false, 0, Paint::flat);
+                break;
+            }
         }
         if (state.hitboxes) draw_hitboxes(fish);
     }
@@ -1172,6 +1179,13 @@ SceneCamera scene_camera(const Simulation& run, Camera2D camera, const ViewState
         shake = std::max(shake, 1.8F);
     }
     // Only the drawing camera shakes. The pointer always uses the stable camera.
+    if (state.menu == Menu::playing && state.punch > 0) {
+        // Bite/loss/lunge punch: a few pixels of offset and about 1% zoom, render-only like the shake.
+        const auto punch = punch_view(state.punch, state.time);
+        scene.camera.offset.x += punch.dx;
+        scene.camera.offset.y += punch.dy;
+        scene.camera.zoom *= punch.zoom;
+    }
     scene.camera.offset.x += 5.0F * shake * std::sin(state.time * 89.0F);
     scene.camera.offset.y += 4.0F * shake * std::cos(state.time * 111.0F);
     return scene;
