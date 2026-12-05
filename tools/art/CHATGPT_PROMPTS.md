@@ -44,3 +44,20 @@
 | 檔名 | 主體 |
 |---|---|
 | `lanternfish.png` | a small deep-sea lanternfish facing right, dark navy body, a row of small glowing cyan dots along the belly, a small dark eye (not a large cartoon eye) |
+
+## D. 統一風格重生（6 張，2026-12-05 追加）
+
+前 7 張是 Antigravity 生的，筆觸較粗、細節較多，和 ChatGPT 這批不一致。請用 **ChatGPT 自己生的 `leviathan.png`**（在 `~/Downloads/abyss-art/`）當風格參考重生下面 6 張，覆蓋存到同一個資料夾：
+
+做法同上：附上 `leviathan.png`，貼「共同說明」（把第一句的 "the attached image" 理解為 leviathan.png），再貼主體。
+
+| 檔名 | 主體 |
+|---|---|
+| `player.png` | a small agile schooling fish facing right, bright mint-green body with a paler belly and a lighter top edge, sleek and friendly, small dark eye with a tiny white highlight, forked tail |
+| `shoal.png` | a small silvery blue-grey sardine-like schooling fish facing right, slim body, forked tail, small dark eye |
+| `shallow_hunter.png` | a medium predatory reef fish facing right, muted dusty rose-brown snapper-like body (not bright red) with a lighter belly, strong jaw with a few sharp teeth, spiny dorsal fin, dark eye |
+| `barracuda.png` | a long slender barracuda facing right, steel blue-grey body with darker bars on the back and a pale belly, underbite jaw with sharp teeth, forked tail |
+| `angler.png` | a deep-sea anglerfish facing right, dark navy-teal body with a subtle lighter top edge, small glowing cyan bioluminescent spots, glowing red eye, many sharp pale teeth, mouth closed or only slightly open, a lure on a thin stalk with a warm glowing bulb |
+| `gulper.png` | a deep-sea gulper eel facing right, large jaw at the right with the mouth only slightly open, very long thin whip-like tail curving to the left ending in a small glowing pink tip, dark violet-navy body, tiny eye |
+
+註：鮟鱇與吞噬鰻改成「閉嘴或微張」，因為遊戲裡會用動畫把嘴張開。
