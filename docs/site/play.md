@@ -1,0 +1,143 @@
+How to play {#play}
+===========
+
+\htmlonly<p class="ae-eyebrow">Field guide</p>\endhtmlonly
+
+Press **Start game** or **Enter** on the title screen. **How to play** in the main menu shows the same rules
+in four cards, the **Species atlas** lists every creature by zone, and **Credits** lists the music, sound and
+font licenses.
+
+\htmlonly
+<figure class="ae-shot">
+  <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1280" height="720"/>
+</figure>
+\endhtmlonly
+
+## Goal
+
+The ocean is a continuous `20000 × 16000` world. Dive from the Sunlight Zone through the Twilight Zone to the
+bottom of the Midnight Zone, and defeat the **Leviathan** together with your school. When it glows, roars and
+shakes the screen, sprint out of its lunge path; when a lunge misses, it is open to a counterattack.
+
+Winning shows a summary (time, peak school size, losses, final level, kills and chosen traits). Press
+**Continue** or **Enter** to keep exploring. The run ends only when the whole school is gone.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Move the mouse | Steer the school. The status row at the top of the screen never captures the mouse. |
+| Hold **left click** or **Space** | Sprint. Once stamina runs out, release both and press again to sprint. |
+| Hold **right click**, or toggle with **Tab** | Spread out. A wider school finds more food but draws the attention of hunting packs. |
+| Click a card or press **1** / **2** / **3** | Choose a trait when you level up. |
+| **Esc** | Pause or resume. The pause menu can restart the run. |
+| **R** | Restart after extinction. |
+| **M** | Mute or unmute music and sound effects (kept across restarts). |
+| **Q** or the window close button | Quit. |
+| **F** / **F3** | Show collision geometry / toggle developer information. |
+
+The window can be resized, and the main menu can switch to full screen. The game renders at the native
+pixel resolution of the framebuffer and widens or narrows the view of the ocean to match the aspect ratio.
+
+## Read the food chain
+
+Size decides what your school can eat. Each creature is marked relative to the size of your fish:
+
+\htmlonly
+<div class="ae-legend">
+  <div class="ae-mint"><strong>Swallow</strong><span>80% of your size or smaller. Prey flees; swim through it. Pale green, no ring.</span></div>
+  <div class="ae-gold"><strong>Gang up</strong><span>Between 80% and 160%. Bite it together; sprint bites deal triple damage. Yellow ring.</span></div>
+  <div class="ae-ember"><strong>Flee</strong><span>160% or larger. Your school cannot hurt it. Red ring.</span></div>
+</div>
+\endhtmlonly
+
+- Golden plankton is food for everyone: swim through it.
+- A predator that is chasing you pulses red. Dangerous fish approaching from off screen show an arrow at the
+  edge of the view.
+- Before a lunge, a predator shrinks and brightens, and a red dashed line shows where it will strike. Move off
+  the line or sprint away. Large predators can swallow several fish at once.
+- Your school bites back at predators that come close, if their size allows it. After eating a fish, a predator
+  backs off for about three seconds, and for the first 12 seconds of a run predators avoid the spawn area.
+- Kelp forests hide the school but slow it down. Jellyfish stings paralyze a fish for a moment. A pink-violet
+  light in the dark may be an angler's lure, squid ink clouds block your view, and deep octopuses hide next to
+  thermal vents. Faint markers at the screen edge point to coral reefs, kelp forests and vents.
+
+## Grow, breed and evolve
+
+\htmlonly
+<div class="ae-grid-2">
+  <div class="ae-panel">
+    <p class="ae-eyebrow">Next fish</p>
+    <p>Every meal fills the breeding bar. When it is full, a new fish is born and the bar empties. At the
+    30-fish cap the bar stays full, and a new fish is born as soon as a predator opens a slot. The school never
+    starves; small food still fills the breeding bar but gives less level growth.</p>
+  </div>
+  <div class="ae-panel">
+    <p class="ae-eyebrow">Combo and Frenzy</p>
+    <p>Eating again within two seconds keeps a combo going. The combo raises growth (up to 1.5 times) and the
+    stamina each bite restores. Fifteen meals in a row trigger <strong>Frenzy</strong>: sprinting is free,
+    bites hit harder (four times with a sprint bite), and yellow-ring predators avoid you and cannot kill
+    your fish. Red-ring predators are still deadly.</p>
+  </div>
+</div>
+\endhtmlonly
+
+Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
+silhouettes of the newly edible species and of those that are still too big, and offer one stackable trait:
+
+| Trait | Effect |
+|---|---|
+| Swift Fins | Your school swims 12% faster. |
+| Fertile | Fill the breeding bar 25% faster. |
+| Glow Eyes | See farther and find food from farther away. |
+| Tight School | Bites against larger predators deal 30% more damage. |
+| Burst | Frenzy lasts 1.5 seconds longer and meals restore 25% more stamina. |
+
+## The three zones
+
+\htmlonly
+<div class="ae-zones">
+  <figure><img src="shot-sunlight.jpg" alt="Sunlight Zone" loading="lazy"/><figcaption><strong>Sunlight Zone</strong>Feed and grow your school.</figcaption></figure>
+  <figure><img src="shot-twilight.jpg" alt="Twilight Zone" loading="lazy"/><figcaption><strong>Twilight Zone</strong>Larger prey live deeper.</figcaption></figure>
+  <figure><img src="shot-midnight.jpg" alt="Midnight Zone" loading="lazy"/><figcaption><strong>Midnight Zone</strong>Find the Leviathan near the seafloor.</figcaption></figure>
+</div>
+\endhtmlonly
+
+| Zone | Species |
+|---|---|
+| Sunlight | Sunlight shoal, Shrimp, Puffer, Shallow hunter |
+| Twilight | Lanternfish, Jellyfish, Squid, Barracuda |
+| Midnight | Angler, Gulper eel, Deep octopus, Leviathan |
+
+## Command-line options
+
+| Option | Effect |
+|---|---|
+| `--quick-start` | Skip the title menu. |
+| `--seed=N` | Generate the world from a specific seed, for example `--seed=73`. |
+| `--backend=brute\|grid\|parallel` | Pick the simulation backend (default `grid`). See \ref architecture. |
+| `--workers=1..64` | Worker threads for `parallel`; by default 1 to 8, based on the hardware. |
+| `--dev-info` | Start with developer information shown. |
+| `--no-audio` | Do not open an audio device. |
+| `--demo-mode` | Enable the presentation shortcuts below. |
+| `--help` | Print all options. |
+| `--font-license` | Print the embedded font license and exit. |
+
+Restarting a run keeps the backend, worker count and seed.
+
+## Demo mode
+
+Run `./abyss --demo-mode` (on Windows: `.\abyss.exe --demo-mode`). The screen stays labeled **DEMO** and these
+keys become available. They do nothing in a normal run.
+
+| Key | Effect |
+|---|---|
+| **F2** | Open the scene picker. Click a scene or press **1**–**6**: opening, Twilight swarm, about to level up, Leviathan battle, extinction, status effects. **F2** or **Esc** closes it. |
+| **F4** | Cycle the backend Brute, Grid, Parallel live. An overlay shows the backend, worker count, total fish, average and latest tick time, and FPS. |
+| **F5** | Fill the growth bar and open the level-up cards. |
+| **F6** | Add up to five fish (30 at most). |
+| **F7** | Jump to the next zone: Sunlight, Twilight, Midnight, then back to Sunlight. |
+
+The same scene with the same `--seed` always rebuilds the same starting state. Timing in the overlay restarts
+after every switch or scene load. Desktop FPS and tick times are for presentation only; measurements use the
+headless `abyss_benchmark` tool.

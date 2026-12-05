@@ -1,0 +1,53 @@
+<!-- Abyss: Evolution site header for Doxygen 1.9.8 (based on `doxygen -w html`). -->
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="$langISO">
+<head>
+<meta http-equiv="Content-Type" content="text/xhtml;charset=UTF-8"/>
+<meta name="generator" content="Doxygen $doxygenversion"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="Abyss: Evolution, a 2D ocean survival game in C++20 with a deterministic agent simulation, uniform-grid search and a thread pool."/>
+<meta name="theme-color" content="#040A0F"/>
+<title>$title | Abyss: Evolution</title>
+<link href="$relpath^tabs.css" rel="stylesheet" type="text/css"/>
+<script type="text/javascript" src="$relpath^jquery.js"></script>
+<script type="text/javascript" src="$relpath^dynsections.js"></script>
+$treeview
+$search
+$mathjax
+$darkmode
+<link href="$relpath^$stylesheet" rel="stylesheet" type="text/css" />
+$extrastylesheet
+</head>
+<body>
+<div id="top"><!-- do not remove this div, it is closed by doxygen! -->
+<header id="ae-bar">
+  <a class="ae-brand" href="$relpath^index.html" aria-label="Abyss: Evolution home">
+    <span class="ae-brand-main">ABYSS</span>
+    <span class="ae-brand-sub">EVOLUTION</span>
+  </a>
+  <nav class="ae-links" aria-label="Site">
+    <a href="$relpath^play.html" data-page="play">Play</a>
+    <a href="$relpath^build.html" data-page="build">Build</a>
+    <a href="$relpath^architecture.html" data-page="architecture">Architecture</a>
+    <a href="$relpath^api.html" data-page="api">API</a>
+    <a href="$relpath^credits.html" data-page="credits">Credits</a>
+    <a class="ae-ext" href="https://github.com/wulukewu/abyss-evolution">GitHub</a>
+  </nav>
+  <!--BEGIN SEARCHENGINE-->
+  <div class="ae-search">$searchbox</div>
+  <!--END SEARCHENGINE-->
+</header>
+<script type="text/javascript">
+(function () {
+  var file = location.pathname.split('/').pop().replace(/\.html$/, '') || 'index';
+  var links = document.querySelectorAll('#ae-bar .ae-links a[data-page]');
+  for (var i = 0; i < links.length; ++i) {
+    if (links[i].getAttribute('data-page') === file) {
+      links[i].className += ' ae-current';
+      document.body.className += ' ae-guide';
+    }
+  }
+  if (file === 'index') document.body.className += ' ae-guide ae-home';
+})();
+</script>
+<!-- end header part -->

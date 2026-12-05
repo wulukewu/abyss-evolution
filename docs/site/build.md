@@ -1,0 +1,139 @@
+Download and build {#build}
+==================
+
+\htmlonly<p class="ae-eyebrow">Getting started</p>\endhtmlonly
+
+The game runs on Windows x64, Apple Silicon macOS and Ubuntu 24.04 x86_64. Fonts and audio are embedded in
+the executable, so a build has no data files to copy and plays offline.
+
+## Download a desktop build
+
+There is no packaged release yet. Every successful run of the
+[Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml) workflow attaches
+desktop builds as artifacts:
+
+1. Sign in to GitHub (artifacts are only downloadable when signed in).
+2. Open **Actions → Build and test** and choose a successful run of the branch you want, usually `main`.
+3. Scroll to **Artifacts** and download the one for your platform.
+
+| Platform | Artifact | After unzipping the artifact |
+|---|---|---|
+| Windows x64 | `abyss-windows-x64` | Unzip the inner ZIP and double-click `abyss.exe`. |
+| Apple Silicon macOS | `abyss-macos-arm64` | Unzip the inner ZIP and run `./abyss` in that folder. |
+| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | Run `tar -xzf abyss-linux-x86_64.tar.gz`, then `./abyss`. |
+
+Each package contains a `HOW_TO_RUN.txt`. The builds are neither signed nor notarized. After checking where
+the file came from:
+
+- **Windows:** in the SmartScreen dialog choose *More info → Run anyway*.
+- **macOS:** right-click `abyss` in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss`.
+- **Ubuntu:** an X11 or XWayland session with OpenGL 3.3 is required. Missing libraries can be installed with
+  `sudo apt install libgl1 libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6`.
+
+## Build from source
+
+You need a C++20 compiler, CMake 3.22 or newer and Ninja (Windows uses the Visual Studio generator). Every
+configuration is a CMake preset:
+
+| Preset | Builds | Needs raylib |
+|---|---|---|
+| `headless-debug`, `headless-release` | Simulation core, tests and benchmark tools | No |
+| `desktop-debug`, `desktop-release` | Everything above plus the `abyss` game | Yes, fetched at configure time |
+| `windows-release` | The Windows game and tests with MSVC | Yes, fetched at configure time |
+
+The desktop presets download a pinned raylib 5.5 source archive (verified by SHA-256) the first time you
+configure. After that, building and running need no network.
+
+### Ubuntu: headless build and tests
+
+This build has no graphics, audio or network dependencies.
+
+```sh
+sudo apt update
+sudo apt install build-essential cmake ninja-build git
+cmake --preset headless-debug
+cmake --build --preset headless-debug
+ctest --preset headless-debug --output-on-failure
+```
+
+Use the release preset for the long full-game regressions, and run a complete headless playthrough with any
+seed, backend and worker count:
+
+```sh
+cmake --preset headless-release
+cmake --build --preset headless-release
+ctest --preset headless-release --output-on-failure
+./build/headless-release/abyss_playthrough
+./build/headless-release/abyss_playthrough 73 parallel 4
+```
+
+### Ubuntu: desktop game
+
+The game uses X11. Install the development packages, then build, test and run:
+
+```sh
+sudo apt install libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+cmake --preset desktop-release
+cmake --build --preset desktop-release
+ctest --preset desktop-release --output-on-failure
+./build/desktop-release/abyss
+```
+
+### Apple Silicon macOS
+
+Run in a native arm64 terminal. The first time, install the tools with `xcode-select --install` and
+`brew install cmake ninja`.
+
+```sh
+cmake --preset desktop-release
+cmake --build --preset desktop-release --parallel 4
+ctest --preset desktop-release --no-tests=error --output-on-failure
+./build/desktop-release/abyss
+```
+
+### Windows x64
+
+Install Visual Studio 2022 or Build Tools 2022 with the *Desktop development with C++* workload (MSVC v143
+x64 and a Windows SDK) and CMake 3.22 or newer. In PowerShell, from the repository root:
+
+```powershell
+cmake --preset windows-release
+cmake --build --preset windows-release --parallel 4
+ctest --preset windows-release --output-on-failure
+.\build\windows-release\Release\abyss.exe
+```
+
+The game is a GUI program. To read the output of `--help` in PowerShell, wait for it and redirect it:
+
+```powershell
+Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
+Get-Content help.txt
+```
+
+## What the tests cover
+
+CTest runs 60 tests:
+
+- 48 functional cases (controls, schooling, feeding competition, life cycle, evolution, combat, resources and
+  invariants) and 1 same-platform replay;
+- 4 optimization cases: grid candidates, sequential and parallel tick-by-tick equivalence, and the thread pool;
+- 2 official playthroughs, each run on all three backends, where Grid and Parallel are compared with Brute on
+  every tick;
+- 4 naive-player survival cases (5 seeds each) and 1 dodge regression.
+
+Continuous integration runs these on Linux, Windows and macOS, and compares tick-by-tick traces from four
+toolchains (Ubuntu glibc, Alpine musl, macOS and Windows). Matching traces on these toolchains are test
+evidence, not a promise of bitwise determinism across all platforms.
+
+## Generate this site locally
+
+This site is generated by Doxygen 1.9.8 with Graphviz from `docs/site/` and the header comments in
+`include/` and `src/`:
+
+```sh
+doxygen Doxyfile        # writes build/docs/html/index.html
+```
+
+When CMake finds Doxygen, `cmake --build <build-dir> --target docs` does the same. Warnings are written to
+`build/docs/warnings.log`. The `Docs` workflow builds the site for every pull request (as a downloadable
+artifact) and publishes it to GitHub Pages from `main`.
