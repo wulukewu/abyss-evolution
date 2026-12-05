@@ -1,5 +1,6 @@
 #include "creature_art.hpp"
 
+#include "creature_rig.hpp"
 #include "embedded_assets.hpp"
 
 #include <rlgl.h>
@@ -130,27 +131,14 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
     const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
     if (!sprite.present || style.opacity <= 0) return;
     const auto pose = pose_of(fish, style.scale);
-    const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
-    const float phase = time * 6.3F + (fish.id % 41) * .67F;
-    const float amplitude = .07F + .23F * speed;
-    const float bend_start = pose.fit.left * .25F;
+    const CreatureRig rig(fish, time, pose.fit.upright, pose.width);
 
     // Transform every vertex once; polygons then index into this scratch list.
     thread_local std::vector<Vector2> placed;
     placed.resize(sprite.vertices.size());
     for (std::size_t v = 0; v < sprite.vertices.size(); ++v) {
-        float bx = pose.fit.left + sprite.vertices[v].x * pose.width;
-        float by = sprite.vertices[v].y * pose.width;
-        if (pose.fit.upright) {
-            // Tentacles trail and ripple below the body; the bell breathes slightly.
-            const float below = std::max(0.0F, by);
-            bx += std::sin(phase * .8F + below * 2.6F) * .16F * below;
-            by *= 1 + .04F * std::sin(phase * .5F);
-        } else if (bx < bend_start) {
-            const float t = std::clamp((bend_start - bx) / (bend_start - pose.fit.left), 0.0F, 1.0F);
-            by += amplitude * std::pow(t, 1.6F) * std::sin(phase - 2.2F * t) * pose.width * .22F;
-        }
-        placed[v] = pose.place(bx, by);
+        const auto posed = rig.deform(sprite.vertices[v]);
+        placed[v] = pose.place(pose.fit.left + posed.x * pose.width, posed.y * pose.width);
     }
 
     const Color dark{12, 24, 36, 255};
