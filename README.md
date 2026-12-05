@@ -29,13 +29,13 @@
 
 展示計時從最近一次切換或載入重算；桌面 FPS 和刻耗時用於展示，正式基準請使用 `abyss_benchmark`。上述快捷鍵在正式開局無效。
 
-## API documentation
+## 專案網站與 API 文件
 
-公開類別、函式、常數的參考頁由 Doxygen 從標頭註解自動產生，並由 GitHub Actions（`docs.yml`）在推送到 `main` 後部署至：
+專案網站（英文）由 Doxygen 產生，並由 GitHub Actions（`docs.yml`）在推送到 `main` 後部署至：
 
 > https://wulukewu.github.io/abyss-evolution/
 
-頁面包含各類別的成員說明、UML 關係圖，以及每個函式的呼叫圖與被呼叫圖（需 Graphviz）。拉取請求也會建立 HTML artifact 供預覽，並在執行紀錄印出 `build/docs/warnings.log`。在本機重新產生相同內容：
+網站包含兩部分：`docs/site/` 的英文導覽頁（首頁、玩法、下載與建置、架構、API 導覽、素材與授權），以及從標頭英文註解產生的 API 參考（各類別成員說明、UML 關係圖、函式呼叫圖與被呼叫圖，需 Graphviz）。外觀沿用遊戲介面配色（`src/ui_palette.hpp`）與 Inter 字型，樣式在 `docs/site/theme/`；網站截圖是 Linux Xvfb 下實際執行遊戲的畫面。改玩法、操作或建置方式時，請一併更新對應的英文頁。拉取請求也會建立 HTML artifact 供預覽，並在執行紀錄印出 `build/docs/warnings.log`。在本機重新產生相同內容：
 
 ```sh
 doxygen Doxyfile                       # 直接輸出到 build/docs/html/
