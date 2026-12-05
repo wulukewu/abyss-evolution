@@ -5,6 +5,8 @@
 #include "embedded_assets.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <span>
 #include <cmath>
 #include <stdexcept>
 
@@ -180,16 +182,53 @@ Icon trait_icon(Upgrade trait) {
     return Icon::speed;
 }
 
-/// Short headline effect and one plain-language line per trait. The numbers mirror
-/// Simulation::choose_upgrade (src/evolution.cpp); keep them in sync when balance changes.
-struct TraitText { const char* effect; const char* detail; };
+/// Plain-language card text per trait: a name that says what changes and a line that says when
+/// it helps. The multipliers mirror Simulation::choose_upgrade (src/evolution.cpp); keep them in
+/// sync when balance changes.
+struct TraitText { const char* name; const char* helps; };
 constexpr std::array trait_text{
-    TraitText{"Speed +12%", "Your school swims faster"},
-    TraitText{"Breeding +25%", "New fish are born sooner"},
-    TraitText{"Vision +20%", "Spot food from farther away"},
-    TraitText{"Counter-bite +30%", "More damage to big predators"},
-    TraitText{"Frenzy +1.5 s", "Meals refill +25% stamina"},
+    TraitText{"Faster Swimming", "Escape lunges and chase down prey"},
+    TraitText{"More Fish", "New fish are born sooner"},
+    TraitText{"Wider View", "See farther; more light in the deep"},
+    TraitText{"Sharper Teeth", "Gang up on big fish and the Leviathan"},
+    TraitText{"Longer Frenzy", "More Frenzy time, more stamina"},
 };
+
+/// "Now -> after" line for a trait card, from the school's current stacked effects.
+std::array<char, 40> trait_effect(Upgrade upgrade, const EvolutionEffects& now) {
+    std::array<char, 40> text{};
+    const auto percent = [&](const char* label, float value, float factor) {
+        std::snprintf(text.data(), text.size(), "%s %.0f%% -> %.0f%%", label, value * 100, value * factor * 100);
+    };
+    switch (upgrade) {
+    case Upgrade::swift_fins: percent("Speed", now.speed, 1.12F); break;
+    case Upgrade::fertile: percent("Births", now.breeding_gain, 1.25F); break;
+    case Upgrade::glow_eyes: percent("View", now.perception, 1.20F); break;
+    case Upgrade::tight_school: percent("Bite on big", now.counter_damage, 1.30F); break;
+    case Upgrade::burst: {
+        const float seconds = static_cast<float>(Simulation::frenzy_duration + now.frenzy_bonus) / 60.0F;
+        std::snprintf(text.data(), text.size(), "Frenzy %.1f s -> %.1f s", seconds, seconds + 1.5F);
+        break;
+    }
+    }
+    return text;
+}
+
+/// The one offered trait that best fits the moment, by simple readable rules: a thin school wants
+/// more fish, the endgame wants sharper teeth, the dark deep wants a wider view, otherwise speed.
+std::optional<Upgrade> suggested_trait(const Simulation& simulation, std::span<const Upgrade> offers) {
+    const auto offered = [&](Upgrade upgrade) { return std::ranges::find(offers, upgrade) != offers.end(); };
+    const auto zone = zone_at(simulation.world().depth_at(simulation.school_center()));
+    std::array<std::optional<Upgrade>, 4> rules{};
+    if (simulation.population() * 2 < Simulation::player_limit) rules[0] = Upgrade::fertile;
+    if (simulation.level() + 1 >= Simulation::max_level) rules[1] = Upgrade::tight_school;
+    if (zone == Zone::midnight) rules[2] = Upgrade::glow_eyes;
+    rules[3] = Upgrade::swift_fins;
+    for (const auto rule : rules) {
+        if (rule && offered(*rule)) return rule;
+    }
+    return std::nullopt;
+}
 
 }  // namespace
 
@@ -363,10 +402,13 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     case Menu::evolution: {
         constexpr std::array choices{UiAction::choice1, UiAction::choice2, UiAction::choice3};
         const auto offers = simulation.evolution_options();
+        const auto suggestion = suggested_trait(simulation, offers);
         for (std::size_t index = 0; index < offers.size(); ++index) {
-            const auto& info = upgrade_info(offers[index]);
             add({96.0F + static_cast<float>(index) * 261.0F, 394, 246, 116}, choices[index],
-                info.name, offers[index]);
+                trait_text[static_cast<std::size_t>(offers[index])].name, offers[index]);
+            auto& card = result.buttons[result.count - 1];
+            card.effect = trait_effect(offers[index], simulation.effects());
+            card.suggested = suggestion == offers[index];
         }
         break;
     }
@@ -435,11 +477,17 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
             const auto& text = trait_text[static_cast<std::size_t>(*button.upgrade)];
             DrawCircleV({r.x + 37, r.y + 36}, 25, Fade(violet, .13F));
             draw_icon(trait_icon(*button.upgrade), {r.x + 37, r.y + 36}, 15, violet);
-            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 22, r.y + 9, violet);
-            font.text(button.title, r.x + 74, r.y + 13, 20);
-            font.text(text.effect, r.x + 74, r.y + 40, 17, green);
+            if (button.suggested) {
+                // A gold "Suggested" tag: the plainest pick for the school's current situation.
+                const float tag = font.width("Suggested", 12) + 14;
+                draw_panel({r.x + r.width - tag - 8, r.y - 11, tag, 20}, interface_panel, ui_palette::gold);
+                font.text("Suggested", r.x + r.width - tag - 1, r.y - 8, 12, ui_palette::gold);
+            }
+            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 22, r.y + 14, violet);
+            font.text(button.title, r.x + 74, r.y + 13, 19);
+            font.text(button.effect.data(), r.x + 74, r.y + 40, 16, green);
             DrawLineEx({r.x + 15, r.y + 72}, {r.x + r.width - 15, r.y + 72}, 1, Fade(muted, .25F));
-            font.text(text.detail, r.x + 15, r.y + 82, 15, muted);
+            font.text(text.helps, r.x + 15, r.y + 82, 15, muted);
         } else {
             const float size = primary ? 19.0F : 16.0F;
             font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,

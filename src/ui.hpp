@@ -98,6 +98,8 @@ struct Button {
     UiAction action = UiAction::none; ///< Intent triggered when clicked.
     const char* title = "";     ///< Label drawn centred inside (or beside icons).
     std::optional<Upgrade> upgrade; ///< Present on evolution cards so icons/stats render specially.
+    std::array<char, 40> effect{};  ///< Evolution cards: the stat now and after picking, e.g. "Speed 112% -> 125%".
+    bool suggested = false;         ///< Evolution cards: the plainest fit for the school's current situation.
 };
 
 /**
