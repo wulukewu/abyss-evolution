@@ -9,7 +9,18 @@ background). For each one this script removes the background, cleans the
 anti-aliased rim, traces flat-colour shapes with vtracer (MIT), flattens the
 curves, triangulates with earcut (ISC) and marks bright saturated shapes
 (glowing spots, eyes, lures) as emissive. Output format is documented in
-src/creature_art.hpp / creature_art.cpp (version 1).
+src/creature_art.hpp (version 2: a full and a lite level per species).
+
+Binary layout (little endian), version 2:
+    "ABSP", u32 version = 2, u32 species_count, then per species
+    u32 species_index, f32 aspect (height / width), u8 has_eye, f32 eye_x, f32 eye_y,
+    then two levels in this order: full (0), lite (1). Each level is
+        u32 polygons, u32 vertices, u32 indices,
+        polygons x { u8 r, g, b, flags (1 emissive, 2 outline), u32 vertex_count, u32 index_count },
+        vertices x { f32 x, f32 y } (x 0..1 tail to nose, y centred, same scale),
+        indices x u16 (local to each polygon's vertex range).
+    The eye position is shared by both levels. The lite level is a bold silhouette
+    of a few flat tones meant for creatures that cover few screen pixels.
 
 Requires: pip install pillow numpy scipy vtracer mapbox-earcut svgelements
 """
@@ -34,6 +45,12 @@ SPECIES = ["player", "shoal", "shrimp", "puffer", "shallow_hunter", "lanternfish
 TRACE_WIDTH = {"player": 280, "shoal": 260, "shrimp": 300, "lanternfish": 300, "puffer": 340,
                "jellyfish": 380, "squid": 420, "shallow_hunter": 420, "barracuda": 460,
                "octopus": 420, "angler": 520, "gulper": 520, "leviathan": 640}
+
+
+LITE_TONES = 5
+LITE_BLUR = 1.6
+LITE_SPECKLE = 6
+LITE_WIDTH = {"default": 200}
 
 
 def cut_out(path):
@@ -123,11 +140,38 @@ def silhouette(image):
     return shapes
 
 
-def trace(image, width, lights=True):
+def posterize(image, tones, sigma):
+    """Reduce an RGBA cut-out to a few flat, smooth-edged tones (k-means + label blur)."""
+    from scipy.cluster.vq import kmeans2
+    rgb = np.asarray(image)[:, :, :3].astype(np.float64)
+    alpha = np.asarray(image)[:, :, 3] > 127
+    pixels = rgb[alpha]
+    # Fixed seed and a fixed subsample keep the output reproducible.
+    sample = pixels[:: max(1, len(pixels) // 20000)]
+    centers, _ = kmeans2(sample, tones, minit="++", seed=7, iter=30)
+    distance = ((rgb[:, :, None, :] - centers[None, None]) ** 2).sum(axis=3)
+    labels = np.where(alpha, distance.argmin(axis=2), -1)
+    votes = np.stack([ndimage.gaussian_filter((labels == k).astype(np.float64), sigma) for k in range(tones)])
+    labels = np.where(alpha, votes.argmax(axis=0), -1)
+    # Re-use the mean colour of each region as its tone so tones match the original art.
+    out = np.zeros_like(rgb)
+    for k in range(tones):
+        if (labels == k).any():
+            out[labels == k] = rgb[labels == k].mean(axis=0)
+    return Image.fromarray(np.dstack([out, np.where(alpha, 255, 0)]).astype(np.uint8), "RGBA")
+
+
+def trace(image, width, lights=True, level="full"):
     image = image.resize((width, max(1, round(image.height * width / image.width))), Image.LANCZOS)
-    cfg = vtracer.Config(mode="spline", filter_speckle=3, color_precision=6, layer_difference=24)
-    cfg.max_colors = 10
-    cfg.simplify = 2.0
+    if level == "lite":
+        image = posterize(image, LITE_TONES, LITE_BLUR)
+        cfg = vtracer.Config(mode="spline", filter_speckle=LITE_SPECKLE, color_precision=8, layer_difference=8)
+        cfg.max_colors = LITE_TONES + 1
+        cfg.simplify = 3.0
+    else:
+        cfg = vtracer.Config(mode="spline", filter_speckle=3, color_precision=6, layer_difference=24)
+        cfg.max_colors = 10
+        cfg.simplify = 2.0
     svg_text = cfg.convert_pixels(image.tobytes(), image.width, image.height)
     shapes = []
     for color, rings in rings_of(svg_text):
@@ -172,53 +216,124 @@ def adjusted(shapes, tweak):
     return result
 
 
+def rescaled(shapes, factor):
+    return [(color, flag, points * factor, triangles) for color, flag, points, triangles in shapes]
+
+
+def lum(color):
+    return (0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2]) / 255
+
+
+def bold_eye(full, lite_image, w, h, lw):
+    """A dark pupil that contrasts with the lite body tone, enlarged so it survives at small size.
+
+    Returns [] when the species has no such eye (glowing or ringed eyes are kept elsewhere).
+    """
+    best = None
+    for color, flag, points, _ in full:
+        centre = points.mean(axis=0)
+        size = area(points) / (w * h)
+        extent = points.max(axis=0) - points.min(axis=0)
+        if flag != 0 or lum(color) > .35 or not (.0004 < size < .006) or extent.max() > 1.5 * extent.min():
+            continue
+        if not (.6 * w < centre[0] < .95 * w and .15 * h < centre[1] < .7 * h):
+            continue
+        # Body tone of the posterized lite image under the candidate's centre.
+        cx, cy = (centre * lw / w).astype(int)
+        under = lite_image.getpixel((int(cx), int(cy)))[:3] if lite_image.getpixel((int(cx), int(cy)))[3] else None
+        if under is None or lum(under) - lum(color) < .15:
+            continue
+        if best is None or lum(color) < best[0]:
+            best = (lum(color), color, (points - centre) * 1.7 + centre)
+    if best is None:
+        return []
+    points = best[2] * lw / w
+    return [(best[1], 0, points, earcut.triangulate_float64(points, np.array([len(points)], dtype=np.uint32)).astype(np.uint16))]
+
+
+def pack_level(shapes, w, h):
+    vertices = sum(len(p) for _, _, p, _ in shapes)
+    indices = sum(len(t) for _, _, _, t in shapes)
+    blob = struct.pack("<III", len(shapes), vertices, indices)
+    for color, flag, points, triangles in shapes:
+        blob += struct.pack("<4BII", *color, flag, len(points), len(triangles))
+    for _, _, points, _ in shapes:
+        normalized = np.column_stack([points[:, 0] / w, (points[:, 1] - h / 2) / w]).astype("<f4")
+        blob += normalized.tobytes()
+    for _, _, _, triangles in shapes:
+        blob += triangles.astype("<u2").tobytes()
+    return blob
+
+
+def render(shapes, w, h, length, supersample=1):
+    """Rasterise shapes (no outline) at `length` pixels long on the preview background."""
+    k = length / w
+    tile = Image.new("RGB", (length, max(1, round(h * k))), (12, 22, 34))
+    draw = ImageDraw.Draw(tile)
+    for color, flag, points, triangles in shapes:
+        if flag == 2:
+            continue
+        for i in range(0, len(triangles), 3):
+            draw.polygon([tuple(points[triangles[i + m]] * k) for m in range(3)], fill=tuple(color))
+    return tile
+
+
 def main():
     source, output = Path(sys.argv[1]), Path(sys.argv[2])
     tweaks = json.loads((Path(__file__).parent / "creatures.json").read_text()).get("adjust", {})
     preview_path = Path(sys.argv[3]) if len(sys.argv) > 3 else None
-    blobs, previews = [], []
+    blobs, rows = [], []
     for index, species in enumerate(SPECIES):
         path = source / f"{species}.png"
         if not path.exists():
             continue
-        # The player's light comes from the light layer, not traced organs.
-        image, shapes = trace(cut_out(path), TRACE_WIDTH[species], lights=species != "player")
-        shapes = adjusted(shapes, tweaks.get(species))
+        cut = cut_out(path)
+        lights = species != "player"  # The player's light comes from the light layer, not traced organs.
+        image, full = trace(cut, TRACE_WIDTH[species], lights)
+        full = adjusted(full, tweaks.get(species))
         w, h = image.width, image.height
-        eye = eye_of(shapes, w, h)
-        vertices = sum(len(p) for _, _, p, _ in shapes)
-        indices = sum(len(t) for _, _, _, t in shapes)
-        blob = struct.pack("<IfBffIII", index, h / w, 1 if eye else 0, *(eye or (0, 0)), len(shapes), vertices, indices)
-        for color, emissive, points, triangles in shapes:
-            blob += struct.pack("<4BII", *color, emissive, len(points), len(triangles))
-        for _, _, points, _ in shapes:
-            normalized = np.column_stack([points[:, 0] / w, (points[:, 1] - h / 2) / w]).astype("<f4")
-            blob += normalized.tobytes()
-        for _, _, _, triangles in shapes:
-            blob += triangles.astype("<u2").tobytes()
+        eye = eye_of(full, w, h)
+        lite_image, lite = trace(cut, LITE_WIDTH["default"], lights, "lite")
+        lite = adjusted(lite, tweaks.get(species))
+        lw, lh = lite_image.width, lite_image.height
+        # Light organs and glowing eyes come from the detailed trace so they stay crisp.
+        lite = ([s for s in lite if s[1] == 0] + bold_eye(full, lite_image, w, h, lw) + rescaled([s for s in full if s[1] == 1], lw / w)
+                + [s for s in lite if s[1] == 2])
+        blob = struct.pack("<IfBff", index, h / w, 1 if eye else 0, *(eye or (0, 0)))
+        blob += pack_level(full, w, h) + pack_level(lite, lw, lh)
         blobs.append(blob)
-        print(f"{species:15s} {len(shapes):4d} shapes {indices // 3:5d} triangles "
-              f"{sum(e == 1 for _, e, _, _ in shapes):3d} emissive "
-              f"{sum(e == 2 for _, e, _, _ in shapes)} outline eye={'yes' if eye else 'no'}")
+        for name, shapes in (("full", full), ("lite", lite)):
+            print(f"{species:15s} {name} {len(shapes):4d} shapes {sum(len(t) for _, _, _, t in shapes) // 3:5d} triangles "
+                  f"{sum(f == 1 for _, f, _, _ in shapes):3d} emissive "
+                  f"{sum(f == 2 for _, f, _, _ in shapes)} outline eye={'yes' if eye else 'no'}")
         if preview_path:
-            tile = Image.new("RGB", (w, h), (12, 22, 34))
-            draw = ImageDraw.Draw(tile)
-            for color, flag, points, triangles in shapes:
-                if flag == 2:
-                    continue
-                for i in range(0, len(triangles), 3):
-                    draw.polygon([tuple(points[triangles[i + k]]) for k in range(3)], fill=tuple(color))
-            previews.append(tile)
+            rows.append((species, [(full, w, h), (lite, lw, lh)]))
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes(b"ABSP" + struct.pack("<II", 1, len(blobs)) + b"".join(blobs))
+    output.write_bytes(b"ABSP" + struct.pack("<II", 2, len(blobs)) + b"".join(blobs))
     print(f"wrote {output} ({output.stat().st_size // 1024} KB)")
-    if preview_path and previews:
-        cell = 320
-        sheet = Image.new("RGB", (cell * 4, cell * ((len(previews) + 3) // 4)), (12, 22, 34))
-        for i, tile in enumerate(previews):
-            tile.thumbnail((cell - 10, cell - 10))
-            sheet.paste(tile, ((i % 4) * cell + 5, (i // 4) * cell + 5))
-        sheet.save(preview_path)
+    if preview_path and rows:
+        write_preview(preview_path, rows)
+
+
+def write_preview(path, rows):
+    """Per species: full | lite at 360 px, then 80 px and 30 px long versions enlarged 3x (nearest)."""
+    big, zoom, cell_h = 360, 3, 190
+    sheet = Image.new("RGB", (big * 2 + 12 + (80 + 30) * zoom + 24, cell_h * len(rows)), (12, 22, 34))
+    draw = ImageDraw.Draw(sheet)
+    for r, (species, levels) in enumerate(rows):
+        y = r * cell_h
+        draw.text((4, y + 2), f"{species}: full | lite | 80 px | 30 px (full on top, lite below)", fill=(200, 200, 200))
+        x = 4
+        for shapes, w, h in levels:
+            sheet.paste(render(shapes, w, h, big), (x, y + 16))
+            x += big + 4
+        for length in (80, 30):
+            for n, (shapes, w, h) in enumerate(levels):
+                tile = render(shapes, w, h, length)
+                tile = tile.resize((tile.width * zoom, tile.height * zoom), Image.NEAREST)
+                sheet.paste(tile, (x, y + 16 + n * 90))
+            x += length * zoom + 8
+    sheet.save(path)
 
 
 if __name__ == "__main__":
