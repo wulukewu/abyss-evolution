@@ -11,11 +11,11 @@
 namespace abyss {
 namespace {
 
-constexpr Color green = school_light;
-constexpr Color violet = interface_violet;
+constexpr Color green = ui_palette::mint;
+constexpr Color violet = ui_palette::accent;
 constexpr Color muted = interface_muted;
 constexpr Rectangle back_button{760, 32, 144, 37};
-constexpr std::array zone_colors{Color{126, 232, 219, 255}, Color{151, 190, 255, 255}, violet};
+constexpr std::array zone_colors{Color{112, 200, 196, 255}, Color{128, 164, 214, 255}, violet};
 
 void eyebrow(const UiFont& font, const char* value, float x, float y, Color tint = muted) {
     font.text(value, x, y, 12, tint, 1.55F);
@@ -35,7 +35,7 @@ void specimen(Species species, float x, float y, float size, float time, Color t
 }
 
 void draw_title(const UiFont& font, float time, const char* audio_status) {
-    DrawCircleGradient(691, 283, 305, Color{43, 40, 95, 220}, Fade(interface_ink, 0));
+    DrawCircleGradient(691, 283, 305, Color{10, 38, 50, 200}, Fade(interface_ink, 0));
     const Vector2 center{685, 282};
     for (const int radius : {101, 145, 190, 219}) {
         DrawRing(center, radius, radius + 1.0F, 0, 360, 96, Fade(violet, .13F));
@@ -45,7 +45,7 @@ void draw_title(const UiFont& font, float time, const char* audio_status) {
     DrawRing(center, 189, 191, 210, 284, 24, Fade(violet, .53F));
     DrawRing(center, 218, 220, 28, 74, 20, Fade(violet, .49F));
     const float tide = 5 * std::sin(time * .8F);
-    specimen(Species::leviathan, 720, 281 + tide, 83, time, Color{170, 149, 241, 255});
+    specimen(Species::leviathan, 720, 281 + tide, 83, time, Color{128, 150, 196, 255});
     specimen(Species::player, 836, 231, 10, time, green);
     specimen(Species::player, 859, 249, 8, time, green);
     specimen(Species::player, 818, 250, 7, time, green);
@@ -328,7 +328,7 @@ void draw_panel(Rectangle bounds, Color fill, Color rim) {
 }
 
 void draw_meter(Rectangle bounds, float amount, Color color) {
-    DrawRectangleRounded(bounds, 1, 5, Color{38, 56, 79, 255});
+    DrawRectangleRounded(bounds, 1, 5, ui_palette::track);
     bounds.width *= std::clamp(amount, 0.0F, 1.0F);
     if (bounds.width > 0) DrawRectangleRounded(bounds, 1, 5, color);
 }
@@ -340,9 +340,9 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
         const bool highlight = &button == hovered;
         const bool primary = button.action == UiAction::start;
         const auto r = button.bounds;
-        const Color fill = primary ? ColorLerp(green, RAYWHITE, highlight ? .35F : 0.0F)
-            : highlight ? Color{25, 45, 68, 255} : interface_panel;
-        draw_panel(r, fill, highlight || primary ? green : Color{63, 88, 112, 255});
+        const Color fill = primary ? ColorLerp(green, ui_palette::text, highlight ? .25F : 0.0F)
+            : highlight ? ui_palette::hover : interface_panel;
+        draw_panel(r, fill, highlight || primary ? green : ui_palette::edge);
         if (button.upgrade) {
             DrawCircleV({r.x + 35, r.y + 37}, 22, Fade(violet, .11F));
             trait_icon(*button.upgrade, {r.x + 35, r.y + 37});
@@ -359,7 +359,7 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
 }
 
 void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status, Rectangle bounds) {
-    DrawRectangleGradientEx(bounds, {12, 32, 52, 255}, interface_ink, interface_ink, {12, 32, 52, 255});
+    DrawRectangleGradientEx(bounds, Color{9, 28, 38, 255}, interface_ink, interface_ink, Color{9, 28, 38, 255});
     for (unsigned i = 0; i < 105; ++i) {
         const unsigned hash = (i + 5) * 2654435761u;
         const float x = bounds.x + (hash >> 7) % static_cast<unsigned>(bounds.width);
@@ -383,7 +383,7 @@ void draw_evolution(const UiFont& font, const Simulation& run) {
     font.text("Your whole school grew.", 96, 147, 18, muted);
 
     const auto list = [&](const char* label, Color color, float y, unsigned limit, auto matches) {
-        draw_panel({96, y, 768, 65}, {18, 35, 55, 255});
+        draw_panel({96, y, 768, 65}, ui_palette::inset);
         font.text(label, 111, y + 21, 16, color);
         unsigned icon = 0;
         for (unsigned i = 1; i < static_cast<unsigned>(Species::count) && icon < limit; ++i) {
@@ -399,7 +399,7 @@ void draw_evolution(const UiFont& font, const Simulation& run) {
     };
     list("Now you can eat:", green, 184, 7, [&](Species species) { return run.newly_edible(species); });
     const auto current = static_cast<unsigned>(zone_at(run.world().depth_at(run.school_center())));
-    list("Still dangerous:", danger_light, 261, 4, [&](Species species) {
+    list("Still dangerous:", ui_palette::ember, 261, 4, [&](Species species) {
         const auto habitat = static_cast<unsigned>(species_parameters(species).habitat);
         return habitat >= current && habitat <= current + 1 && run.relation_to(species) == FoodRelation::danger;
     });
