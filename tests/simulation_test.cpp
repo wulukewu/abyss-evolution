@@ -828,7 +828,7 @@ void ocean_zones() {
         auto permille = static_cast<std::size_t>(
             basin_open_fraction(run.world(), band.top, band.bottom) * 1000.0F + .5F);
         if (permille >= 950) permille = 1000;  // nearly open bands keep the rectangle's counts
-        const auto expected = std::max<std::size_t>(1, (parameters.maximum * permille + 500) / 1000);
+        const auto expected = std::max<std::size_t>(1, parameters.maximum * permille / 1000);
         require(counts[i] == expected, "All twelve wild species present at their band density");
         expected_wild += expected;
     }

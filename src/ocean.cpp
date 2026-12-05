@@ -85,7 +85,15 @@ std::size_t band_permille(const World& world, Zone zone) {
 /// A band population or food count scaled to the open water of its band (at least one).
 std::size_t band_count(const World& world, Zone zone, std::size_t count) {
     if (count == 0) return 0;
-    return std::max<std::size_t>(1, (count * band_permille(world, zone) + 500) / 1000);
+    return std::max<std::size_t>(1, count * band_permille(world, zone) / 1000);
+}
+
+/// Whether the ordinal-th of a band's rectangle-sized items is kept after thinning to its open
+/// water. Callers still draw every item, so the random stream (and the sunlit opening that later
+/// draws from it) matches the rectangular ocean; band_count() items are kept in total.
+bool band_keeps(const World& world, Zone zone, std::size_t ordinal) {
+    const auto permille = band_permille(world, zone);
+    return (ordinal + 1) * permille / 1000 > ordinal * permille / 1000;
 }
 
 float sample(std::mt19937& random) {
@@ -166,8 +174,7 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
         const auto& parameters = species_parameters(species);
         const std::size_t group = parameters.schooling == Schooling::swarm ? 10 :
                                   parameters.schooling == Schooling::shoal ? 6 : 1;
-        const auto capacity = band_count(world_, parameters.habitat, parameters.maximum);
-        for (std::size_t i = 0; i < capacity; i += group) {
+        for (std::size_t i = 0; i < parameters.maximum; i += group) {
             auto hotspot = spawn_hotspot(species, i / group);
             Vec2 center = sample_spawn(species, std::nullopt);
             while (near_nursery(world_, species, center, nursery_radius + 40.0F)) {
@@ -183,29 +190,29 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
                 }
             }
             const float direction = sample(random_) * tau;
-            for (std::size_t member = 0; member < group && i + member < capacity; ++member) {
+            for (std::size_t member = 0; member < group && i + member < parameters.maximum; ++member) {
                 const Vec2 offset{(sample(random_) - 0.5F) * 52.0F, (sample(random_) - 0.5F) * 44.0F};
-                add_wild(species, center + offset, direction, hotspot);
+                if (band_keeps(world_, parameters.habitat, i + member)) add_wild(species, center + offset, direction, hotspot);
             }
         }
     }
     const auto& boss = species_parameters(Species::leviathan);
     add_wild(Species::leviathan, basin_lair(world_, boss.preferred_depth), 0);
     world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
-    // Cumulative plankton totals per band for the rectangular ocean; each band's share is scaled
-    // to its open water.
+    // Cumulative plankton totals per band for the rectangular ocean. Every item is still drawn;
+    // each band keeps the share that fits its open water.
     constexpr std::array food_totals{1600u, 2350u, 2800u};
-    std::size_t target = 0;
+    std::size_t drawn = world_.food.size();
     for (std::size_t i = 0; i < bands.size(); ++i) {
-        const auto first = world_.food.size();
-        target += band_count(world_, bands[i], food_totals[i] - (i == 0 ? 0 : food_totals[i - 1]));
-        while (world_.food.size() < target) {
-            const auto offset = world_.food.size() - first;
+        std::size_t offset = 0;
+        for (; drawn < food_totals[i]; ++drawn, ++offset) {
             const auto ambient = sample_in(bands[i]);
+            const bool keep = band_keeps(world_, bands[i], offset);
             if (offset % 2 == 0 && !on_nursery_shelf(ambient)) {
                 const auto site = i * sites_per_zone + (offset / 2) % sites_per_zone;
-                world_.food.push_back({scatter(world_.hotspots[site], 1, food_random), 0, site});
-            } else {
+                const auto point = scatter(world_.hotspots[site], 1, food_random);
+                if (keep) world_.food.push_back({point, 0, site});
+            } else if (keep) {
                 world_.food.push_back({ambient});
             }
         }
