@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace abyss {
 
@@ -22,6 +23,7 @@ struct JawSpec {
     float open;          ///< Jaw angle at full gape.
     float softness;      ///< Width of the soft weight band below the mouth line, sprite units.
     float depth;         ///< How far below the mouth line the jaw reaches before its weight fades out.
+    float rest_gap = 0;  ///< Art already shows the jaws apart by this angle (radians): the interior starts that far above the line.
 };
 
 /// Angler lure stalk: everything above the head line swings about a pivot at the stalk root.
@@ -30,6 +32,7 @@ struct LureSpec {
     float line_y;        ///< Head top line height at x = px; vertices above it belong to the stalk and bulb.
     float slope;         ///< How fast the head top line descends toward the nose (sprite y per sprite x).
     float amplitude;     ///< Peak swing angle in radians.
+    float bulb_x, bulb_y;///< Centre of the glowing bulb at rest (warm emissive patch of the trace).
 };
 
 /// Which procedural rule an upright (non-mirrored) species uses.
@@ -109,7 +112,7 @@ constexpr std::array<RigSpec, species_count> specs = [] {
     table[index_of(Species::angler)] = {.fin_count = 3, .fins = {dorsal(.40F, -.13F, .29F, -.24F, .12F),
         pectoral(.50F, .01F, .37F, .045F, .05F), lower(.45F, .20F, .33F, .245F, .06F)},
         .has_jaw = true, .jaw = {.60F, .09F, .90F, .083F, 0.F, .38F, .012F, .12F},
-        .has_lure = true, .lure = {.70F, -.17F, -.172F, .745F, .14F}};
+        .has_lure = true, .lure = {.70F, -.17F, -.172F, .745F, .14F, .955F, -.098F}};
     // The gulper has no fins; its long whip tail gets a larger, earlier wave. The art shows the mouth closed,
     // so the idle angle is 0 and the lower jaw (the big pouch) swings down to gape.
     table[index_of(Species::gulper)] = {.tail_start = .72F, .amplitude = 1.5F, .fin_count = 0, .fins = {},
@@ -122,7 +125,7 @@ constexpr std::array<RigSpec, species_count> specs = [] {
         dorsal(.43F, -.09F, .36F, -.23F, .08F), dorsal(.62F, -.13F, .52F, -.29F, .10F),
         pectoral(.62F, .04F, .50F, .10F, .07F), lower(.36F, .115F, .26F, .19F, .06F),
         lower(.58F, .22F, .47F, .29F, .06F)},
-        .has_jaw = true, .jaw = {.75F, .125F, 1.0F, .09F, 0.F, .40F, .02F, .11F}};
+        .has_jaw = true, .jaw = {.75F, .125F, 1.0F, .09F, 0.F, .40F, .02F, .11F, .18F}};
     table[index_of(Species::leviathan)].windup_ticks = Simulation::leviathan_windup;
     return table;
 }();
@@ -329,8 +332,12 @@ Vector2 CreatureRig::deform(Vector2 p) const {
         y += ex / length * push;
     }
 
+    return body_motion(x, y, base_x);
+}
+
+Vector2 CreatureRig::body_motion(float x, float y, float base_x) const {
     // Lunge squash and stretch along the body about the pivot.
-    x = spec.pivot + (x - spec.pivot) * stretch_;
+    x = spec_->pivot + (x - spec_->pivot) * stretch_;
     y *= squash_y_;
 
     // Swim wave: linear lookup of the precomputed samples along the body.
@@ -339,6 +346,35 @@ Vector2 CreatureRig::deform(Vector2 p) const {
     y += lerp(wave_[static_cast<std::size_t>(low)], wave_[static_cast<std::size_t>(low) + 1],
               position - static_cast<float>(low));
     return {x, y};
+}
+
+std::optional<CreatureRig::Mouth> CreatureRig::mouth() const {
+    if (upright_ || !spec_->has_jaw) return std::nullopt;
+    const auto& jaw = spec_->jaw;
+    const float open = jaw_angle_ - jaw.closed;
+    if (open < .02F && jaw.rest_gap <= 0) return std::nullopt;
+    const float rest = jaw.closed - jaw.rest_gap;  // angle at which the visible gap starts (upper lip line)
+    Mouth m;
+    m.openness = std::clamp((jaw_angle_ - rest) / std::max(.05F, jaw.open - rest), 0.0F, 1.0F);
+    if (jaw_angle_ - rest < .03F) return std::nullopt;
+    const float dx = jaw.mx - jaw.hx, dy = jaw.my - jaw.hy;
+    // Fan from the hinge across the arc swept between the upper lip line and the lower jaw line.
+    for (int i = 0; i < Mouth::count; ++i) {
+        const float a = rest + (jaw_angle_ - rest) * static_cast<float>(i) / (Mouth::count - 1);
+        const float c = std::cos(a), s = std::sin(a);
+        const float px = jaw.hx + c * dx - s * dy, py = jaw.hy + s * dx + c * dy;
+        m.points[static_cast<std::size_t>(i)] = body_motion(px, py, px);
+    }
+    m.hinge = body_motion(jaw.hx, jaw.hy, jaw.hx);
+    return m;
+}
+
+std::optional<Vector2> CreatureRig::lure_bulb() const {
+    if (upright_ || !spec_->has_lure) return std::nullopt;
+    const auto& lure = spec_->lure;
+    const float qx = lure.bulb_x - lure.px, qy = lure.bulb_y - lure.py;
+    const float x = lure.bulb_x - qy * lure_angle_, y = lure.bulb_y + qx * lure_angle_;
+    return body_motion(x, y, lure.bulb_x);
 }
 
 }  // namespace abyss

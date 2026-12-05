@@ -19,6 +19,7 @@
 #include <raylib.h>
 
 #include <array>
+#include <optional>
 
 namespace abyss {
 
@@ -56,12 +57,32 @@ public:
     /** @brief Length stretch factor currently applied along the body (1 = rest, <1 squash, >1 stretch). */
     [[nodiscard]] float stretch() const noexcept { return stretch_; }
 
+    /// Wedge between the lips swept by the lower jaw, in deformed normalized sprite coordinates.
+    struct Mouth {
+        static constexpr int count = 4;       ///< Arc samples (a fan of count - 1 triangles around the hinge).
+        Vector2 hinge{};                      ///< Jaw hinge.
+        std::array<Vector2, count> points{};  ///< Mouth-line tip rotated from the upper lip to the lower jaw.
+        float openness = 0;                   ///< Gape in [0, 1] (0 closed, 1 full).
+    };
+    /**
+     * @brief Dark mouth-interior wedge for the current pose.
+     * @return The wedge, or nothing for jawless species, upright forms and a closed mouth.
+     */
+    [[nodiscard]] std::optional<Mouth> mouth() const;
+    /**
+     * @brief Position of the angler lure bulb after the stalk sway.
+     * @return Bulb centre in deformed normalized sprite coordinates, or nothing for other species.
+     */
+    [[nodiscard]] std::optional<Vector2> lure_bulb() const;
+
     /** @brief Number of samples of the travelling wave lookup table (including both ends). */
     static constexpr int wave_samples = 17;
     /** @brief Maximum number of free capsule regions (fins, antennae, tentacles, legs) a species entry may declare. */
     static constexpr int max_fins = 8;
 
 private:
+    /// Lunge squash/stretch and swim wave applied to an already jaw/lure/fin displaced point.
+    [[nodiscard]] Vector2 body_motion(float x, float y, float base_x) const;
     struct FinFrame {
         float sin_phase = 0, cos_phase = 1;  ///< Flap phase of this fin.
         float amplitude = 0;                  ///< Tip displacement in sprite units.

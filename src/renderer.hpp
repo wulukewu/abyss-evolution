@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "hit_particles.hpp"
 #include "abyss/simulation.hpp"
 #include "ui.hpp"
 #include "feedback.hpp"
@@ -111,6 +112,7 @@ public:
               const ViewState& state, const FrameLayout& frame);
 
 private:
+    HitParticles hits_;          ///< Presentation-only hit bursts detected by diffing agents between frames.
     PostFx postfx_;              ///< Color/light layers, bloom and depth grading for the world view.
     RenderTexture2D impact_{};   ///< Offscreen texture holding the frozen impact frame.
     bool impact_valid_ = false;  ///< Whether impact_ currently holds reusable content.
