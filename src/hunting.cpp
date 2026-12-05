@@ -9,7 +9,7 @@ Vec2 angler_lure(const Agent& angler) noexcept {
 
 PredatorTuning predator_tuning(Zone zone) noexcept {
     constexpr std::array tuning{
-        PredatorTuning{1.0F, 33, 3}, PredatorTuning{1.25F, 30, 4}, PredatorTuning{1.5F, 25, 4},
+        PredatorTuning{1.0F, 28, 3}, PredatorTuning{1.25F, 26, 4}, PredatorTuning{1.5F, 21, 4},
     };
     return tuning[static_cast<std::size_t>(zone)];
 }
@@ -20,9 +20,17 @@ unsigned lunge_appetite(Species species, float size, float school_size) noexcept
     return size / school_size < 2.5F ? 3 : 4;
 }
 
+float Simulation::player_detection_scale(const Agent& hunter) const noexcept {
+    if (!world_.nursery || tick_ < nursery_refuge_ticks || hunter.species == Species::leviathan) return 1;
+    if (hunter.species != Species::shallow_hunter) return 1.10F;
+    // Small schools have little wake; larger schools attract hunters across more of the reef.
+    if (population_ < 6) return .62F;
+    return 1.12F + .024F * static_cast<float>(std::min<std::size_t>(population_ - 6, 18));
+}
+
 void Simulation::plan_hunts() {
     // All workers consume the same already committed poses and attack phases.
-    constexpr float pack_radius = 240;
+    const float pack_radius = world_.nursery && tick_ >= nursery_refuge_ticks && population_ >= 8 ? 320 : 240;
     hunt_orders_.assign(world_.agents.size(), {});
     pack_hunters_.clear();
     for (std::size_t i = 0; i < world_.agents.size(); ++i) {
@@ -36,7 +44,8 @@ void Simulation::plan_hunts() {
         const Agent* target = find_agent(leader.pursuit);
         if (!target || !target->player() || target->size() >= leader.size() || !visible_to(*target, leader.position)) continue;
         if (entered_kelp_) continue;
-        const float reach = species_parameters(leader.species).perception * (school_in_kelp_ ? .35F : 1.0F);
+        const float reach = species_parameters(leader.species).perception * player_detection_scale(leader) *
+                            (school_in_kelp_ ? .35F : 1.0F);
         if (length_squared(target->position - leader.position) > reach * reach) continue;
         const auto limit = predator_tuning(zone_at(world_.depth_at(leader.position))).pack_limit;
         unsigned flank = 1;
@@ -78,7 +87,7 @@ bool Simulation::visible_to(const Agent& target, Vec2 observer) const {
 }
 
 bool Simulation::in_nursery_refuge(Vec2 position) const noexcept {
-    return world_.nursery && length_squared(position - *world_.nursery) <=
+    return tick_ < nursery_refuge_ticks && world_.nursery && length_squared(position - *world_.nursery) <=
            nursery_refuge_radius * nursery_refuge_radius;
 }
 

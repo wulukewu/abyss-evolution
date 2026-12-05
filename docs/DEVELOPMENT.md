@@ -14,10 +14,31 @@ main = accepted checkpoints. Phase 7 begins with owner/local-agent design discus
 
 - `headless-debug`、`headless-release`、`desktop-debug`、`desktop-release` 及 `windows-release` 都可用 configure、build 和 test 預設組態（presets），輸出至 `build/<preset>/`。預設 `ABYSS_BUILD_GAME=OFF`；開啟時才啟用 C 編譯器並取得 raylib。Windows 使用 Visual Studio 多組態產生器（multi-config generator），執行檔位於 `build/windows-release/Release/`。展演請用桌面 Release，見[交付候選版](delivery/RELEASE_CANDIDATE.md)。
 - `abyss_core` 是標準 C++ 靜態函式庫，供 `abyss_tests`、`abyss_playthrough`、`abyss_optimization_tests`、`abyss_benchmark` 和桌面 `abyss` 連結；只有桌面版連結 raylib。CTest 測試預設組態把零測試視為錯誤；使用自訂建置路徑時以 `ctest --test-dir <dir> --no-tests=error` 保留該檢查。
-- [持續整合（CI）](../.github/workflows/build.yml)用 `headless-release` 跑 Ubuntu 完整 CTest：核心組執行 `-LE '^playthrough$' -j 2`，`normal_playthrough`、`alternate_playthrough` 各在獨立執行器執行。三組皆通過才會使 `Linux headless` 成功。macOS arm64（`macos-15`）用 `desktop-release`，Windows x64（`windows-2022`）用 `windows-release`，各跑完整 CTest。正式路線用 `ctest -V` 顯示每個後端的勝利及續玩刻；每條有 2,400 秒上限，ASan／UBSan 前綴組態仍為 3,600 秒。
-- Ubuntu glibc、Alpine musl、原生 macOS 及 Windows 各上傳兩份 `--trace-grid` 逐刻摘要（`trace-*`）；`compare-traces` 對照勝利刻及每筆記錄，並在執行摘要列出結果。Alpine 工作只驗 Grid 摘要。Ubuntu、macOS、Windows 各另存一份 `abyss-*` 桌面下載檔，保留內層壓縮檔及執行權限，不建立 GitHub Release。CI 的桌面檢查不開視窗；請依 [README](../README.md) 進行人工驗收。
 
 Hosted CI was blocked before jobs started during Phase 1 (billing/spending limit per agent report). Owner accepted Linux manual/automated evidence plus native macOS build/test/run evidence for Phase 1. Phase 2 was also accepted on 2026-11-30 based on Linux evidence, code review, and owner-reported successful Mac playtest; detailed macOS logs were not supplied. Phase 3/3.1/4A accepted on 2026-12-01 after native macOS arm64 and Linux hosted CI passed; owner deferred personal M4 Pro retest. Phase 4 accepted on 2026-12-01 after code/evidence review, native macOS and Linux hosted CI 36/36, and owner agreement to proceed. Personal Mac detailed logs for the latest revision were not supplied. Preserve historical Phase 4 benchmark results at 1f8bc41abf88310cb1a90e1abc5c87fb2c1c0483 and revalidate all backends if gameplay changes. Phase 5/5.1 accepted with limits on 2026-12-02 after code/evidence review and native macOS/Linux hosted CI 37/37; owner authorizes proceeding while deferring additional gameplay polish. Latest personal Mac logs and Retina/fullscreen checks remain pending. Phase 6A–6C accepted as prototype baseline on 2026-12-02; owner explicitly approved merging PR #6 and deferring slides/report until redesign. Latest personal Mac detailed evidence remains pending. Continue reporting hosted checks separately; do not bypass required branch protection or claim CI passed. Ubuntu 22.04/GCC 11.4 and native AppleClang are current validated toolchains.
+
+## CI 分層
+
+[Build and test](../.github/workflows/build.yml) 分成快速與完整兩層，使用相同的 CTest 案例、種子與斷言。
+
+| 層級 | 觸發時機 | 跑哪些檢查 |
+|---|---|---|
+| 快速層 | 含建置相關差異的 Draft PR 開啟、重新開啟、轉回 Draft 或收到新推送 | Linux 無圖形 Release 完整 CTest（三個分片）；Linux、Windows、macOS 桌面打包與冒煙測試；Windows、macOS 執行 `-LE '^playthrough$'`；四工具鏈比對兩條完整 Grid 軌跡。 |
+| 完整層 | 含建置相關差異的非 Draft PR 開啟、重新開啟、轉 Ready 或收到新推送；推送建置相關變更到 `main`；手動執行 | 快速層全數保留，Windows 與 macOS 另外各開兩台獨立執行器，分別跑 `normal_playthrough` 與 `alternate_playthrough`。 |
+
+Linux 核心組使用 `-LE '^playthrough$' -j 2`；兩條通關各用一台執行器，三組皆成功才會使 `Linux headless` 成功。所有正式路線仍比對暴力搜尋（Brute）、循序網格（Grid）與並行（Parallel）的完整狀態直到勝利後續玩，並用 `ctest -V` 列出勝利刻。每條上限仍為 2,400 秒，ASan／UBSan 前綴組態上限仍為 3,600 秒。Windows 保留含空格的 `source with spaces` 編譯及測試路徑。
+
+Ubuntu glibc、Alpine musl、macOS 和 Windows 各錄兩份 `--trace-grid` 逐刻摘要；`compare-traces` 比對勝利刻與每筆記錄。完整層的桌面正式通關分片不重錄 Grid 軌跡。三平台的 `abyss-*` 下載檔保留內層壓縮檔及執行權限；桌面冒煙測試不開視窗，原生試玩請依 [README](../README.md) 驗收。
+
+Build 只使用工作流程層級的 `paths` 過濾。PR 以相對基底分支的整份差異判斷，`main` 則以該次推送的差異判斷；僅涉及 `docs/**`、Markdown 或 `LICENSE` 時跳過。`docs/delivery/HOW_TO_RUN.txt` 是三平台下載包的輸入，變更仍觸發建置。Docs 工作流程照常執行。
+
+同一 PR 的新 Build 會取消舊執行；`main` 推送與手動執行各自獨立。含建置相關差異的 PR 即使下一次只推文件，仍會在最新提交執行相應層級。我們不以單次 PR 推送的差異跳過工作，避免文件推送取消前一次尚未完成的測試，卻沒有新執行接手驗證。
+
+快速層目標約 8–10 分鐘；[快速層實測](https://github.com/wulukewu/abyss-evolution/actions/runs/47398506028)為 **8 分 14 秒**，Windows 441 秒、macOS 349 秒、四工具鏈比對 16 秒。[完整層實測](https://github.com/wulukewu/abyss-evolution/actions/runs/47400014664)為 **26 分 01 秒**，最久的是 Windows 標準通關分片（1,554 秒）；舊版 [run 47382676537](https://github.com/wulukewu/abyss-evolution/actions/runs/47382676537) 的整體時間為 28 分 58 秒。牆鐘時間以 GitHub Actions 紀錄建立到完成為準，包含排隊。
+
+**已知、待調查：** Windows 的完整通關分片約 21–26 分鐘，macOS 約 5–6 分鐘、Linux 約 5–6.5 分鐘（單次 Linux 分片曾超過 8 分鐘）。這些是 GitHub 執行器上的分片耗時，包含建置，差距原因尚未確認。
+
+**合併前須確認 PR 最新提交的完整層全部通過。** Draft、取消和跳過的紀錄不算通過。
 
 ## 核心資料與更新順序
 

@@ -80,7 +80,9 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     }
     if (player && school_paralyzed_) speed *= .92F;
     if (player && school_in_kelp_) speed *= .85F;
-    const auto tuning = predator_tuning(zone_at(world_.depth_at(agent.position)));
+    const auto zone = zone_at(world_.depth_at(agent.position));
+    const auto tuning = predator_tuning(zone);
+    const bool opening = world_.nursery && tick_ < nursery_refuge_ticks;
     const bool avoids_frenzy = !player && frenzied() && parameters.diet != Diet::peaceful &&
                                food_relation(body_size_, agent.size()) == FoodRelation::swarm;
     if (agent.attack.phase != AttackPhase::idle && agent.sated_ticks == 0) {
@@ -118,7 +120,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     moved.attack = {};
     moved.pack_leader = order.leader ? order.leader->id : 0;
     moved.flank = order.flank;
-    const float radius = parameters.perception * (player ? effects_.perception : 1.0F);
+    const bool can_hunt = parameters.diet == Diet::hunter || parameters.diet == Diet::ambusher ||
+                          parameters.diet == Diet::pouncer;
+    const float detection = can_hunt ? player_detection_scale(agent) : 1.0F;
+    const float perception = parameters.perception * (player ? effects_.perception : 1.0F);
+    const float radius = perception * std::max(1.0F, detection);
     const bool indexed = execution_.backend != Backend::brute;
     const auto nearby = indexed ? agents_grid_.query(agent.position, radius, scratch.candidates)
         : brute_nearby(brute_x_, brute_y_, agent.position, radius, scratch.broad_mask, scratch.candidates);
@@ -219,11 +225,15 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     } else {
         const PhaseTimer timer(profile, Phase::threat);
         if (profile) profile->threat_candidates += inspected;
-        const bool can_hunt = parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
         const auto* site = agent.hotspot ? &world_.hotspots[*agent.hotspot] : nullptr;
         const float prey_tether = site ? site->radius * 1.12F : 0;
-        const float pursuit_radius = parameters.diet == Diet::ambusher ? radius * 0.70F : radius;
-        prey_distance = static_cast<double>(pursuit_radius) * pursuit_radius;
+        const bool ambient_shallow_hunter = world_.nursery && !opening &&
+            agent.species == Species::shallow_hunter && !site;
+        const float cruising_depth = ambient_shallow_hunter ? world_.nursery->y + 525.0F : 0;
+        const float pursuit_radius = parameters.diet == Diet::ambusher ? perception * 0.70F : perception;
+        const float player_radius = pursuit_radius * detection;
+        const float furthest_pursuit = std::max(pursuit_radius, player_radius);
+        prey_distance = static_cast<double>(furthest_pursuit) * furthest_pursuit;
         for (std::size_t i = 0; i < nearby.count; ++i) {
             const auto& other = world_.agents[nearby[i]];
             if (other.species == agent.species || other.species == Species::leviathan) continue;
@@ -231,7 +241,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             if (std::abs(dx) >= radius) continue;
             const double distance = length_squared(other.position - agent.position);
             if ((!world_.ink.empty() || other.camouflaged || (other.player() && world_.nursery)) &&
-                (distance < threat_distance || distance < pursuit_radius * pursuit_radius) &&
+                (distance < threat_distance || distance < furthest_pursuit * furthest_pursuit) &&
                 !visible_to(other, agent.position)) continue;
             if (distance < threat_distance &&
                 ((other.player() && food_relation(other.size(), agent.size()) != FoodRelation::danger &&
@@ -252,12 +262,12 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 const auto point = angler_lure(other);
                 if (length_squared(point - agent.position) < 95.0 * 95.0) lure = point;
             }
-            if (!can_hunt || distance >= static_cast<double>(pursuit_radius) * pursuit_radius) continue;
+            if (!can_hunt) continue;
             if (agent.species == Species::angler &&
                 length_squared(other.position - angler_lure(agent)) > 64.0 * 64.0) continue;
             if (other.player()) {
                 if (avoids_frenzy) continue;
-                const float limit = pursuit_radius * (school_in_kelp_ ? .35F : 1.0F);
+                const float limit = player_radius * (school_in_kelp_ ? .35F : 1.0F);
                 if (entered_kelp_ || distance >= static_cast<double>(limit) * limit) continue;
                 if (other.size() >= agent.size()) continue;
                 const float guard_radius = 60.0F + other.body_size * 2.7F;
@@ -272,8 +282,10 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                     prey_distance = distance;
                     fewest_guards = guards;
                 }
-            } else if (!agent.camouflaged && fewest_guards == std::numeric_limits<unsigned>::max() && distance < prey_distance &&
+            } else if (!agent.camouflaged && fewest_guards == std::numeric_limits<unsigned>::max() &&
+                       distance < static_cast<double>(pursuit_radius) * pursuit_radius && distance < prey_distance &&
                        agent.species != Species::leviathan &&
+                       (!ambient_shallow_hunter || other.position.y >= cruising_depth - 275.0F) &&
                        (!site || length_squared(other.position - site->center) < prey_tether * prey_tether) &&
                        food_relation(agent.size(), other.size()) != FoodRelation::danger) {
                 prey = &other;
@@ -317,9 +329,14 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 if (ready && prey_distance < trigger * trigger && (!agent.camouflaged || prey->player())) {
                     Vec2 heading = normalized(prey->position - agent.position);
                     if (heading == Vec2{}) heading = agent.facing;
-                    const unsigned windup = agent.species == Species::leviathan ? leviathan_windup : tuning.windup_ticks;
+                    constexpr std::array opening_windup{33u, 30u, 25u};
+                    const unsigned windup = agent.species == Species::leviathan ? leviathan_windup :
+                        opening ? opening_windup[static_cast<std::size_t>(zone)] : tuning.windup_ticks;
+                    // A sparse school presents individual targets, so one pass cannot scoop up all of it.
+                    const bool single_target = !prey->player() || (!opening && world_.nursery && population_ <= 5 &&
+                                                                  agent.species != Species::leviathan);
                     moved.attack = {AttackPhase::windup, windup, heading,
-                                    prey->player() ? lunge_appetite(agent.species, agent.body_size, body_size_) : 1u};
+                                    single_target ? 1u : lunge_appetite(agent.species, agent.body_size, body_size_)};
                     if (agent.camouflaged) moved.trait_ticks = Agent::camouflage_cooldown;
                     moved.camouflaged = false;
                     moved.facing = heading;
@@ -341,6 +358,9 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
             const float horizontal = agent.facing.x >= 0 ? 1.0F : -1.0F;
             const float cruise = parameters.diet == Diet::stinger || parameters.diet == Diet::pouncer ? 0.32F : 0.52F;
             desired = {horizontal * speed * cruise, vertical + drift * speed};
+            if (ambient_shallow_hunter) {
+                desired.y = std::max(desired.y, std::min(70.0F, (cruising_depth - agent.position.y) * .22F));
+            }
             if (parameters.schooling == Schooling::swarm) {
                 const float jitter = (static_cast<int>((tick_ / 20 + agent.id) % 11) - 5) * 3.0F;
                 desired.y += jitter;

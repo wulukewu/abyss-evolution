@@ -18,7 +18,7 @@
 
 ### 展示模式
 
-執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–5** 載入開局、暮光帶圍攻、即將升級、巨獸戰或滅絕；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
+執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–6** 載入開局、暮光帶圍攻、即將升級、巨獸戰、滅絕或狀態效果展示；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
 
 | 按鍵 | 展示用途 |
 |---|---|
@@ -48,6 +48,8 @@ cmake --preset headless-debug && cmake --build build/headless-debug --target doc
 ## 下載桌面版
 
 登入 GitHub，打開 [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml)，選擇欲下載分支的一筆成功執行紀錄，捲到 **Artifacts**。Windows 支援開發期間可從 [Draft PR #8 的檢查](https://github.com/wulukewu/abyss-evolution/pull/8/checks)進入該次執行。
+
+Draft PR 的快速層已產出各桌面下載包並比對四工具鏈軌跡；PR 轉 Ready 後，完整層加跑 Windows 和 macOS 的三後端通關。合併前須確認完整層全綠，詳見 [CI 分層](docs/DEVELOPMENT.md#ci-分層)。
 
 | 平台 | 選擇的 Artifact | 解壓縮後執行 |
 |---|---|---|

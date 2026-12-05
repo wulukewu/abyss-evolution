@@ -32,8 +32,10 @@ void Simulation::resolve_combat(TickProfile* profile) {
         const auto& from = previous[i];
         auto& to = next_agents_[i];
         if (from.paralysis_ticks != 0) continue;
-        const auto digest_meal = [&](Vec2 position) {
-            to.sated_ticks = predator_rest;
+        const auto digest_meal = [&](Vec2 position, bool chasing_school = false) {
+            const bool active_reef_hunt = chasing_school && world_.nursery &&
+                tick_ >= nursery_refuge_ticks && population_ >= 8 && from.species == Species::shallow_hunter;
+            to.sated_ticks = active_reef_hunt ? predator_rest / 2 : predator_rest;
             to.meal_position = position;
             to.pursuit = 0;
             to.motion = Motion::cruise;
@@ -87,7 +89,7 @@ void Simulation::resolve_combat(TickProfile* profile) {
                 if (!attempt(j)) continue;
                 to.meal_position = next_agents_[j].position;
                 if (--to.attack.prey_remaining == 0) {
-                    digest_meal(to.meal_position);
+                    digest_meal(to.meal_position, true);
                     break;
                 }
             }

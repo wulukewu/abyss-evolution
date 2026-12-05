@@ -18,6 +18,7 @@ constexpr unsigned fastest_victory = 18'000;
 constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
 constexpr std::size_t minimum_patrol_losses_per_seed = 1;
+constexpr std::size_t minimum_patrol_total_losses = 28;
 constexpr std::size_t minimum_patrol_level_ups = 4;
 constexpr std::size_t minimum_compact_lunge_losses = 1;
 constexpr unsigned maximum_evaded_loss_percent = 50;
@@ -25,6 +26,7 @@ constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
 
 void novice(std::string_view strategy) {
     std::size_t level_ups = 0;
+    std::size_t total_losses = 0;
     bool survived = true;
     for (auto seed : survival_seeds) {
         Simulation run(seed, {Backend::grid});
@@ -62,6 +64,7 @@ void novice(std::string_view strategy) {
                   << " min_school=" << lowest << " survivors=" << run.population() << " eaten=" << eaten
                   << " first_level_up_tick=" << first_level_up << std::endl;
         level_ups += first_level_up != 0;
+        total_losses += eaten;
         if (run.game_over() || run.tick() != survival_ticks ||
             (strategy == "dive" && !run.progress().reached(Milestone::twilight)) ||
             (strategy == "patrol" && eaten < minimum_patrol_losses_per_seed)) {
@@ -71,6 +74,9 @@ void novice(std::string_view strategy) {
     if (!survived) throw std::runtime_error("Novice school did not survive or complete the requested route");
     if (strategy == "patrol" && level_ups < minimum_patrol_level_ups) {
         throw std::runtime_error("At least four patrol seeds must reach level 2 by 3600 ticks");
+    }
+    if (strategy == "patrol" && total_losses < minimum_patrol_total_losses) {
+        throw std::runtime_error("Five patrol seeds must lose at least 28 fish");
     }
 }
 

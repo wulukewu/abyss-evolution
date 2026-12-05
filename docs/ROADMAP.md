@@ -23,9 +23,11 @@ Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具�
 
 7E 生態互動、掠食者與滑鼠操作已於 [PR #9](https://github.com/wulukewu/abyss-evolution/pull/9) 合併進 main。本機、四工具鏈及截圖證據見 [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄)；待作者實機試玩驗收。
 
-7F 攝食回體、狂熱、Burst 與狀態效果重做已在 `feature/frenzy-glm` 實作，Linux/Xvfb 以正式開局觸發狂熱並擷取狀態畫面。追加難度候選已記載但未採用；數值、回歸狀態見 [7F 驗證紀錄](PHASE_7.md#7f-驗證紀錄)；作者實機驗收待完成。
+7F 攝食回體、狂熱、Burst 與狀態效果重做已於 [PR #15](https://github.com/wulukewu/abyss-evolution/pull/15) 合併進 main，Linux/Xvfb 以正式開局觸發狂熱並擷取狀態畫面。第三段難度校準見 [Draft PR #17](https://github.com/wulukewu/abyss-evolution/pull/17) 與 [7F 難度驗證紀錄](PHASE_7.md#7f-難度驗證紀錄)：巡游合計損失 33 隻，兩條正式通關落在 5–7 分鐘窗內且三後端逐刻等價；本機無圖形 Release CTest 60/60、TSan 最佳化 4/4。作者實機驗收 **PENDING**。
 
 Phase 7D 已實作巨獸戰預警、勝利統計、展示場景及即時後端切換。驗證內容見 [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄)；作者驗收與原生正式通關計時仍待執行。
+
+CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證：快速層 8 分 14 秒，完整層 26 分 01 秒。Windows、macOS 各兩條正式通關分片都執行完整的三後端比對；合併前驗收規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。
 
 ## Phase 1 驗證紀錄
 
