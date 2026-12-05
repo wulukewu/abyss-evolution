@@ -15,6 +15,7 @@ constexpr Color green = ui_palette::mint;
 constexpr Color violet = ui_palette::accent;
 constexpr Color muted = interface_muted;
 constexpr Rectangle back_button{760, 32, 144, 37};
+constexpr Rectangle pause_button{12, 8, 36, 32};
 constexpr std::array zone_colors{Color{112, 200, 196, 255}, Color{128, 164, 214, 255}, violet};
 
 void eyebrow(const UiFont& font, const char* value, float x, float y, Color tint = muted) {
@@ -161,47 +162,120 @@ void draw_atlas(const UiFont& font, float time) {
     font.text("Silhouettes shown at similar scale for comparison.", 56, 550, 14, muted);
 }
 
-void trait_icon(Upgrade trait, Vector2 center) {
-    const auto line = [&](float x1, float y1, float x2, float y2) {
-        DrawLineEx({center.x + x1, center.y + y1}, {center.x + x2, center.y + y2}, 1.8F, violet);
-    };
+/// Draw a filled triangle regardless of the winding order of its corners.
+void triangle(Vector2 a, Vector2 b, Vector2 c, Color color) {
+    const float cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (cross > 0) std::swap(b, c);  // raylib wants the corners wound this way in y-down space
+    DrawTriangle(a, b, c, color);
+}
+
+Icon trait_icon(Upgrade trait) {
     switch (trait) {
-    case Upgrade::swift_fins:
-        for (float x : {-13.0F, -4.0F, 5.0F}) {
-            line(x, -9, x + 8, 0);
-            line(x + 8, 0, x, 9);
+    case Upgrade::swift_fins: return Icon::speed;
+    case Upgrade::fertile: return Icon::breed;
+    case Upgrade::glow_eyes: return Icon::eye;
+    case Upgrade::tight_school: return Icon::bite;
+    case Upgrade::burst: return Icon::flame;
+    }
+    return Icon::speed;
+}
+
+/// Short headline effect and one plain-language line per trait. The numbers mirror
+/// Simulation::choose_upgrade (src/evolution.cpp); keep them in sync when balance changes.
+struct TraitText { const char* effect; const char* detail; };
+constexpr std::array trait_text{
+    TraitText{"Speed +12%", "Your school swims faster"},
+    TraitText{"Breeding +25%", "New fish are born sooner"},
+    TraitText{"Vision +20%", "Spot food from farther away"},
+    TraitText{"Counter-bite +30%", "More damage to big predators"},
+    TraitText{"Frenzy +1.5 s", "Meals refill +25% stamina"},
+};
+
+}  // namespace
+
+void draw_icon(Icon icon, Vector2 c, float r, Color color) {
+    const float w = std::max(1.4F, r * .16F);
+    const auto at = [&](float x, float y) { return Vector2{c.x + x * r, c.y + y * r}; };
+    const auto line = [&](float x1, float y1, float x2, float y2) { DrawLineEx(at(x1, y1), at(x2, y2), w, color); };
+    switch (icon) {
+    case Icon::fish:
+        DrawEllipse(static_cast<int>(c.x - r * .12F), static_cast<int>(c.y), r * .72F, r * .46F, color);
+        triangle(at(.45F, 0), at(1, -.5F), at(1, .5F), color);
+        break;
+    case Icon::level:  // upward chevrons: growing up
+        line(-.7F, .15F, 0, -.55F);
+        line(0, -.55F, .7F, .15F);
+        line(-.7F, .85F, 0, .15F);
+        line(0, .15F, .7F, .85F);
+        break;
+    case Icon::bolt:
+        triangle(at(.15F, -1), at(-.55F, .15F), at(.1F, .15F), color);
+        triangle(at(-.15F, 1), at(.55F, -.15F), at(-.1F, -.15F), color);
+        break;
+    case Icon::sun:
+        DrawCircleV(c, r * .45F, color);
+        for (int i = 0; i < 8; ++i) {
+            const float a = static_cast<float>(i) * 0.7853982F;
+            line(.68F * std::cos(a), .68F * std::sin(a), .98F * std::cos(a), .98F * std::sin(a));
         }
         break;
-    case Upgrade::fertile:
-        DrawRing(center, 10, 11.6F, 0, 360, 32, violet);
-        line(-5, 0, 5, 0);
-        line(0, -5, 0, 5);
+    case Icon::twilight:  // half sun over the horizon
+        DrawCircleSector(at(0, .35F), r * .62F, 180, 360, 20, color);
+        line(-1, .35F, 1, .35F);
+        line(-.6F, .75F, .6F, .75F);
         break;
-    case Upgrade::glow_eyes:
-        line(-15, 0, 0, -10);
-        line(0, -10, 15, 0);
-        line(15, 0, 0, 10);
-        line(0, 10, -15, 0);
-        DrawCircleV(center, 3.4F, violet);
+    case Icon::moon:
+        DrawCircleV(c, r * .78F, color);
+        DrawCircleV(at(.42F, -.2F), r * .66F, ui_palette::panel);
         break;
-    case Upgrade::tight_school:
-        for (float x : {-10.0F, 0.0F, 10.0F}) {
-            const float y = x == 0 ? -5 : 5;
-            DrawCircleV({center.x + x, center.y + y}, 3.8F, violet);
+    case Icon::spread:  // dots moving outwards
+        for (const auto& p : {Vector2{-.7F, -.4F}, Vector2{.7F, -.4F}, Vector2{0, .75F}}) {
+            DrawCircleV(at(p.x, p.y), r * .26F, color);
         }
         break;
-    case Upgrade::burst:
-        line(4, -14, -8, 3);
-        line(-8, 3, 7, -2);
-        line(7, -2, -4, 14);
+    case Icon::kelp:  // leaf
+        triangle(at(0, -1), at(-.55F, .1F), at(.55F, .1F), color);
+        triangle(at(-.55F, .1F), at(.55F, .1F), at(0, .75F), color);
+        line(0, .75F, 0, 1);
+        break;
+    case Icon::flame:
+        DrawCircleV(at(0, .3F), r * .55F, color);
+        triangle(at(.04F, -1), at(-.52F, .2F), at(.5F, .2F), color);
+        break;
+    case Icon::pause:
+        DrawRectangleRounded({c.x - r * .62F, c.y - r * .7F, r * .4F, r * 1.4F}, .3F, 4, color);
+        DrawRectangleRounded({c.x + r * .22F, c.y - r * .7F, r * .4F, r * 1.4F}, .3F, 4, color);
+        break;
+    case Icon::speed:  // forward chevrons
+        for (const float x : {-.85F, -.2F, .45F}) {
+            line(x, -.6F, x + .5F, 0);
+            line(x + .5F, 0, x, .6F);
+        }
+        break;
+    case Icon::breed:  // fish with a plus
+        DrawEllipse(static_cast<int>(c.x - r * .3F), static_cast<int>(c.y + r * .2F), r * .6F, r * .38F, color);
+        triangle(at(.1F, .2F), at(.55F, -.12F), at(.55F, .52F), color);
+        line(.55F, -.95F, .55F, -.35F);
+        line(.25F, -.65F, .85F, -.65F);
+        break;
+    case Icon::eye:
+        DrawRing(c, r * .38F, r * .38F + w, 0, 360, 24, color);
+        DrawCircleV(c, r * .22F, color);
+        line(-1, 0, -.4F, -.55F);
+        line(-.4F, -.55F, .4F, -.55F);
+        line(.4F, -.55F, 1, 0);
+        line(-1, 0, -.4F, .55F);
+        line(-.4F, .55F, .4F, .55F);
+        line(.4F, .55F, 1, 0);
+        break;
+    case Icon::bite:  // jaw teeth
+        for (const float x : {-.75F, -.25F, .25F, .75F}) {
+            triangle(at(x - .25F, -.8F), at(x + .25F, -.8F), at(x, -.1F), color);
+            triangle(at(x - .25F, .8F), at(x + .25F, .8F), at(x, .1F), color);
+        }
         break;
     }
 }
-
-constexpr std::array trait_summaries{"12% faster swimming", "25% faster breeding fill",
-    "See and forage farther", "30% stronger counter-bites", "+1.5 s Frenzy / +25% refill"};
-
-}  // namespace
 
 UiFont::UiFont() {
     std::array<int, 95> ascii{};
@@ -283,6 +357,8 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
         add(back_button, UiAction::back, menu == Menu::atlas ? "How to play" : "Main menu");
         break;
     case Menu::playing:
+        add(pause_button, UiAction::pause, "Pause");
+        break;
     case Menu::evolving: break;
     case Menu::evolution: {
         constexpr std::array choices{UiAction::choice1, UiAction::choice2, UiAction::choice3};
@@ -340,16 +416,30 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
         const bool highlight = &button == hovered;
         const bool primary = button.action == UiAction::start;
         const auto r = button.bounds;
+        if (button.action == UiAction::pause) {
+            // In-game corner button: same effect as Esc, with an "Esc" hint on hover.
+            draw_panel(r, highlight ? ui_palette::hover : interface_panel, highlight ? green : ui_palette::edge);
+            draw_icon(Icon::pause, {r.x + r.width * .5F, r.y + r.height * .5F}, 9,
+                      highlight ? interface_text : muted);
+            if (highlight) {
+                const float tip = font.width("Esc", 13) + 14;
+                draw_panel({r.x + r.width + 6, r.y + 5, tip, 22});
+                font.text("Esc", r.x + r.width + 13, r.y + 8, 13, muted);
+            }
+            continue;
+        }
         const Color fill = primary ? ColorLerp(green, ui_palette::text, highlight ? .25F : 0.0F)
             : highlight ? ui_palette::hover : interface_panel;
         draw_panel(r, fill, highlight || primary ? green : ui_palette::edge);
         if (button.upgrade) {
-            DrawCircleV({r.x + 35, r.y + 37}, 22, Fade(violet, .11F));
-            trait_icon(*button.upgrade, {r.x + 35, r.y + 37});
-            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 26, r.y + 11, violet);
-            font.text(button.title, r.x + 70, r.y + 24, 23);
-            font.text(trait_summaries[static_cast<std::size_t>(*button.upgrade)],
-                      r.x + 15, r.y + 76, 16, muted);
+            const auto& text = trait_text[static_cast<std::size_t>(*button.upgrade)];
+            DrawCircleV({r.x + 37, r.y + 36}, 25, Fade(violet, .13F));
+            draw_icon(trait_icon(*button.upgrade), {r.x + 37, r.y + 36}, 15, violet);
+            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 22, r.y + 9, violet);
+            font.text(button.title, r.x + 74, r.y + 13, 20);
+            font.text(text.effect, r.x + 74, r.y + 40, 17, green);
+            DrawLineEx({r.x + 15, r.y + 72}, {r.x + r.width - 15, r.y + 72}, 1, Fade(muted, .25F));
+            font.text(text.detail, r.x + 15, r.y + 82, 15, muted);
         } else {
             const float size = primary ? 19.0F : 16.0F;
             font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,

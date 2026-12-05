@@ -7,7 +7,9 @@
 #include <rlgl.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <limits>
 #include <optional>
 
@@ -694,72 +696,133 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
     return pulse;
 }
 
-constexpr float hud_text_size = 15;
-constexpr float hud_spacing = .7F;
+constexpr float hud_text_size = 16;
+constexpr float hud_spacing = .5F;
 
-void draw_hud_text(const UiFont& font, const char* label, float x, float y, Color color) {
-    const Color outline{2, 8, 12, static_cast<unsigned char>(color.a * .86F)};
-    for (const Vector2 offset : {Vector2{-1, 0}, Vector2{1, 0}, Vector2{0, -1}, Vector2{0, 1}}) {
-        font.text(label, x + offset.x, y + offset.y, hud_text_size, outline, hud_spacing);
-    }
-    font.text(label, x, y, hud_text_size, color, hud_spacing);
+void draw_hud_text(const UiFont& font, const char* label, float x, float y, Color color, float size = hud_text_size) {
+    font.text(label, x, y, size, color, hud_spacing);
 }
 
+/// One element of the always-on status strip: icon, optional text and optional inline meter.
+struct HudSegment {
+    Icon icon;
+    Color tint;
+    char text[24]{};
+    float meter = -1;       ///< Inline meter fill in [0, 1]; negative means no meter.
+    Color meter_tint{};
+    float underline = -1;   ///< Thin bar along the segment bottom (breeding progress); negative hides it.
+    Color underline_tint{};
+};
+
+/**
+ * Top HUD. Always on, left to right: school size (fish icon, "n / max", thin bar for the next birth),
+ * level with growth, stamina, depth zone. Context meters (Frenzy / combo) sit below the centre;
+ * state chips (spread, kelp cover) sit under the pause button. Colours come from ui_palette.
+ */
 void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state, HudPulse pulse,
               bool in_kelp, float depth, float width) {
-    constexpr float margin = 16, gap = 23, meter_gap = 8, meter_width = 48;
+    constexpr float bar_y = 8, bar_h = 32, pad = 14, gap = 26, icon_r = 8.5F, icon_gap = 7, meter_w = 52;
     const auto growth = run.growth_needed();
     const auto zone = zone_at(depth);
-    const char* zone_label = zone == Zone::sunlight ? "SUNLIGHT" : zone == Zone::twilight ? "TWILIGHT" : "MIDNIGHT";
-    struct Status {
-        const char* label;
-        Color color;
-        float progress = 0;
-        Color meter{};
-    };
-    const std::array items{
-        Status{TextFormat("SCHOOL %zu/%zu", run.population(), Simulation::player_limit),
-               ColorLerp(ui_palette::mint, ui_palette::ember, pulse.lost)},
-        Status{TextFormat("LEVEL %u", run.level()), violet, growth > 0 ? run.growth() / growth : 1, violet},
-        Status{run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
-               run.breeding() / Simulation::breeding_goal, ColorLerp(ui_palette::mint, ui_palette::text, pulse.meal)},
-        Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? ui_palette::mint : interface_text,
-               state.stamina_fill, ColorLerp(ui_palette::cool, ui_palette::text, pulse.meal * .72F)},
-        Status{run.frenzied() ? "FRENZY" : "", ui_palette::gold,
-               static_cast<float>(run.frenzy()) / (Simulation::frenzy_max + run.effects().frenzy_bonus),
-               ui_palette::gold},
-        Status{TextFormat("%s ZONE %.0f%%", zone_label, depth * 100), interface_text},
-        Status{run.feeding_combo() > 1 ? TextFormat("COMBO x%.1f", run.growth_multiplier()) : "", ui_palette::gold},
-        Status{run.spread() > 0 ? "SPREAD" : "", ui_palette::cool},
-        Status{in_kelp ? "KELP COVER" : "", ui_palette::mint},
-    };
+    const Icon zone_icon = zone == Zone::sunlight ? Icon::sun : zone == Zone::twilight ? Icon::twilight : Icon::moon;
+    const Color zone_tint = zone == Zone::sunlight ? ui_palette::gold : zone == Zone::twilight
+        ? Color{128, 164, 214, 255} : violet;
+    const char* zone_label = zone == Zone::sunlight ? "Sunlight" : zone == Zone::twilight ? "Twilight" : "Midnight";
+    const bool full = run.population() == Simulation::player_limit;
+
+    std::array<HudSegment, 4> segments{};
+    segments[0] = {Icon::fish, ColorLerp(ui_palette::mint, ui_palette::ember, pulse.lost), {}, -1, {},
+                   full ? -1.0F : run.breeding() / Simulation::breeding_goal,
+                   ColorLerp(ui_palette::mint, ui_palette::text, pulse.meal)};
+    std::snprintf(segments[0].text, sizeof segments[0].text, "%zu / %zu", run.population(), Simulation::player_limit);
+    segments[1] = {Icon::level, violet, {}, growth > 0 ? std::min(1.0F, run.growth() / growth) : 1.0F, violet};
+    std::snprintf(segments[1].text, sizeof segments[1].text, "Lv %u", run.level());
+    segments[2] = {Icon::bolt, run.sprinting() ? ui_palette::mint : ui_palette::cool, {}, state.stamina_fill,
+                   ColorLerp(run.sprinting() ? ui_palette::mint : ui_palette::cool, ui_palette::text, pulse.meal * .72F)};
+    segments[3] = {zone_icon, zone_tint, {}, depth, zone_tint};
+    std::snprintf(segments[3].text, sizeof segments[3].text, "%s", zone_label);
+
     const auto text_width = [&](const char* label) { return font.width(label, hud_text_size, hud_spacing); };
-    const float birth_space = text_width("+1") + meter_gap;
-    float occupied = birth_space - gap;
-    for (const auto& item : items) {
-        if (item.label[0] != '\0') occupied += gap + text_width(item.label) + (item.meter.a ? meter_gap + meter_width : 0);
-    }
-    const float fit = std::min(1.0F, (width - 2 * margin) / occupied);
+    const auto segment_width = [&](const HudSegment& s) {
+        float w = 2 * icon_r;
+        if (s.text[0]) w += icon_gap + text_width(s.text);
+        if (s.meter >= 0) w += icon_gap + meter_w;
+        return w;
+    };
+    float content = 2 * pad + gap * static_cast<float>(segments.size() - 1);
+    for (const auto& s : segments) content += segment_width(s);
+    // The centred strip leaves the pause button (left) and the debug panel (right) free.
+    const float fit = std::min(1.0F, (width - 2 * 64.0F) / content);
+    const float left = (width - content * fit) * .5F;
+
     rlPushMatrix();
-    rlTranslatef((width - occupied * fit) * .5F, 7, 0);
+    rlTranslatef(left, bar_y, 0);
     rlScalef(fit, fit, 1);
-    float x = 0;
-    for (std::size_t i = 0; i < items.size(); ++i) {
-        const auto& item = items[i];
-        if (item.label[0] == '\0') continue;
-        draw_hud_text(font, item.label, x, 0, item.color);
-        x += text_width(item.label);
-        if (i == 0) {
-            if (pulse.birth > 0) draw_hud_text(font, "+1", x + meter_gap, 0, Fade(ui_palette::mint, pulse.birth));
-            x += birth_space;
+    draw_panel({0, 0, content, bar_h});
+    float x = pad;
+    for (const auto& s : segments) {
+        const float start = x;
+        draw_icon(s.icon, {x + icon_r, 14}, icon_r, s.tint);
+        x += 2 * icon_r;
+        if (s.text[0]) {
+            x += icon_gap;
+            font.text(s.text, x, 5, hud_text_size, s.icon == Icon::fish ? s.tint : ui_palette::text, hud_spacing);
+            x += text_width(s.text);
         }
-        if (item.meter.a) {
-            draw_meter({x + meter_gap, 7, meter_width, 4}, item.progress, item.meter);
-            x += meter_gap + meter_width;
+        if (s.meter >= 0) {
+            x += icon_gap;
+            DrawRectangleRounded({x, 11, meter_w, 6}, 1, 5, Fade(ui_palette::muted, .30F));
+            draw_meter({x, 11, meter_w, 6}, s.meter, s.meter_tint);
+            x += meter_w;
         }
+        if (s.underline >= 0) draw_meter({start, 25, x - start, 3}, s.underline, s.underline_tint);
         x += gap;
     }
+    if (pulse.birth > 0) {
+        draw_hud_text(font, "+1", pad + 2 * icon_r + icon_gap + text_width(segments[0].text) + 3, 5,
+                      Fade(ui_palette::mint, pulse.birth), 15);
+    }
     rlPopMatrix();
+
+    // Context meter below the strip: Frenzy remaining time, or the combo chain that leads to Frenzy.
+    const bool frenzied = run.frenzied();
+    if (frenzied || run.feeding_combo() > 1) {
+        char label[24];
+        float fill;
+        Color tint = ui_palette::gold;
+        if (frenzied) {
+            std::snprintf(label, sizeof label, "FRENZY");
+            fill = std::min(1.0F, static_cast<float>(run.frenzy()) /
+                                      static_cast<float>(Simulation::frenzy_max + run.effects().frenzy_bonus));
+            tint = frenzy_light;
+        } else {
+            std::snprintf(label, sizeof label, "COMBO x%.1f", run.growth_multiplier());
+            fill = std::min(1.0F, static_cast<float>(run.feeding_combo()) / Simulation::frenzy_threshold);
+        }
+        constexpr float meter = 120, h = 26;
+        const float w = pad + 2 * icon_r + icon_gap + font.width(label, 15, hud_spacing) + icon_gap + meter + pad;
+        const float x0 = (width - w) * .5F, y0 = bar_y + bar_h + 6;
+        const float glow = frenzied ? .55F + .25F * std::sin(state.time * 8) : .0F;
+        draw_panel({x0, y0, w, h}, interface_panel, frenzied ? Fade(tint, glow + .2F) : ui_palette::edge);
+        draw_icon(Icon::flame, {x0 + pad + icon_r, y0 + h * .5F}, icon_r, tint);
+        const float tx = x0 + pad + 2 * icon_r + icon_gap;
+        font.text(label, tx, y0 + 5, 15, tint, hud_spacing);
+        const Rectangle track{tx + font.width(label, 15, hud_spacing) + icon_gap, y0 + 10, meter, 6};
+        DrawRectangleRounded(track, 1, 5, Fade(ui_palette::muted, .30F));
+        draw_meter(track, fill, tint);
+    }
+
+    // State chips under the pause button, only while the state applies.
+    float chip_y = bar_y + bar_h + 6;
+    const auto chip = [&](Icon icon, const char* label, Color tint) {
+        const float w = 10 + 2 * 7 + 6 + font.width(label, 13, hud_spacing) + 10;
+        draw_panel({12, chip_y, w, 24});
+        draw_icon(icon, {12 + 10 + 7, chip_y + 12}, 7, tint);
+        font.text(label, 12 + 10 + 14 + 6, chip_y + 5, 13, tint, hud_spacing);
+        chip_y += 30;
+    };
+    if (run.spread() > 0) chip(Icon::spread, "Spread", ui_palette::cool);
+    if (in_kelp) chip(Icon::kelp, "In kelp", ui_palette::mint);
 }
 
 void draw_overlay(const UiFont& font, const char* title, const char* detail) {
