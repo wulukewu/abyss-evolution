@@ -1012,6 +1012,68 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
     rlLoadIdentity();
 }
 
+/// Onboarding panel near the bottom centre: icon, headline and a muted detail line. Never covers the school.
+void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size) {
+    if (hint.alpha <= .01F) return;
+    constexpr float icon_r = 10, pad = 14, height = 50;
+    const float width = std::max(font.width(hint.title, 17, .5F), font.width(hint.detail, 13, .5F)) + 2 * pad +
+                        2 * icon_r + 10;
+    const float x = (size.x - width) * .5F;
+    const float y = size.y - 68 + (1 - hint.alpha) * 8;
+    Icon icon = Icon::fish;
+    Color accent = ui_palette::mint;
+    switch (hint.topic) {
+    case GuideTopic::move: icon = Icon::speed; accent = ui_palette::cool; break;
+    case GuideTopic::eat: break;
+    case GuideTopic::danger: icon = Icon::bolt; accent = ui_palette::ember; break;
+    case GuideTopic::grow: icon = Icon::level; accent = ui_palette::accent; break;
+    case GuideTopic::deeper: icon = Icon::twilight; accent = ui_palette::cool; break;
+    case GuideTopic::twilight: icon = Icon::twilight; accent = Color{128, 164, 214, 255}; break;
+    case GuideTopic::midnight: icon = Icon::moon; accent = ui_palette::accent; break;
+    case GuideTopic::goal: icon = Icon::bite; accent = ui_palette::ember; break;
+    }
+    draw_panel({x, y, width, height}, Fade(interface_panel, hint.alpha), Fade(accent, .55F * hint.alpha));
+    draw_icon(icon, {x + pad + icon_r, y + height * .5F}, icon_r, Fade(accent, hint.alpha));
+    const float text_x = x + pad + 2 * icon_r + 10;
+    font.text(hint.title, text_x, y + 6, 17, Fade(ui_palette::text, hint.alpha), .5F);
+    font.text(hint.detail, text_x, y + 28, 13, Fade(ui_palette::muted, hint.alpha), .5F);
+}
+
+/// Edge arrow toward the off-screen Leviathan once the school is at (or one level below) the final level.
+void draw_leviathan_marker(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass,
+                           Vector2 size) {
+    if (!state.leviathan || run.level() + 1 < Simulation::max_level) return;
+    const auto* boss = run.find_agent(*state.leviathan);
+    if (!boss) return;
+    const float reach = boss->size() * 1.2F;
+    if (CheckCollisionCircleRec(point(boss->position), reach, pass.view)) return;
+    const bool ready = run.level() >= Simulation::max_level;
+    const Color tint = ready ? ui_palette::ember : ui_palette::gold;
+    const float strength = (ready ? 1.0F : .62F) * (.82F + .18F * std::sin(state.time * 3.2F));
+    const auto p = GetWorldToScreen2D(point(boss->position), pass.camera);
+    const Vector2 center{size.x * .5F, size.y * .5F};
+    const float dx = p.x - center.x, dy = p.y - center.y;
+    const float across = (center.x - 30) / std::max(1.0F, std::abs(dx));
+    const float down = (center.y - (dy < 0 ? 62 : 78)) / std::max(1.0F, std::abs(dy));
+    const float hit = std::min(across, down);
+    const Vector2 pin{center.x + dx * hit, center.y + dy * hit};
+    const float angle = std::atan2(dy, dx);
+    const auto place = [&](float forward, float side) {
+        return Vector2{pin.x + std::cos(angle) * forward - std::sin(angle) * side,
+                       pin.y + std::sin(angle) * forward + std::cos(angle) * side};
+    };
+    DrawCircleGradient(static_cast<int>(pin.x), static_cast<int>(pin.y), 34, Fade(tint, .30F * strength), Fade(tint, 0));
+    DrawTriangle(place(13, 0), place(-7, -10), place(-7, 10), Fade(tint, .92F * strength));
+    DrawTriangle(place(6, 0), place(-4, -5), place(-4, 5), Fade(ui_palette::text, .78F * strength));
+    const float metres = static_cast<float>(std::sqrt(length_squared(boss->position - pass.center))) / 10.0F;
+    const bool deeper = boss->position.y > pass.center.y + 220;
+    const char* label = TextFormat("LEVIATHAN  %.0f m%s", metres, deeper ? "  deeper" : "");
+    const float w = font.width(label, 13, .75F);
+    const float lx = std::clamp(pin.x - w * .5F - std::cos(angle) * 46, 9.0F, size.x - 9 - w);
+    const float ly = std::clamp(pin.y - 7 - std::sin(angle) * 30, 54.0F, size.y - 90.0F);
+    font.text(label, lx, ly, 13, Fade(tint, strength), .75F);
+}
+
 /// Screen-space interface over the world: alert rims, markers, edge threats and HUD.
 void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
                         const WorldPass& pass) {
@@ -1025,6 +1087,8 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
     if (!run.game_over()) {
         draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
         draw_threats(pass.threats, pass.camera, state.time, size);
+        draw_leviathan_marker(font, run, state, pass, size);
+        if (state.menu == Menu::playing) draw_guide_hint(font, state.hint, size);
         draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
     }
 }

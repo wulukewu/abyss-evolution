@@ -10,6 +10,7 @@
 #include "ui.hpp"
 #include "feedback.hpp"
 #include "postfx.hpp"
+#include "guide.hpp"
 
 #include <raylib.h>
 
@@ -41,6 +42,7 @@ struct ViewState {
     float stamina_fill = 1;                ///< Displayed stamina fraction, eased upward for refill.
     bool hold_picture = false;             ///< Whether to replay the frozen impact frame instead of redrawing.
     bool capture_impact = false;           ///< Whether this frame must be captured into the offscreen texture.
+    GuideHint hint{};                      ///< Onboarding panel to show this frame (alpha zero hides it).
     const char* audio_status = "";         ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
 };
 
