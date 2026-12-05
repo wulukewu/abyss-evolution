@@ -1,6 +1,7 @@
 #include "renderer.hpp"
 #include "audio.hpp"
 #include "demo.hpp"
+#include "guide.hpp"
 #include "embedded_assets.hpp"
 
 #include <algorithm>
@@ -122,6 +123,8 @@ struct Options {
     bool developer = false;
     bool demo = false;
     bool audio = true;
+    bool hints = true;       ///< Onboarding hints; --no-hints turns them off.
+    bool force_hints = false; ///< --hints keeps them on in --demo-mode (used for captures).
 };
 
 void trace_state(const Simulation& run, const char* state, int fps = 0) {
@@ -171,6 +174,8 @@ void play(const Options& options) {
         view.leviathan = boss != fish.end() ? std::optional{boss->id} : std::nullopt;
     };
     identify_leviathan();
+    // Hints guide the first run of a session; labelled demos stay clean unless --hints asks for them.
+    Guide guide(options.hints && (!options.demo || options.force_hints));
     CombatFeedback feedback;
     float hit_hold = 0;
     bool left_used_by_menu = false;
@@ -182,6 +187,7 @@ void play(const Options& options) {
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
 
     const auto reset_view = [&] {
+        guide.rebase();
         identify_leviathan();
         camera = initial_camera(run);
         if (run.game_over()) {
@@ -430,6 +436,8 @@ void play(const Options& options) {
         if (view.menu != Menu::playing) {
             accumulator = 0;
         }
+        guide.update(run, elapsed, view.menu == Menu::playing);
+        view.hint = guide.hint();
         audio.update(run, elapsed);
         view.feedback = feedback.entries();
         view.shake = std::max(0.0F, view.shake - 5 * elapsed);
@@ -460,6 +468,7 @@ int main(int argc, char** argv) try {
         const std::string_view arg(argv[i]);
         if (arg == "--help") {
             std::cout << "Usage: abyss [--quick-start] [--demo-mode] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
+                         "             [--no-hints] [--hints]\n"
                          "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n"
                          "       abyss --font-license\n";
             return 0;
@@ -475,6 +484,8 @@ int main(int argc, char** argv) try {
         else if (arg == "--trace") options.trace = true;
         else if (arg == "--dev-info") options.developer = true;
         else if (arg == "--no-audio") options.audio = false;
+        else if (arg == "--no-hints") options.hints = false;
+        else if (arg == "--hints") options.force_hints = true;
         else if (arg.starts_with("--seed=")) options.seed = number(arg.substr(7), "seed");
         else if (arg.starts_with("--workers=")) {
             options.execution.workers = number(arg.substr(10), "workers");
