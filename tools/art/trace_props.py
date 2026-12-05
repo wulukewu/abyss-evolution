@@ -26,8 +26,22 @@ creature = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(creature)
 
 PROPS = ["coral_a", "coral_b", "kelp", "vent", "pillar_a", "pillar_b", "pillar_c", "seabed", "far_ridge"]
-TRACE_WIDTH = {"coral_a": 420, "coral_b": 420, "kelp": 300, "vent": 380, "pillar_a": 300, "pillar_b": 380,
-               "pillar_c": 320, "seabed": 640, "far_ridge": 520}
+# v3 retrace: props are drawn large, so they use the creature defaults (trace.FULL_DEFAULTS: fine curve
+# flattening, 1.5 simplify) at their own widths, with coarser speckle where the art is busy. Budget about
+# 4000 triangles each.
+TRACE_WIDTH = {"coral_a": 800, "coral_b": 800, "kelp": 600, "vent": 700, "pillar_a": 700, "pillar_b": 900,
+               "pillar_c": 700, "seabed": 1100, "far_ridge": 1000}
+_COARSE = {"speckle": 16, "simplify": 2.0, "flatten": 0.6}
+# Coral and kelp are posterized first (pre_tones): it removes the dither noise of the AI source along
+# their edges and merges slivers, which cuts triangles by more than half without losing the flat tones.
+OVERRIDES = {
+    "coral_a": {**_COARSE, "pre_tones": 9, "pre_blur": 2.0},
+    "coral_b": {**_COARSE, "pre_tones": 9, "pre_blur": 2.0},
+    "kelp": {**_COARSE, "pre_tones": 8, "pre_blur": 2.0},
+    "vent": {"speckle": 16, "layer_difference": 32, "simplify": 2.0, "flatten": 0.6},
+    "pillar_a": {"speckle": 12, "layer_difference": 32, "simplify": 2.0, "flatten": 0.6},
+    "pillar_c": {"speckle": 14, "layer_difference": 32, "simplify": 2.0, "flatten": 0.6},
+}
 
 
 def cut_out_holes(path):
@@ -56,7 +70,8 @@ def main():
         path = source / f"{name}.png"
         if not path.exists():
             continue
-        image, shapes = creature.trace(cut_out_holes(path), TRACE_WIDTH[name], lights=False)
+        image, shapes = creature.trace(cut_out_holes(path), TRACE_WIDTH[name], lights=False,
+                                       params={**creature.FULL_DEFAULTS, **OVERRIDES.get(name, {})})
         w, h = image.width, image.height
         blobs.append(struct.pack("<If", index, h / w) + creature.pack_level(shapes, w, h))
         triangles = sum(len(t) for _, _, _, t in shapes) // 3
