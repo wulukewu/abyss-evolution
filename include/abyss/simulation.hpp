@@ -9,6 +9,7 @@
 #include "abyss/ocean.hpp"
 #include "abyss/spatial_grid.hpp"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <random>
@@ -442,8 +443,12 @@ public:
     static constexpr std::uint32_t default_seed = 20261130u;
     /// Reproduction bar capacity; reaching it triggers one automatic birth.
     static constexpr float breeding_goal = 50.0F;
-    /// Maximum concurrent school members; automatic births stop at this cap.
-    static constexpr std::size_t player_limit = 30;
+    /// Absolute maximum school size, reached at max_level; sizes fixed storage and validation.
+    static constexpr std::size_t player_limit = 90;
+    /// School capacity at level 1.
+    static constexpr std::size_t base_school_capacity = 30;
+    /// Extra school capacity granted by every level above the first.
+    static constexpr std::size_t school_capacity_per_level = 10;
     /// Benchmark reference population used as the "full ocean" scale in experiments.
     static constexpr std::size_t world_limit = 6530;
     /// Ticks between wild-population replenishment passes (180 = 3 s).
@@ -641,6 +646,14 @@ public:
     [[nodiscard]] float growth_multiplier() const noexcept;
     /** @brief Current evolution level starting at 1 and capped by max_level. */
     [[nodiscard]] unsigned level() const noexcept { return level_; }
+    /**
+     * @brief Current school capacity; automatic births stop once population() reaches it.
+     * @return base_school_capacity + school_capacity_per_level * (level() - 1), clamped to player_limit
+     *         (30 at level 1, 90 at max_level). Rises on level-up; a level-up never removes fish.
+     */
+    [[nodiscard]] std::size_t school_capacity() const noexcept {
+        return std::min(player_limit, base_school_capacity + school_capacity_per_level * (level_ - 1));
+    }
     /** @brief Body size scale shared by every school member right now. */
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     /**

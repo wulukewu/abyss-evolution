@@ -738,13 +738,13 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
     const Color zone_tint = zone == Zone::sunlight ? ui_palette::gold : zone == Zone::twilight
         ? Color{128, 164, 214, 255} : violet;
     const char* zone_label = zone == Zone::sunlight ? "Sunlight" : zone == Zone::twilight ? "Twilight" : "Midnight";
-    const bool full = run.population() == Simulation::player_limit;
+    const bool full = run.population() >= run.school_capacity();
 
     std::array<HudSegment, 4> segments{};
     segments[0] = {Icon::fish, ColorLerp(ui_palette::mint, ui_palette::ember, pulse.lost), {}, -1, {},
                    full ? -1.0F : run.breeding() / Simulation::breeding_goal,
                    ColorLerp(ui_palette::mint, ui_palette::text, pulse.meal)};
-    std::snprintf(segments[0].text, sizeof segments[0].text, "%zu / %zu", run.population(), Simulation::player_limit);
+    std::snprintf(segments[0].text, sizeof segments[0].text, "%zu / %zu", run.population(), run.school_capacity());
     segments[1] = {Icon::level, violet, {}, growth > 0 ? std::min(1.0F, run.growth() / growth) : 1.0F, violet};
     std::snprintf(segments[1].text, sizeof segments[1].text, "Lv %u", run.level());
     segments[2] = {Icon::bolt, run.sprinting() ? ui_palette::mint : ui_palette::cool, {}, state.stamina_fill,

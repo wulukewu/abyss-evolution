@@ -220,7 +220,7 @@ std::optional<Upgrade> suggested_trait(const Simulation& simulation, std::span<c
     const auto offered = [&](Upgrade upgrade) { return std::ranges::find(offers, upgrade) != offers.end(); };
     const auto zone = zone_at(simulation.world().depth_at(simulation.school_center()));
     std::array<std::optional<Upgrade>, 4> rules{};
-    if (simulation.population() * 2 < Simulation::player_limit) rules[0] = Upgrade::fertile;
+    if (simulation.population() * 2 < simulation.school_capacity()) rules[0] = Upgrade::fertile;
     if (simulation.level() + 1 >= Simulation::max_level) rules[1] = Upgrade::tight_school;
     if (zone == Zone::midnight) rules[2] = Upgrade::glow_eyes;
     rules[3] = Upgrade::swift_fins;

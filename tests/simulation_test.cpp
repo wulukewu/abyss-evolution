@@ -578,14 +578,16 @@ void automatic_birth() {
 
 void birth_cap() {
     auto world = fixture({});
-    for (AgentId id = 1; id <= Simulation::player_limit; ++id) world.agents.push_back(fish(id, {300, 200}));
+    constexpr std::size_t level_one_cap = 30;
+    for (AgentId id = 1; id <= level_one_cap; ++id) world.agents.push_back(fish(id, {300, 200}));
     world.food.resize(12, {{300, 200}});
     Simulation full(world);
     full.step();
-    require(full.population() == Simulation::player_limit && !full.last_birth() &&
+    require(full.level() == 1 && full.school_capacity() == 30, "Level one holds thirty fish");
+    require(full.population() == level_one_cap && !full.last_birth() &&
             full.breeding() == Simulation::breeding_goal, "A capped school retains a full bar without overflow");
     advance(full, 240);
-    require(full.population() == Simulation::player_limit && full.breeding() == Simulation::breeding_goal &&
+    require(full.population() == level_one_cap && full.breeding() == Simulation::breeding_goal &&
             !full.find_agent(31), "Capped progress persists without producing another fish");
     invariants(full);
 
@@ -598,7 +600,7 @@ void birth_cap() {
     Simulation replacement(world);
     replacement.step({Vec2{380, 200}});
     require(!replacement.find_agent(1) && replacement.last_birth() == 32 &&
-            replacement.population() == Simulation::player_limit && replacement.breeding() == 0,
+            replacement.population() == level_one_cap && replacement.breeding() == 0,
             "Stored progress replaces a lost fish after predation and clears");
     invariants(replacement);
 }
@@ -656,6 +658,71 @@ void feeding_combo() {
     require(run.feeding_combo() == 7, "The streak persists just before its deadline");
     run.step();
     require(run.feeding_combo() == 0 && run.growth_multiplier() == 1, "The streak expires after two seconds");
+}
+
+void school_capacity_scaling() {
+    static_assert(Simulation::player_limit == 90 && Simulation::school_capacity_per_level == 10);
+    // The capacity rises 30, 40, ..., 90 as levels are gained; a level-up never removes fish.
+    Simulation run(feast(3000), 73);
+    std::array<bool, Simulation::max_level + 1> seen{};
+    std::size_t previous_capacity = 0;
+    const auto check = [&] {
+        const auto level = run.level();
+        require(run.school_capacity() == 30 + 10 * (level - 1), "Capacity is 30 + 10 per level above the first");
+        require(run.school_capacity() >= previous_capacity && run.population() <= run.school_capacity(),
+                "Capacity never shrinks and the school never exceeds it");
+        previous_capacity = run.school_capacity();
+        seen[level] = true;
+    };
+    for (unsigned tick = 0; tick < 1200; ++tick) {
+        check();
+        run.step();
+        check();
+        while (!run.evolution_options().empty()) {
+            require(run.choose_upgrade(run.evolution_options().front()), "Pick");
+            check();
+        }
+    }
+    require(run.level() == Simulation::max_level && run.school_capacity() == Simulation::player_limit,
+            "Level seven reaches the absolute maximum of ninety");
+    for (unsigned level = 1; level <= Simulation::max_level; ++level) require(seen[level], "Every level observed");
+    invariants(run);
+}
+
+void large_school_moves() {
+    // Regression: the formation spiral fed sin_cos angles beyond its [-128, 128] range from rank 54
+    // on, turning every formation offset into NaN and freezing schools larger than 53 fish.
+    std::vector<Agent> school;
+    for (AgentId id = 1; id <= Simulation::player_limit; ++id) {
+        school.push_back(fish(id, {2000.0F + static_cast<float>(id % 10) * 30.0F, 2000.0F + static_cast<float>(id / 10) * 30.0F}));
+    }
+    World world{{6000, 6000}, std::move(school)};
+    Simulation run(world);
+    const auto start = run.school_center();
+    advance(run, 120, {Vec2{4500, 2000}});
+    for (const auto& fish : run.world().agents) {
+        require(is_finite(fish.position) && is_finite(fish.velocity), "A full school keeps finite motion");
+    }
+    require(run.school_center().x > start.x + 300, "A full school still follows its target");
+}
+
+void school_capacity_growth_beyond_thirty() {
+    // At level 1 a thirty-strong school is full; after the level-up the same school breeds again.
+    auto world = fixture({});
+    for (AgentId id = 1; id <= 30; ++id) world.agents.push_back(fish(id, {300, 200}));
+    world.food.resize(90, {{300, 200}});
+    Simulation run(world, 73);
+    run.step();
+    require(run.level() == 2 && run.school_capacity() == 40, "The meal levels the school up");
+    require(run.population() == 30 && run.breeding() == Simulation::breeding_goal,
+            "The level-up tick resolves after births, so the full bar waits one tick");
+    require(run.choose_upgrade(run.evolution_options().front()), "Pick a trait");
+    run.step();
+    require(run.population() == 31 && run.last_birth() == 31 && run.breeding() == 0,
+            "The raised capacity lets the stored bar breed on the next tick");
+    advance(run, 240);
+    require(run.population() <= 40, "Births stop at the level-two capacity");
+    invariants(run);
 }
 
 void school_spacing() {
@@ -1228,7 +1295,8 @@ constexpr std::array tests{
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives},
     Test{"automatic_birth", automatic_birth},
-    Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size},
+    Test{"birth_cap", birth_cap}, Test{"school_capacity_scaling", school_capacity_scaling},
+    Test{"school_capacity_growth_beyond_thirty", school_capacity_growth_beyond_thirty}, Test{"large_school_moves", large_school_moves}, Test{"growth_and_size", growth_and_size},
     Test{"growth_diminishes", growth_diminishes},
     Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
