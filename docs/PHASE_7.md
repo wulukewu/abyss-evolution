@@ -1184,6 +1184,7 @@ ctest --test-dir build/p7h-tsan --no-tests=error -L '^optimization$' --output-on
 
 ### 驗證
 
+- 截圖：[地形六格](evidence/phase-7g/terrain-960.jpg)（水面左牆、暮光帶牆、午夜帶牆、往下游、深淵左側、深淵底部；960×600 Xvfb 軟體繪圖）。
 - Linux 容器（Ubuntu 24.04、GCC 13、desktop-release）完整 CTest：`98% tests passed, 1 tests failed out of 65`；兩條正式通關都在時間窗內並通過三後端等價比對。
 - 唯一失敗：`novice_patrol` 的五個固定種子總損失 25，低於門檻 28（主線 33）。每個種子都至少損失 1 隻。
 
