@@ -66,56 +66,76 @@ Pose pose_of(const Agent& fish, float scale) {
 
 }  // namespace
 
+namespace {
+
+/// Read one level (polygon table, vertices, indices); false on any inconsistency.
+template <class Level, class Polygon>
+bool read_level(Reader& in, Level& level) {
+    std::uint32_t polygons = 0, vertices = 0, indices = 0;
+    if (!in.read(polygons) || !in.read(vertices) || !in.read(indices)) return false;
+    // Every polygon record is at least 12 bytes: refuse absurd counts before allocating.
+    if (polygons > (1U << 20) || vertices > (1U << 24) || indices > (1U << 24)) return false;
+    level.polygons.resize(polygons);
+    std::uint32_t first_vertex = 0, first_index = 0;
+    for (auto& polygon : level.polygons) {
+        std::uint8_t rgbf[4]{};
+        std::uint32_t vertex_count = 0, index_count = 0;
+        if (!in.read(rgbf) || !in.read(vertex_count) || !in.read(index_count)) return false;
+        if (rgbf[3] > 3 || index_count % 3 != 0 || vertex_count > 65535) return false;
+        polygon.color = {rgbf[0], rgbf[1], rgbf[2], 255};
+        polygon.emissive = (rgbf[3] & 1) != 0;
+        polygon.outline = (rgbf[3] & 2) != 0;
+        polygon.first_vertex = first_vertex;
+        polygon.vertex_count = vertex_count;
+        polygon.first_index = first_index;
+        polygon.index_count = index_count;
+        first_vertex += vertex_count;
+        first_index += index_count;
+    }
+    if (first_vertex != vertices || first_index != indices) return false;
+    std::vector<float> coordinates;
+    if (!in.read(coordinates, std::size_t{vertices} * 2) || !in.read(level.indices, indices)) return false;
+    level.vertices.resize(vertices);
+    for (std::uint32_t v = 0; v < vertices; ++v) level.vertices[v] = {coordinates[2 * v], coordinates[2 * v + 1]};
+    for (const auto& polygon : level.polygons) {
+        for (std::uint32_t i = 0; i < polygon.index_count; ++i) {
+            if (level.indices[polygon.first_index + i] >= polygon.vertex_count) return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
 bool CreatureArt::load(std::span<const unsigned char> bytes) {
     Reader in(bytes);
     char magic[4]{};
     std::uint32_t version = 0, count = 0;
-    if (!in.read(magic) || std::memcmp(magic, "ABSP", 4) != 0 || !in.read(version) || version != 1 || !in.read(count)) {
+    if (!in.read(magic) || std::memcmp(magic, "ABSP", 4) != 0 || !in.read(version) || version != 2 || !in.read(count)) {
         return false;
     }
     decltype(sprites_) loaded{};
     for (std::uint32_t s = 0; s < count; ++s) {
-        std::uint32_t species = 0, polygons = 0, vertices = 0, indices = 0;
+        std::uint32_t species = 0;
         float aspect = 1, eye_x = 0, eye_y = 0;
         std::uint8_t has_eye = 0;
         if (!in.read(species) || species >= loaded.size() || !in.read(aspect) || !in.read(has_eye) || !in.read(eye_x) ||
-            !in.read(eye_y) || !in.read(polygons) || !in.read(vertices) || !in.read(indices)) {
+            !in.read(eye_y)) {
             return false;
         }
         auto& sprite = loaded[species];
         sprite.present = true;
         sprite.aspect = aspect;
         if (has_eye) sprite.eye = Vector2{eye_x, eye_y};
-        sprite.polygons.resize(polygons);
-        std::uint32_t first_vertex = 0, first_index = 0;
-        for (auto& polygon : sprite.polygons) {
-            std::uint8_t rgbf[4]{};
-            std::uint32_t vertex_count = 0, index_count = 0;
-            if (!in.read(rgbf) || !in.read(vertex_count) || !in.read(index_count)) return false;
-            polygon.color = {rgbf[0], rgbf[1], rgbf[2], 255};
-            polygon.emissive = (rgbf[3] & 1) != 0;
-            polygon.outline = (rgbf[3] & 2) != 0;
-            polygon.first_vertex = first_vertex;
-            polygon.vertex_count = vertex_count;
-            polygon.first_index = first_index;
-            polygon.index_count = index_count;
-            first_vertex += vertex_count;
-            first_index += index_count;
-        }
-        if (first_vertex != vertices || first_index != indices) return false;
-        std::vector<float> coordinates;
-        if (!in.read(coordinates, std::size_t{vertices} * 2) || !in.read(sprite.indices, indices)) return false;
-        sprite.vertices.resize(vertices);
-        for (std::uint32_t v = 0; v < vertices; ++v) sprite.vertices[v] = {coordinates[2 * v], coordinates[2 * v + 1]};
-        for (const auto& polygon : sprite.polygons) {
-            for (std::uint32_t i = 0; i < polygon.index_count; ++i) {
-                if (sprite.indices[polygon.first_index + i] >= polygon.vertex_count) return false;
-            }
+        for (auto& level : sprite.levels) {
+            if (!read_level<Level, Polygon>(in, level)) return false;
         }
     }
     sprites_ = std::move(loaded);
     return true;
 }
+
+void CreatureArt::set_pixels_per_unit(float pixels) { pixels_per_unit_ = pixels > 0 ? pixels : 0; }
 
 bool CreatureArt::has(Species species) const { return sprites_[static_cast<std::size_t>(species)].present; }
 
@@ -127,9 +147,12 @@ std::optional<Vector2> CreatureArt::eye(const Agent& fish) const {
 }
 
 void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) const {
-    const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
-    if (!sprite.present || style.opacity <= 0) return;
+    const auto& entry = sprites_[static_cast<std::size_t>(fish.species)];
+    if (!entry.present || style.opacity <= 0) return;
     const auto pose = pose_of(fish, style.scale);
+    // Level of detail: physical pixels covered by the body length (unknown scale = full).
+    const bool small = pixels_per_unit_ > 0 && pose.size * pose.width * pixels_per_unit_ < lite_below_pixels;
+    const Level& sprite = entry.levels[small ? lite : full];
     const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
     const float phase = time * 6.3F + (fish.id % 41) * .67F;
     const float amplitude = .07F + .23F * speed;
@@ -156,11 +179,26 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
     const Color dark{12, 24, 36, 255};
     const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
     const bool has_outline = std::ranges::any_of(sprite.polygons, &Polygon::outline);
-    rlDisableBackfaceCulling();
+    // Which polygons this paint mode draws.
+    const auto drawn = [&](const Polygon& polygon) {
+        if (style.paint == Paint::emissive && !polygon.emissive) return false;
+        if (style.paint == Paint::flat && has_outline && !polygon.outline) return false;
+        return style.paint == Paint::flat || !polygon.outline;
+    };
+    // Triangles are submitted with one fixed winding instead of toggling rlgl face culling:
+    // that toggle is immediate while vertices are batched, so a batch flushed later was culled
+    // with the state at flush time and creatures of the wrong handedness (mirrored, or just
+    // unlucky earcut winding) disappeared. One begin/end pair per creature also keeps the
+    // batch's draw-depth counter low.
+    std::size_t total = 0;
     for (const auto& polygon : sprite.polygons) {
-        if (style.paint == Paint::emissive && !polygon.emissive) continue;
-        if (style.paint == Paint::flat && has_outline && !polygon.outline) continue;
-        if (style.paint != Paint::flat && polygon.outline) continue;
+        if (drawn(polygon)) total += polygon.index_count;
+    }
+    if (total == 0) return;
+    rlCheckRenderBatchLimit(static_cast<int>(total));
+    rlBegin(RL_TRIANGLES);
+    for (const auto& polygon : sprite.polygons) {
+        if (!drawn(polygon)) continue;
         Color color = polygon.color;
         auto alpha = static_cast<unsigned char>(opacity * 255);
         if (style.paint == Paint::flat) {
@@ -173,16 +211,19 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
             color = ColorLerp(color, style.fade, 1 - opacity);
             alpha = 255;
         }
-        rlCheckRenderBatchLimit(static_cast<int>(polygon.index_count));
-        rlBegin(RL_TRIANGLES);
         rlColor4ub(color.r, color.g, color.b, static_cast<unsigned char>(color.a * alpha / 255));
-        for (std::uint32_t i = 0; i < polygon.index_count; ++i) {
-            const auto& p = placed[polygon.first_vertex + sprite.indices[polygon.first_index + i]];
-            rlVertex2f(p.x, p.y);
+        for (std::uint32_t i = 0; i < polygon.index_count; i += 3) {
+            const auto* corner = &sprite.indices[polygon.first_index + i];
+            const auto& a = placed[polygon.first_vertex + corner[0]];
+            auto b = placed[polygon.first_vertex + corner[1]];
+            auto c = placed[polygon.first_vertex + corner[2]];
+            if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0) std::swap(b, c);
+            rlVertex2f(a.x, a.y);
+            rlVertex2f(b.x, b.y);
+            rlVertex2f(c.x, c.y);
         }
-        rlEnd();
     }
-    rlEnableBackfaceCulling();
+    rlEnd();
 }
 
 const CreatureArt& creature_art() {

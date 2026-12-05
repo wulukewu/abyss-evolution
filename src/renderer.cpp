@@ -678,6 +678,16 @@ struct WorldPass {
     Threats threats{};
     bool pursued = false;
     HudPulse pulse{};
+    float pixels_per_unit = 0;  ///< Physical framebuffer pixels per world unit (art level of detail).
+};
+
+/// Tells the creature art how large the world is on screen while world drawing runs.
+class ArtScale {
+public:
+    explicit ArtScale(const WorldPass& pass) { CreatureArt::set_pixels_per_unit(pass.pixels_per_unit); }
+    ~ArtScale() { CreatureArt::set_pixels_per_unit(0); }
+    ArtScale(const ArtScale&) = delete;
+    ArtScale& operator=(const ArtScale&) = delete;
 };
 
 WorldPass world_pass(const Simulation& run, Camera2D camera, Vector2 size) {
@@ -693,6 +703,7 @@ WorldPass world_pass(const Simulation& run, Camera2D camera, Vector2 size) {
 
 /// Ordinary colors of the ocean and everything in it (graded later when layered).
 void draw_world(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size, WorldPass& pass) {
+    const ArtScale art_scale(pass);
     const auto& world = run.world();
     draw_water(world, pass.view, pass.camera, pass.light, state.time, size);
     BeginMode2D(pass.camera);
@@ -709,6 +720,7 @@ void draw_world(const UiFont& font, const Simulation& run, const ViewState& stat
 
 /// The light layer: only things that emit light (docs/ART_DIRECTION.md section 4).
 void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass) {
+    const ArtScale art_scale(pass);
     const auto& world = run.world();
     BeginMode2D(pass.camera);
     draw_landmark_glow(world, pass.view, state.time);
@@ -980,6 +992,7 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
     if (!is_front_page(state.menu) && !replay) {
         scene = scene_camera(run, camera, state, frame);
         pass = world_pass(run, scene->camera, frame.size);
+        pass->pixels_per_unit = scene->camera.zoom * static_cast<float>(frame.width) / frame.size.x;
         if (postfx_.prepare(frame.width, frame.height)) {
             layers = &postfx_;
             postfx_.begin_color();

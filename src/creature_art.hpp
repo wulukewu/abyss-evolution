@@ -10,6 +10,22 @@
  * so the belly stays down, bends the tail with the swimming phase and can
  * darken, recolour, flatten or keep only emissive parts. Simulation geometry
  * is unaffected: art is presentation only.
+ *
+ * Each species carries two levels of detail: the full trace and a lite level (bold
+ * silhouette, few flat tones, light organs and eye kept). CreatureArt::draw() picks
+ * lite when the creature covers fewer than CreatureArt::lite_below_pixels physical
+ * pixels, using the scale the renderer registers with set_pixels_per_unit().
+ *
+ * creatures.bin, version 2 (little endian):
+ *   "ABSP", u32 version = 2, u32 species_count, then per species
+ *   u32 species_index, f32 aspect (height / width), u8 has_eye, f32 eye_x, f32 eye_y,
+ *   then two levels, full first and lite second. Each level is
+ *     u32 polygons, u32 vertices, u32 indices,
+ *     polygons x { u8 r, g, b, flags (1 emissive, 2 outline), u32 vertex_count, u32 index_count },
+ *     vertices x { f32 x, f32 y } (normalized sprite space),
+ *     indices x u16 (local to each polygon's vertices).
+ * The eye position is shared by both levels. Loading is strict: any size or index
+ * mismatch rejects the whole file.
  */
 
 #pragma once
@@ -74,6 +90,16 @@ public:
      * @return Eye centre in world coordinates.
      */
     [[nodiscard]] std::optional<Vector2> eye(const Agent& fish) const;
+    /**
+     * @brief Register how many physical framebuffer pixels one world unit covers.
+     *
+     * The renderer sets this around world drawing; 0 (the default) means unknown and
+     * always selects the full level, which is what menus want. Presentation state only.
+     * @param pixels Physical pixels per world unit (camera zoom times framebuffer scale).
+     */
+    static void set_pixels_per_unit(float pixels);
+    /// Creatures shorter than this many physical pixels use the lite level.
+    static constexpr float lite_below_pixels = 80;
 
 private:
     struct Polygon {
@@ -82,14 +108,20 @@ private:
         bool outline = false;   ///< Outer silhouette: the only shape drawn in Paint::flat.
         std::uint32_t first_vertex = 0, vertex_count = 0, first_index = 0, index_count = 0;
     };
-    struct Sprite {
-        bool present = false;
-        float aspect = 1;                 ///< Height / width of the normalized sprite.
-        std::optional<Vector2> eye;       ///< Normalized eye centre.
+    /// One level of detail: polygons plus their shared vertex and index lists.
+    struct Level {
         std::vector<Polygon> polygons;
         std::vector<Vector2> vertices;    ///< Normalized coordinates.
         std::vector<std::uint16_t> indices;
     };
+    enum LevelIndex : std::size_t { full = 0, lite = 1 };
+    struct Sprite {
+        bool present = false;
+        float aspect = 1;                 ///< Height / width of the normalized sprite.
+        std::optional<Vector2> eye;       ///< Normalized eye centre.
+        std::array<Level, 2> levels;      ///< Indexed by LevelIndex.
+    };
+    static inline float pixels_per_unit_ = 0;
     std::array<Sprite, static_cast<std::size_t>(Species::count)> sprites_{};
 };
 
