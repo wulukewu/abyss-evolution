@@ -192,7 +192,10 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             (population_ > 3 ? 1 + 1.2F * spread() : 2.2F * spread());
         for (std::size_t rank = 0; rank < population_; ++rank) {
             const auto index = static_cast<float>(rank);
-            const float angle = index * 2.39996323F;
+            // portable_math::sin_cos accepts [-128, 128] radians; wrap the golden-angle spiral for the
+            // larger schools that capacity growth allows (rank 54 and up). Smaller ranks are unchanged.
+            float angle = index * 2.39996323F;
+            while (angle > 120.0F) angle -= 6.28318530718F;
             const auto heading = portable_math::sin_cos(angle);
             slots[rank] = Vec2{static_cast<float>(heading.cos), static_cast<float>(heading.sin)} *
                           (spacing * std::sqrt(index));

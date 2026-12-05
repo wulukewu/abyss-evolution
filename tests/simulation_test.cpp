@@ -688,6 +688,23 @@ void school_capacity_scaling() {
     invariants(run);
 }
 
+void large_school_moves() {
+    // Regression: the formation spiral fed sin_cos angles beyond its [-128, 128] range from rank 54
+    // on, turning every formation offset into NaN and freezing schools larger than 53 fish.
+    std::vector<Agent> school;
+    for (AgentId id = 1; id <= Simulation::player_limit; ++id) {
+        school.push_back(fish(id, {2000.0F + static_cast<float>(id % 10) * 30.0F, 2000.0F + static_cast<float>(id / 10) * 30.0F}));
+    }
+    World world{{6000, 6000}, std::move(school)};
+    Simulation run(world);
+    const auto start = run.school_center();
+    advance(run, 120, {Vec2{4500, 2000}});
+    for (const auto& fish : run.world().agents) {
+        require(is_finite(fish.position) && is_finite(fish.velocity), "A full school keeps finite motion");
+    }
+    require(run.school_center().x > start.x + 300, "A full school still follows its target");
+}
+
 void school_capacity_growth_beyond_thirty() {
     // At level 1 a thirty-strong school is full; after the level-up the same school breeds again.
     auto world = fixture({});
@@ -1174,7 +1191,7 @@ constexpr std::array tests{
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives},
     Test{"automatic_birth", automatic_birth},
     Test{"birth_cap", birth_cap}, Test{"school_capacity_scaling", school_capacity_scaling},
-    Test{"school_capacity_growth_beyond_thirty", school_capacity_growth_beyond_thirty}, Test{"growth_and_size", growth_and_size},
+    Test{"school_capacity_growth_beyond_thirty", school_capacity_growth_beyond_thirty}, Test{"large_school_moves", large_school_moves}, Test{"growth_and_size", growth_and_size},
     Test{"growth_diminishes", growth_diminishes},
     Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
