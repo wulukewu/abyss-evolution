@@ -767,7 +767,8 @@ WorldPass world_pass(const Simulation& run, Camera2D camera, Vector2 size) {
 }
 
 /// Ordinary colors of the ocean and everything in it (graded later when layered).
-void draw_world(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size, WorldPass& pass) {
+void draw_world(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size, WorldPass& pass,
+                const HitParticles& hits) {
     const ArtScale art_scale(pass);
     const auto& world = run.world();
     draw_water(world, pass.view, pass.camera, pass.light, state.time, size);
@@ -778,6 +779,7 @@ void draw_world(const UiFont& font, const Simulation& run, const ViewState& stat
     draw_ink(world, pass.view, state.time);
     draw_food(world, pass.view, pass.light);
     draw_agents(font, run, state, pass.view, pass.light, pass.in_kelp, pass.threats, pass.pursued);
+    hits.draw(state.time);
     pass.pulse = draw_feedback(font, state.feedback, run.tick(), pass.view);
     EndMode2D();
     rlLoadIdentity(); // The frame projection already accounts for framebuffer scaling.
@@ -970,7 +972,7 @@ SceneCamera scene_camera(const Simulation& run, Camera2D camera, const ViewState
 
 /// Compose one full frame. `scene`/`pass` are null on front pages; `layers` is null when drawing directly.
 void draw_scene(const UiFont& font, const Simulation& run, const ViewState& state, const FrameLayout& frame,
-                const SceneCamera* scene, WorldPass* pass, PostFx* layers) {
+                const SceneCamera* scene, WorldPass* pass, PostFx* layers, const HitParticles& hits) {
     frame_projection(frame.width, frame.height, frame.size);
     ClearBackground(interface_ink);
     const bool front = is_front_page(state.menu);
@@ -981,7 +983,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
             layers->composite({pass->view, state.time, pass->depth});
             frame_projection(frame.width, frame.height, frame.size);
         } else {
-            draw_world(font, run, state, frame.size, *pass);
+            draw_world(font, run, state, frame.size, *pass, hits);
         }
         draw_world_overlay(font, run, state, frame.size, *pass);
         if (scene->near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *scene->boss, frame.size);
@@ -1058,11 +1060,12 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
         scene = scene_camera(run, camera, state, frame);
         pass = world_pass(run, scene->camera, frame.size);
         pass->pixels_per_unit = scene->camera.zoom * static_cast<float>(frame.width) / frame.size.x;
+        hits_.observe(run, state.time, pass->view);
         if (postfx_.prepare(frame.width, frame.height)) {
             layers = &postfx_;
             postfx_.begin_color();
             frame_projection(postfx_.layer_width(), postfx_.layer_height(), frame.size);
-            draw_world(font, run, state, frame.size, *pass);
+            draw_world(font, run, state, frame.size, *pass, hits_);
             postfx_.end_color();
             postfx_.begin_glow();
             frame_projection(postfx_.layer_width(), postfx_.layer_height(), frame.size);
@@ -1071,7 +1074,7 @@ void FrameRenderer::draw(const UiFont& font, const Simulation& run, Camera2D cam
         }
     }
     const auto compose = [&] {
-        draw_scene(font, run, state, frame, scene ? &*scene : nullptr, pass ? &*pass : nullptr, layers);
+        draw_scene(font, run, state, frame, scene ? &*scene : nullptr, pass ? &*pass : nullptr, layers, hits_);
     };
     if (state.capture_impact) {
         if (!impact_.id) impact_ = LoadRenderTexture(frame.width, frame.height);
