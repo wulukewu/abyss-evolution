@@ -165,6 +165,16 @@ std::optional<Vector2> CreatureArt::eye(const Agent& fish) const {
     return pose.place_sprite(*sprite.eye);
 }
 
+std::optional<Vector2> CreatureArt::lure(const Agent& fish, float time) const {
+    const auto& sprite = sprites_[static_cast<std::size_t>(fish.species)];
+    if (!sprite.present) return std::nullopt;
+    const auto pose = pose_of(fish, 1);
+    const CreatureRig rig(fish, time, pose.fit.upright, pose.width);
+    const auto bulb = rig.lure_bulb();
+    if (!bulb) return std::nullopt;
+    return pose.place_sprite(*bulb);
+}
+
 void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) const {
     const auto& entry = sprites_[static_cast<std::size_t>(fish.species)];
     if (!entry.present || style.opacity <= 0) return;
@@ -184,6 +194,28 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
 
     const Color dark{12, 24, 36, 255};
     const float opacity = std::clamp(style.opacity, 0.0F, 1.0F);
+    if (style.paint == Paint::natural) {
+        // Mouth interior: a dark wedge between the lips, behind the body so only the gap shows it.
+        if (const auto mouth = rig.mouth()) {
+            Color inside = ColorLerp(Color{12, 4, 8, 255}, Color{3, 1, 3, 255}, style.shade);
+            inside = ColorLerp(inside, style.fade, 1 - opacity);
+            const auto hinge = pose.place_sprite(mouth->hinge);
+            rlCheckRenderBatchLimit(3 * (CreatureRig::Mouth::count - 1));
+            rlBegin(RL_TRIANGLES);
+            rlColor4ub(inside.r, inside.g, inside.b, 255);
+            for (int i = 0; i + 1 < CreatureRig::Mouth::count; ++i) {
+                const auto a = pose.place_sprite(mouth->points[static_cast<std::size_t>(i)]);
+                auto b = pose.place_sprite(mouth->points[static_cast<std::size_t>(i) + 1]);
+                auto c = hinge;
+                auto d = a;
+                if ((b.x - d.x) * (c.y - d.y) - (b.y - d.y) * (c.x - d.x) > 0) std::swap(b, c);
+                rlVertex2f(d.x, d.y);
+                rlVertex2f(b.x, b.y);
+                rlVertex2f(c.x, c.y);
+            }
+            rlEnd();
+        }
+    }
     const bool has_outline = std::ranges::any_of(sprite.polygons, &Polygon::outline);
     // Which polygons this paint mode draws.
     const auto drawn = [&](const Polygon& polygon) {

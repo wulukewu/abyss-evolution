@@ -91,6 +91,13 @@ public:
      */
     [[nodiscard]] std::optional<Vector2> eye(const Agent& fish) const;
     /**
+     * @brief World position of the traced glowing lure bulb of an anglerfish after the stalk sways.
+     * @param fish Agent providing the pose.
+     * @param time Session seconds driving the sway (the same time passed to draw()).
+     * @return Bulb centre in world coordinates, or nothing for other species or missing art.
+     */
+    [[nodiscard]] std::optional<Vector2> lure(const Agent& fish, float time) const;
+    /**
      * @brief Register how many physical framebuffer pixels one world unit covers.
      *
      * The renderer sets this around world drawing; 0 (the default) means unknown and
