@@ -1,0 +1,58 @@
+{
+  "style": "Game sprite in clean flat vector illustration style matching the reference image exactly: smooth simple shapes, 3 to 4 flat tones per colour (dark base, mid tone, lighter top edge), a subtle lighter rim along the top, no outlines, no gradients, no texture. Strict side view, the whole creature fully visible and centered, isolated on a plain solid pure white background, no shadow, no text, no border.",
+  "species": {
+    "player": "a small agile schooling fish facing right, bright mint-green body with a paler belly and a lighter top edge, sleek and friendly, small dark eye with a tiny white highlight, forked tail",
+    "shoal": "a small silvery blue-grey sardine-like schooling fish facing right, slim body, forked tail, small dark eye",
+    "shrimp": "a small pale coral-orange shrimp facing right, segmented curved body, fan tail on the left, two long thin antennae reaching forward, thin legs",
+    "puffer": "a round pufferfish facing right, sandy yellow-ochre body with darker brown spots and a pale belly, short spines, small fins, small dark eye",
+    "shallow_hunter": "a medium predatory reef fish facing right, muted salmon-red snapper-like body with a lighter belly, strong jaw with a few sharp teeth, spiny dorsal fin, dark eye",
+    "lanternfish": "a small deep-sea lanternfish facing right, dark navy body, a row of small glowing cyan dots along the belly, large dark eye with a pale ring",
+    "jellyfish": "a translucent deep-sea jellyfish seen from the side, upright, pale violet dome-shaped bell with a glowing cyan rim and a few glowing spots, long thin trailing tentacles hanging straight down",
+    "squid": "a deep-sea squid facing right, muted violet-purple body with pointed fins at the left end, eight short arms and two long tentacles reaching forward to the right, small glowing cyan spots, dark eye",
+    "barracuda": "a long slender barracuda facing right, steel blue-grey body with darker bars on the back and a pale belly, underbite jaw with sharp teeth, forked tail",
+    "angler": "a deep-sea anglerfish facing right, dark navy-teal body with a subtle lighter top edge, small glowing cyan bioluminescent spots, glowing red eye, many sharp pale teeth, a lure on a thin stalk with a warm glowing bulb",
+    "gulper": "a deep-sea gulper eel facing right, huge wide-open jaw at the right, very long thin whip-like tail curving to the left ending in a small glowing pink tip, dark violet-navy body, tiny eye",
+    "octopus": "an octopus seen from the side, upright, muted rust-red body with paler spots, rounded head on top, eight curling arms below spreading outward, dark eye",
+    "leviathan": "a huge armored deep-sea monster fish facing right, very dark navy body with a lighter rim on top, three tall spiky dorsal fins, a row of glowing cyan spots along the side, enormous jaws with many sharp pale teeth, glowing red eye, forked tail"
+  },
+  "adjust": {
+    "_comment": "Post-trace colour tweaks per species: saturation and value multipliers (light organs untouched)."
+  },
+  "trace": {
+    "_comment": "Per-species full-level overrides: width, speckle, color_precision, layer_difference, max_colors, simplify, pre_tones/pre_blur (smooth before tracing), min_area (drop tiny shapes), warm_glow (flag yellow-orange shapes as light organs).",
+    "jellyfish": {
+      "width": 300,
+      "speckle": 5,
+      "pre_tones": 12,
+      "pre_blur": 1.0
+    },
+    "angler": {
+      "warm_glow": true
+    }
+  },
+  "lite": {
+    "_comment": "Per-species lite-level overrides: width, tones, blur, speckle, simplify, teeth (re-add pale teeth from the full trace).",
+    "angler": {
+      "tones": 7,
+      "blur": 1.0,
+      "speckle": 3,
+      "teeth": true
+    },
+    "barracuda": {
+      "teeth": true
+    },
+    "shallow_hunter": {
+      "teeth": true
+    },
+    "leviathan": {
+      "teeth": true
+    },
+    "jellyfish": {
+      "width": 160,
+      "tones": 7,
+      "blur": 1.2,
+      "speckle": 16,
+      "simplify": 5.0
+    }
+  }
+}

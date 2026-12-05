@@ -113,7 +113,19 @@ void lights(const PoseBrush& p, const Profile& f, Color tint, bool active_lure) 
 
 bool luminous(Species species) noexcept { return species != Species::player && profile(species).lights != 0; }
 
-void draw_creature(const Agent& fish, float time, Color tint, float opacity, float scale, bool glow_only) {
+void draw_creature(const Agent& fish, float time, Color tint, float opacity, float scale, bool glow_only,
+                   float shade, Paint paint, float recolor) {
+    if (const auto& art = creature_art(); art.has(fish.species)) {
+        ArtStyle style;
+        style.paint = glow_only ? Paint::emissive : paint;
+        style.color = tint;
+        style.recolor = recolor;
+        style.shade = shade;
+        style.opacity = opacity;
+        style.scale = scale;
+        art.draw(fish, time, style);
+        return;
+    }
     const auto& f = profile(fish.species);
     const float speed = std::min(1.0F, static_cast<float>(std::sqrt(length_squared(fish.velocity))) / 230.0F);
     const float phase = time * 6.3F + (fish.id % 41) * .67F;
@@ -128,9 +140,11 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
         return;
     }
     constexpr Color ink{7, 14, 31, 255};
-    const Color upper = ColorLerp(tint, ink, .16F);
-    const Color lower = ColorLerp(tint, ink, .47F);
-    const Color trim = ColorLerp(tint, ink, .32F);
+    // Deep water turns bodies into dark silhouettes; lights and teeth keep the species tint.
+    const Color body = ColorLerp(tint, Color{12, 24, 36, 255}, .86F * shade);
+    const Color upper = ColorLerp(body, ink, .16F);
+    const Color lower = ColorLerp(body, ink, .47F);
+    const Color trim = ColorLerp(body, ink, .32F);
 
     if (f.tail > 0) {
         const auto root = p.at(-f.back * .72F, 0);
@@ -198,12 +212,25 @@ void draw_creature(const Agent& fish, float time, Color tint, float opacity, flo
                        p.at(x + .09F, .13F - .03F * i), tint);
             }
         }
-        if (f.form != Form::jelly) {
+        if (f.form != Form::jelly && shade < .5F) {
             p.dot(f.front * .60F, -.16F, .135F, ink);
             p.dot(f.front * .64F, -.19F, .051F, RAYWHITE);
+        } else if (f.form != Form::jelly) {
+            p.dot(f.front * .60F, -.16F, .075F, ink);
         }
         if (p.size >= 8.0F) lights(p, f, tint, active_lure);
     }
+}
+
+Vector2 creature_eye(const Agent& fish) {
+    if (const auto eye = creature_art().eye(fish)) return *eye;
+    const auto& f = profile(fish.species);
+    if (f.form == Form::jelly) return {fish.position.x, fish.position.y};
+    const bool upright = f.form == Form::octopus;
+    const Vec2 down = upright ? Vec2{0, 1} : Vec2{-fish.facing.y, fish.facing.x} * (fish.facing.x < 0 ? -1.0F : 1.0F);
+    const Vec2 forward = upright ? Vec2{1, 0} : fish.facing;
+    const PoseBrush p{{fish.position.x, fish.position.y}, forward, down, fish.body_size, 1};
+    return p.at(f.front * .60F, -.16F);
 }
 
 void draw_relation(const Agent& fish, FoodRelation relation, float time, float opacity) {

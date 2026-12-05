@@ -24,6 +24,14 @@ namespace abyss {
 void draw_landmarks(const World& world, Rectangle view, float time);
 
 /**
+ * @brief Paint the emissive parts of hotspots (vent mouths and their rising bubbles) into the light layer.
+ * @param world Snapshot providing hotspots.
+ * @param view  Camera-space rectangle currently visible.
+ * @param time  Session seconds matching draw_landmarks() motion.
+ */
+void draw_landmark_glow(const World& world, Rectangle view, float time);
+
+/**
  * @brief Pin an on-edge marker toward the nearest off-screen hotspot with its fill percentage.
  *
  * Only sites fully outside the current view compete; the closest to the school

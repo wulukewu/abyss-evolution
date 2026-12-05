@@ -99,7 +99,7 @@ if(ABYSS_BUILD_GAME)
         enable_language(ASM)
     endif()
     include(cmake/EmbedAssets.cmake)
-    add_executable(abyss src/main.cpp src/renderer.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
+    add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/creature_art.cpp src/prop_art.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
         src/feedback.cpp src/audio.cpp src/demo.cpp "${embedded_source}")
     if(WIN32)
         target_sources(abyss PRIVATE cmake/abyss.manifest src/embedded_resource.cpp)
