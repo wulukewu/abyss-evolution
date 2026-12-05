@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include "profiling.hpp"
@@ -25,7 +26,8 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
             spot.center.x - spot.radius < 0 || spot.center.x + spot.radius > world_.size.x ||
             spot.center.y - spot.radius < 0 || spot.center.y + spot.radius > world_.size.y ||
             zone_at(world_.depth_at({spot.center.x, spot.center.y - spot.radius})) != spot.zone ||
-            zone_at(world_.depth_at({spot.center.x, spot.center.y + spot.radius})) != spot.zone) {
+            zone_at(world_.depth_at({spot.center.x, spot.center.y + spot.radius})) != spot.zone ||
+            (world_.basin && !inside_basin(world_, spot.center, spot.radius))) {
             throw std::invalid_argument("Invalid hotspot");
         }
     }
@@ -137,6 +139,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     Vec2 target = input.target && is_finite(*input.target) ? *input.target : center;
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
+    if (world_.basin) target = confine_to_basin(world_, target, 40.0F);
 
     // While frenzied, sprinting engages on demand and costs no stamina.
     const bool free_sprint = frenzy_ticks_ != 0;

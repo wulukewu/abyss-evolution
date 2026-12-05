@@ -357,6 +357,9 @@ struct World {
     std::optional<Vec2> nursery;        ///< Safe birth anchor; absent disables refuge rules.
     std::vector<Hotspot> hotspots{};    ///< Resource sites laid out deterministically per seed.
     std::vector<InkCloud> ink{};        ///< Active squid ink clouds.
+    /// Normal-play ocean shape: irregular walls narrowing into the abyss and an uneven floor
+    /// (abyss/basin.hpp). False keeps the plain rectangle used by test arenas.
+    bool basin = false;
     /**
      * @brief Convert a world position to its fractional depth used by zone lookups.
      * @param position Any point; only y is consulted.

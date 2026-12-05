@@ -12,7 +12,7 @@ find_package(Threads REQUIRED)
 add_library(abyss_core STATIC
     src/simulation.cpp src/boids.cpp src/ocean.cpp src/steering.cpp src/geometry.cpp src/combat.cpp
     src/evolution.cpp src/progress.cpp src/resources.cpp src/state.cpp src/thread_pool.cpp src/portable_math.cpp
-    src/hunting.cpp)
+    src/hunting.cpp src/basin.cpp)
 target_link_libraries(abyss_core PRIVATE Threads::Threads)
 target_include_directories(abyss_core PUBLIC include)
 target_compile_features(abyss_core PUBLIC cxx_std_20)
@@ -41,7 +41,7 @@ if(BUILD_TESTING)
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
-                                hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
+                                ocean_basin hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
                                 feeding_stamina frenzy_lifecycle frenzy_defense burst_trait)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)
@@ -99,7 +99,7 @@ if(ABYSS_BUILD_GAME)
         enable_language(ASM)
     endif()
     include(cmake/EmbedAssets.cmake)
-    add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/creature_art.cpp src/prop_art.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
+    add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/creature_art.cpp src/prop_art.cpp src/terrain.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
         src/feedback.cpp src/audio.cpp src/demo.cpp "${embedded_source}")
     if(WIN32)
         target_sources(abyss PRIVATE cmake/abyss.manifest src/embedded_resource.cpp)

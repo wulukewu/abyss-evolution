@@ -3,6 +3,7 @@
 #include "creatures.hpp"
 #include "landmarks.hpp"
 #include "prop_art.hpp"
+#include "terrain.hpp"
 
 #include <rlgl.h>
 
@@ -226,7 +227,7 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
     // A faint memory of daylight still reaches the deep (as in the target art).
     const float shafts = std::max(surface * .8F, .42F * smooth(.52F, .66F, depth));
     if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
-    draw_backdrop(view, depth, size);
+    if (!draw_terrain_backdrop(world, view, size)) draw_backdrop(view, depth, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
         constexpr Color halo{53, 123, 138, 255};
@@ -262,6 +263,8 @@ void draw_boundaries(const World& world, Rectangle view, const WaterLight& light
     if (right > world.size.x) DrawRectangleRec({world.size.x, view.y, right - world.size.x, view.height}, outside);
     if (view.y < 0) DrawRectangleRec({view.x, view.y, view.width, -view.y}, outside);
     if (bottom > world.size.y) DrawRectangleRec({view.x, world.size.y, view.width, bottom - world.size.y}, outside);
+    // The basin draws its own rock walls and floor; the flat floor fringe is for rectangle worlds.
+    if (draw_terrain(world, view, TerrainLight{light.center, light.darkness, light.range}, time)) return;
     if (bottom < world.size.y - 140) return;
     const int start = std::max(0, static_cast<int>(view.x / 77) - 1);
     for (int i = start; i * 77.0F < std::min(world.size.x, right + 77); ++i) {

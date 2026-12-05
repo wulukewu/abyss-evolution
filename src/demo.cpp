@@ -1,5 +1,7 @@
 #include "demo.hpp"
 
+#include "abyss/basin.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -124,8 +126,9 @@ void DemoRun::add_fish(Simulation& run) {
     for (int i = -2; i <= 2 && run.population_ < Simulation::player_limit &&
          run.world_.agents.size() < run.execution_.population_limit &&
          run.next_id_ <= std::numeric_limits<AgentId>::max(); ++i) {
-        const Vec2 position{std::clamp(center.x - spacing, 0.0F, run.world_.size.x),
-                            std::clamp(center.y + i * spacing, 0.0F, run.world_.size.y)};
+        Vec2 position{std::clamp(center.x - spacing, 0.0F, run.world_.size.x),
+                      std::clamp(center.y + i * spacing, 0.0F, run.world_.size.y)};
+        if (run.world_.basin) position = confine_to_basin(run.world_, position, run.body_size_);
         run.world_.agents.push_back({static_cast<AgentId>(run.next_id_++), Species::player,
                                     position, {}, run.body_size_});
         ++run.population_;
@@ -138,6 +141,7 @@ void DemoRun::move_school(Simulation& run, Vec2 center) {
     for (auto& fish : run.world_.agents) {
         if (!fish.player()) continue;
         fish.position = fish.position + offset;
+        if (run.world_.basin) fish.position = confine_to_basin(run.world_, fish.position, run.body_size_);
         fish.velocity = {};
     }
 }

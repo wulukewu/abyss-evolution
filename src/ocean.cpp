@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include <algorithm>
@@ -68,7 +69,7 @@ float sample(std::mt19937& random) {
     return static_cast<float>(random() >> 8) * 0x1p-24F;
 }
 
-std::vector<Hotspot> make_hotspots(unsigned seed) {
+std::vector<Hotspot> make_hotspots(const World& world, unsigned seed) {
     // Independent from the ecology draws, so layout generation cannot change their order.
     std::mt19937 layout(seed ^ 0xba7e501u);
     std::vector<Hotspot> sites;
@@ -76,9 +77,16 @@ std::vector<Hotspot> make_hotspots(unsigned seed) {
     for (const auto zone : bands) {
         const auto& band = zones[static_cast<std::size_t>(zone)];
         for (unsigned i = 0; i < sites_per_zone; ++i) {
-            const float x = ocean_size.x * (i * .25F + .075F + .09F * sample(layout));
+            const float across = i * .25F + .075F + .09F * sample(layout);
             const float y = ocean_size.y * interpolate(band.top, band.bottom, .24F + .52F * sample(layout));
             const float radius = 540.0F + 140.0F * sample(layout);
+            // Spread the sites across the open water at their depth; walls narrow downward, so the
+            // tighter span (at the bottom of the disc) bounds the placement.
+            const auto top = basin_span(world, y - radius);
+            const auto bottom = basin_span(world, y + radius);
+            const float left = std::max(top.left, bottom.left) + radius;
+            const float right = std::min(top.right, bottom.right) - radius;
+            const float x = left + (right - left) * ((across - .075F) / .84F);
             // One reef follows the opening eastward route without moving the nursery.
             const bool first_reef = zone == Zone::sunlight && i == 0;
             sites.push_back({first_reef ? Vec2{2200.0F + (x - 2400.0F) * .10F, 1020.0F + (y - 2000.0F) * .07F}
@@ -119,7 +127,8 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
                                    {2, Species::player, {1160, 461}},
                                    {3, Species::player, {1160, 419}}},
                        {}, true, 0.0F, nursery}, seed, execution) {
-    world_.hotspots = make_hotspots(seed);
+    world_.basin = true;
+    world_.hotspots = make_hotspots(world_, seed);
     std::mt19937 site_random(seed ^ 0x0cea4u);
     std::mt19937 food_random(seed ^ 0xf00dc3u);
     for (auto species : replenishable) {
@@ -170,8 +179,12 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
 
 Vec2 Simulation::sample_in(Zone zone) {
     const auto& band = zone_parameters(zone);
-    return {world_.size.x * interpolate(0.02F, 0.98F, sample(random_)),
-            world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)))};
+    const float across = interpolate(0.02F, 0.98F, sample(random_));
+    const float y = world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)));
+    if (!world_.basin) return {world_.size.x * across, y};
+    // Same draws as the rectangle: spread across the open water at that depth, above the floor.
+    const auto span = basin_span(world_, y);
+    return confine_to_basin(world_, {span.left + (span.right - span.left) * across, y}, 60.0F);
 }
 
 Vec2 Simulation::sample_hotspot(std::size_t index, float radius_fraction) {
@@ -207,6 +220,7 @@ void Simulation::add_wild(Species species, Vec2 position, float direction, std::
     const auto& band = zone_parameters(parameters.habitat);
     position.x = std::clamp(position.x, 0.0F, world_.size.x);
     position.y = std::clamp(position.y, world_.size.y * band.top, world_.size.y * (band.bottom - 0.001F));
+    if (world_.basin) position = confine_to_basin(world_, position, parameters.size);
     const auto rotation = portable_math::sin_cos(direction);
     const Vec2 heading{static_cast<float>(rotation.cos), static_cast<float>(rotation.sin)};
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
