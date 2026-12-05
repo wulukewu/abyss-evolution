@@ -31,15 +31,31 @@
     }
   },
   "trace": {
-    "_comment": "Per-species full-level overrides: width, speckle, color_precision, layer_difference, max_colors, simplify, pre_tones/pre_blur (smooth before tracing), min_area (drop tiny shapes), warm_glow (flag yellow-orange shapes as light organs).",
+    "_comment": "Per-species full-level overrides of FULL_DEFAULTS in tools/art/trace.py: width, speckle, color_precision, layer_difference, max_colors, simplify, flatten, pre_tones/pre_blur (smooth before tracing), min_area (drop tiny shapes), warm_glow (flag yellow-orange shapes as light organs). Spotted or tentacled species use coarser settings to stay near 6000 triangles.",
     "jellyfish": {
-      "width": 300,
-      "speckle": 5,
-      "pre_tones": 12,
-      "pre_blur": 1.0
+      "width": 600,
+      "speckle": 12,
+      "pre_tones": 10,
+      "pre_blur": 2.0,
+      "simplify": 2.5,
+      "flatten": 0.8
     },
     "angler": {
       "warm_glow": true
+    },
+    "puffer": {
+      "width": 840,
+      "speckle": 20,
+      "simplify": 2.0,
+      "flatten": 0.6,
+      "layer_difference": 32
+    },
+    "octopus": {
+      "width": 820,
+      "speckle": 24,
+      "simplify": 2.0,
+      "flatten": 0.6,
+      "layer_difference": 32
     }
   },
   "lite": {
