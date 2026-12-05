@@ -6,13 +6,13 @@
 
 ## 怎麼玩
 
-- 按 **Start game** 或 **Enter**。主選單的 **How to play** 提供四格玩法說明及 **Species atlas**，**Credits** 列出素材來源與授權。移動滑鼠指揮魚群；**按住左鍵或 Space 衝刺**。平常耗盡後，兩者都放開再按才能重新衝刺；咬中黃圈獵物時造成三倍傷害（狂熱時四倍）。**按住右鍵散開，或用 Tab 切換散開／收攏**。散開擴大覓食範圍，卻容易被獵群盯上。頂部狀態列不攔截滑鼠。
+- 按 **Start game** 或 **Enter**。主選單的 **How to play** 提供四格玩法說明及 **Species atlas**，**Credits** 列出素材來源與授權。移動滑鼠指揮魚群；**按住左鍵或 Space 衝刺**。平常耗盡後，兩者都放開再按才能重新衝刺；咬中黃圈獵物時造成三倍傷害（狂熱時四倍）。**按住右鍵散開，或用 Tab 切換散開／收攏**。散開擴大覓食範圍，卻容易被獵群盯上。頂部狀態列不攔截滑鼠。每個工作階段的第一局會在畫面下方依序淡入簡短提示（移動、進食、衝刺、成長、新海域、最終 Leviathan 方向）；`--no-hints` 關閉，`--demo-mode` 預設不顯示（加 `--hints` 可強制開啟）。達到 Lv 6 後，Leviathan 離開畫面時邊緣會出現箭頭與距離。
 - 掠食者蓄力時會縮身、發亮，紅色虛線指出撲擊方向。游離虛線或衝刺閃避，大型掠食者一次可能吃掉多隻。海藻林能遮蔽魚群但會減速；水母刺會讓個體短暫麻痺。粉紫光點可能是鮟鱇誘餌；魷魚墨雲會遮蔽視線，深海章魚能躲在熱泉旁。
 - 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚可吞、會逃跑（淡綠、無外圈）；**超過 80%、未達 160%** 的魚要合力咬（黃圈）；**160% 以上**咬不動（紅圈）。正在追你的掠食者會脈動發紅光，畫外接近的危險魚會在邊緣顯示箭頭。魚群會反咬靠近且體型允許的掠食者。掠食者吃掉一隻魚後會離開約三秒，開局前 12 秒避開出生點一帶。
 - 攝食填充 **Next fish** 繁殖條。填滿會自動生一隻魚並清空；30 隻滿編時保留滿格，遭掠食造成空缺後可補一隻。魚群不會餓死；太小的食物仍能累積繁殖進度，但提供的升級成長較少。
 - 每兩秒內接著攝食可維持 **Combo**；連擊提高成長倍率（最高 `1.5` 倍），也提高每口回復的體力。連吃 15 口觸發 **Frenzy**：衝刺免費、咬擊更強，黃色掠食者會避開且咬不死你，紅色仍致命。沿淡色邊緣標記可尋找珊瑚礁、海藻林或熱泉。
 - 升級會放大整群魚、解鎖可吞的物種。選卡用輪廓圖示列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）。巨獸發光、吼叫並震動畫面時，衝刺離開撲擊路徑；撲空時可以反擊。勝利結算時間、最大族群、損失、最終等級、擊殺數及選過的特質，按 **Continue** 或 **Enter** 繼續探索；魚群全滅則本局結束。
-- **M** 開關音樂與音效，重開本局保留設定。**Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
+- **M** 開關音樂與音效，重開本局保留設定。左上角的暫停鈕（滑鼠懸停顯示 Esc）或 **Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
 
 可調整視窗大小或從主選單切換全螢幕。遊戲依畫面緩衝區（framebuffer）的原生像素繪製，海洋視野依長寬比調整，頂部一列顯示魚群、成長、繁殖、體力、深度與有效連擊。`--quick-start` 跳過主選單，`--seed=73` 指定正式開局種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。`--dev-info` 可在啟動時開啟開發者資訊，`--no-audio` 跳過音訊裝置。重開保留後端、工作者及種子；`--help` 顯示參數。
 
@@ -72,7 +72,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **60 項測試**：48 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **61 項測試**：49 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
 
 ```sh
 cmake --preset headless-release
@@ -136,7 +136,7 @@ ctest --preset desktop-debug --output-on-failure
 ## 專案結構與文件
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
-- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
+- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`（打擊感由標頭 `hit_feel.hpp`、程序合成音效由 `synth.hpp` 提供）：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
 - `tests/simulation_test.cpp`：48 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線、四組天真玩家策略與閃避。`tests/optimization_test.cpp`：網格、等價、工作池與途中切換後端測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透；`tests/linux_demo.sh`：展示模式的場景、快捷鍵與後端切換。
 - `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)

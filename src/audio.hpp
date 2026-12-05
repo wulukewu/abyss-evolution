@@ -7,12 +7,20 @@
 
 #include "abyss/simulation.hpp"
 
+#include "synth.hpp"
+
 #include <raylib.h>
+
+#include <array>
 
 namespace abyss {
 
 /// One-shot sound effects available during play; order matches the loaded effect table.
-enum class SoundCue { meal, lost, evolved, roar, sprint, birth, victory, extinct };
+enum class SoundCue {
+    meal, lost, evolved, roar, sprint, birth, victory, extinct,
+    // Procedurally synthesised cues (see synth.hpp); they follow the embedded clips in the table.
+    team_bite, predator_bite, frenzy_start, frenzy_end, level_up, leviathan_hit, leviathan_lunge
+};
 
 /**
  * @brief Owns the raylib audio device plus embedded music streams and effect clips.
@@ -42,6 +50,11 @@ public:
      */
     void play(SoundCue cue);
     /**
+     * @brief Play one rising-pitch combo tick; pitch follows the combo depth.
+     * @param depth Current feeding combo (>= 2 to be audible); clamped to the available pitch steps.
+     */
+    void play_combo(unsigned depth);
+    /**
      * @brief Advance music crossfades and stream decoding for this frame.
      * @param run     Current simulation providing school centre, zone and boss proximity.
      * @param seconds Frame delta in seconds used for gain ramps.
@@ -57,11 +70,13 @@ public:
 private:
     std::array<Music, 4> music_{}; ///< Zone ambients plus the boss battle loop (index order per track table).
     std::array<float, 4> gains_{}; ///< Per-track crossfade gains maintained by update().
-    std::array<Sound, 8> sounds_{}; ///< Loaded one-shots index-aligned with SoundCue.
+    std::array<Sound, 15> sounds_{}; ///< Loaded one-shots index-aligned with SoundCue.
+    std::array<Sound, synth::combo_steps> combo_{}; ///< Synthesised combo ticks, one pitch per step.
+    std::array<float, 15> cooldown_{}; ///< Remaining seconds gating repeats of each cue (rate limiting).
+    float combo_cooldown_ = 0;        ///< Remaining seconds before another combo tick may play.
     bool ready_ = false;      ///< True after successful device init and asset loads.
     bool muted_ = false;      ///< User mute selection persisted across restarts within a process run.
     bool near_boss_ = false;  ///< Latched boss-proximity state selecting the battle track.
-    float meal_cooldown_ = 0; ///< Remaining seconds gating repeated meal pops.
 };
 
 }  // namespace abyss
