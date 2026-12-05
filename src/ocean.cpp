@@ -99,7 +99,7 @@ std::vector<Hotspot> make_hotspots(const World& world, unsigned seed) {
         const auto& band = zones[static_cast<std::size_t>(zone)];
         for (unsigned i = 0; i < sites_per_zone; ++i) {
             const float across = i * .25F + .075F + .09F * sample(layout);
-            // In the basin the deep sites sit above the canyon mouth (74% depth), wholly in midnight water.
+            // In the basin the deep sites sit above the canyon mouth (76% depth), wholly in midnight water.
             const bool upper_midnight = world.basin && zone == Zone::midnight;
             const float y = ocean_size.y * (upper_midnight ? interpolate(.648F, .692F, sample(layout))
                                                            : interpolate(band.top, band.bottom, .24F + .52F * sample(layout)));

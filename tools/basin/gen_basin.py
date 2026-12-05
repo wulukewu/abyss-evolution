@@ -7,12 +7,12 @@ arrays over the ones in src/basin.cpp. The last line reports width and floor che
 """
 import numpy as np
 rng=np.random.default_rng(20261206)
-# Upper basin: walls close in through the twilight zone into a canyon mouth at 74% depth.
-L=[(.00,.000),(.05,.003),(.12,.011),(.20,.021),(.27,.038),(.34,.049),(.42,.072),(.50,.084),(.57,.109),(.64,.128),(.70,.200),(.74,.300)]
-R=[(.00,1.00),(.06,.996),(.13,.986),(.19,.979),(.26,.963),(.33,.955),(.40,.931),(.47,.921),(.55,.896),(.62,.872),(.68,.800),(.74,.700)]
+# Upper basin: walls close in through the twilight zone and slope into a canyon mouth at 76% depth.
+L=[(.00,.000),(.05,.003),(.12,.011),(.20,.021),(.27,.038),(.34,.049),(.42,.072),(.50,.084),(.57,.109),(.62,.130),(.66,.165),(.70,.215),(.74,.270),(.76,.300)]
+R=[(.00,1.00),(.06,.996),(.13,.986),(.19,.979),(.26,.963),(.33,.955),(.40,.931),(.47,.921),(.55,.896),(.62,.872),(.66,.835),(.70,.785),(.74,.730),(.76,.700)]
 # Abyss canyon below the mouth: centre and half width (x fractions) per depth; it winds left,
 # right and back so reaching the Leviathan's arena at the bottom takes a real descent.
-C=[(.74,.500,.200),(.80,.480,.120),(.86,.330,.120),(.91,.600,.140),(.94,.470,.125),(.97,.455,.115),(1.0,.450,.110)]
+C=[(.76,.500,.200),(.80,.490,.150),(.85,.320,.165),(.905,.640,.200),(.94,.430,.175),(.97,.465,.130),(1.0,.460,.115)]
 def interp(t,k): return np.interp(t,[a for a,*_ in k],[b for _,b,*_ in k])
 def fractal(n,amps,cells):
     out=np.zeros(n)
@@ -24,8 +24,14 @@ def fractal(n,amps,cells):
     return out
 n=161
 d=np.linspace(0,1,n)
-canyon=d>=.74
-cx=np.interp(d,[a for a,_,_ in C],[b for _,b,_ in C]); hw=np.interp(d,[a for a,_,_ in C],[c for _,_,c in C])
+canyon=d>=.76
+def eased(t,keys,vals):
+    """Smoothstep between knots: zero slope at each knot, so canyon bends are rounded."""
+    keys=np.asarray(keys); vals=np.asarray(vals)
+    i=np.clip(np.searchsorted(keys,t,side='right')-1,0,len(keys)-2)
+    f=np.clip((t-keys[i])/(keys[i+1]-keys[i]),0,1); f=f*f*(3-2*f)
+    return vals[i]+(vals[i+1]-vals[i])*f
+cx=eased(d,[a for a,_,_ in C],[b for _,b,_ in C]); hw=eased(d,[a for a,_,_ in C],[c for _,_,c in C])
 lw=np.where(canyon,cx-hw,interp(d,L)); rw=np.where(canyon,cx+hw,interp(d,R))
 # Irregularity grows with depth (gentle cliffs near the surface) and stays modest in the canyon.
 grow=np.where(canyon,.55,.35+.65*np.clip(d/.6,0,1))

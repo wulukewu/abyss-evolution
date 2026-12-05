@@ -807,7 +807,8 @@ void ocean_basin() {
         require(span.right - span.left > world.size.x * .18F, "Open water never pinches shut");
     }
     const auto abyss = basin_span(world, world.size.y * .95F);
-    require(abyss.right - abyss.left < world.size.x * .32F, "The walls funnel into a narrow abyss");
+    const auto lair_floor = basin_span(world, world.size.y * .98F);
+    require(lair_floor.right - lair_floor.left < world.size.x * .30F, "The walls funnel into a narrow abyss");
     const auto& boss = *std::ranges::find(world.agents, Species::leviathan, &Agent::species);
     require(inside_basin(world, boss.position) && boss.position.x > abyss.left && boss.position.x < abyss.right,
             "The Leviathan's lair lies inside the abyss");
