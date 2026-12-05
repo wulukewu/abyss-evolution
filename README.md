@@ -72,7 +72,7 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **60 項測試**：48 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
+`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **61 項測試**：49 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
 
 ```sh
 cmake --preset headless-release
@@ -136,7 +136,7 @@ ctest --preset desktop-debug --output-on-failure
 ## 專案結構與文件
 
 - `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
-- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
+- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`（打擊感由標頭 `hit_feel.hpp`、程序合成音效由 `synth.hpp` 提供）：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
 - `tests/simulation_test.cpp`：48 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線、四組天真玩家策略與閃避。`tests/optimization_test.cpp`：網格、等價、工作池與途中切換後端測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透；`tests/linux_demo.sh`：展示模式的場景、快捷鍵與後端切換。
 - `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)

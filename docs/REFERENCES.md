@@ -84,6 +84,8 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 | 勝利 | [Win Jingle](https://opengameart.org/content/win-jingle)／Fupi | CC0 1.0 | `win.ogg`，未修改 |
 | 滅絕 | [Lose Game Short Music Clip](https://opengameart.org/content/lose-game-short-music-clip)／Robin Lamb | CC0 1.0 | `lose.ogg`，未修改 |
 
+打擊感音效（群體咬擊、掠食者咬擊、狂熱開始與結束、連擊音階、升級、巨獸衝刺與命中）由 `src/synth.hpp` 在啟動時以程式合成（正弦掃頻、衰減包絡、低通雜訊），不含任何外部素材，因此沒有額外授權；波形與頻譜由 `tests/synth_test.cpp` 檢查有限值、峰值與確定性。
+
 音檔均位於 `assets/audio/`。單獨取得執行檔時，可用 `abyss --font-license` 離線查看完整字型授權。Dark Fog 的完整署名：
 
 > "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
