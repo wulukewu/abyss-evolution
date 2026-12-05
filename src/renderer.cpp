@@ -19,7 +19,7 @@ constexpr Color sea_twilight{18, 39, 72, 255};
 constexpr Color sea_midnight{10, 26, 38, 255};
 constexpr Color plankton{249, 218, 144, 255};
 constexpr Color frenzy_light{255, 182, 91, 255};
-constexpr Color violet = interface_violet;
+constexpr Color violet = ui_palette::accent;
 constexpr std::array species_tints{
     school_light, prey_light, Color{202, 156, 114, 255}, Color{205, 177, 111, 255},
     Color{229, 142, 135, 255}, Color{103, 209, 220, 255}, Color{208, 164, 245, 255},
@@ -618,7 +618,7 @@ constexpr float hud_text_size = 15;
 constexpr float hud_spacing = .7F;
 
 void draw_hud_text(const UiFont& font, const char* label, float x, float y, Color color) {
-    const Color outline{3, 9, 19, static_cast<unsigned char>(color.a * .86F)};
+    const Color outline{2, 8, 12, static_cast<unsigned char>(color.a * .86F)};
     for (const Vector2 offset : {Vector2{-1, 0}, Vector2{1, 0}, Vector2{0, -1}, Vector2{0, 1}}) {
         font.text(label, x + offset.x, y + offset.y, hud_text_size, outline, hud_spacing);
     }
@@ -639,19 +639,19 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
     };
     const std::array items{
         Status{TextFormat("SCHOOL %zu/%zu", run.population(), Simulation::player_limit),
-               ColorLerp(school_light, danger_light, pulse.lost)},
+               ColorLerp(ui_palette::mint, ui_palette::ember, pulse.lost)},
         Status{TextFormat("LEVEL %u", run.level()), violet, growth > 0 ? run.growth() / growth : 1, violet},
         Status{run.population() == Simulation::player_limit ? "NEXT FISH / FULL" : "NEXT FISH", interface_text,
-               run.breeding() / Simulation::breeding_goal, ColorLerp(school_light, WHITE, pulse.meal)},
-        Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? school_light : interface_text,
-               state.stamina_fill, ColorLerp(Color{116, 206, 244, 255}, WHITE, pulse.meal * .72F)},
-        Status{run.frenzied() ? "FRENZY" : "", frenzy_light,
+               run.breeding() / Simulation::breeding_goal, ColorLerp(ui_palette::mint, ui_palette::text, pulse.meal)},
+        Status{run.sprinting() ? "SPRINTING" : "STAMINA", run.sprinting() ? ui_palette::mint : interface_text,
+               state.stamina_fill, ColorLerp(ui_palette::cool, ui_palette::text, pulse.meal * .72F)},
+        Status{run.frenzied() ? "FRENZY" : "", ui_palette::gold,
                static_cast<float>(run.frenzy()) / (Simulation::frenzy_max + run.effects().frenzy_bonus),
-               frenzy_light},
+               ui_palette::gold},
         Status{TextFormat("%s ZONE %.0f%%", zone_label, depth * 100), interface_text},
-        Status{run.feeding_combo() > 1 ? TextFormat("COMBO x%.1f", run.growth_multiplier()) : "", violet},
-        Status{run.spread() > 0 ? "SPREAD" : "", {130, 224, 237, 255}},
-        Status{in_kelp ? "KELP COVER" : "", {148, 233, 177, 255}},
+        Status{run.feeding_combo() > 1 ? TextFormat("COMBO x%.1f", run.growth_multiplier()) : "", ui_palette::gold},
+        Status{run.spread() > 0 ? "SPREAD" : "", ui_palette::cool},
+        Status{in_kelp ? "KELP COVER" : "", ui_palette::mint},
     };
     const auto text_width = [&](const char* label) { return font.width(label, hud_text_size, hud_spacing); };
     const float birth_space = text_width("+1") + meter_gap;
@@ -670,7 +670,7 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
         draw_hud_text(font, item.label, x, 0, item.color);
         x += text_width(item.label);
         if (i == 0) {
-            if (pulse.birth > 0) draw_hud_text(font, "+1", x + meter_gap, 0, Fade(school_light, pulse.birth));
+            if (pulse.birth > 0) draw_hud_text(font, "+1", x + meter_gap, 0, Fade(ui_palette::mint, pulse.birth));
             x += birth_space;
         }
         if (item.meter.a) {
@@ -689,8 +689,8 @@ void draw_overlay(const UiFont& font, const char* title, const char* detail) {
 }
 
 void draw_victory(const UiFont& font, const Simulation& run) {
-    draw_panel({194, 105, 572, 395}, interface_panel, interface_violet);
-    font.text("VICTORY  /  RUN SUMMARY", 218, 126, 14, interface_violet);
+    draw_panel({194, 105, 572, 395}, interface_panel, ui_palette::mint);
+    font.text("VICTORY  /  RUN SUMMARY", 218, 126, 14, ui_palette::mint);
     font.text("Leviathan defeated", 218, 149, 39);
     const auto& statistics = run.statistics();
     const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
@@ -706,7 +706,7 @@ void draw_victory(const UiFont& font, const Simulation& run) {
     number(0, 1, "FINAL LEVEL", TextFormat("%u", run.level()));
     number(1, 1, "SURVIVORS", TextFormat("%zu", run.population()));
     number(2, 1, "PREY KILLED", TextFormat("%llu", static_cast<unsigned long long>(statistics.kills)));
-    font.text("TRAITS CHOSEN", 218, 334, 13, interface_violet);
+    font.text("TRAITS CHOSEN", 218, 334, 13, violet);
     if (statistics.upgrades.empty()) font.text("None chosen this run", 218, 354, 16, interface_muted);
     for (std::size_t i = 0; i < statistics.upgrades.size(); ++i) {
         const float x = 218 + static_cast<float>(i % 3) * 180;
@@ -895,7 +895,7 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size)
     const bool recovering = boss.attack.phase == AttackPhase::recovery &&
                             boss.attack.ticks > Simulation::lunge_recovery;
     if (!charging && !recovering) return;
-    const Color accent = charging ? Color{255, 141, 91, 255} : swarm_light;
+    const Color accent = charging ? ui_palette::ember : ui_palette::gold;
     const char* title = charging ? "LEVIATHAN CHARGING" : "LEVIATHAN MISSED";
     const char* detail = charging ? "Dash out of the attack path" : "Counterattack while it recovers";
     const float x = size.x * .5F;
@@ -1002,8 +1002,8 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         draw_execution_info(font, run, state, frame.size);
         const float x = frame.size.x - 543;
         const float y = frame.size.y - 43;
-        draw_panel({x, y, 531, 33}, interface_panel, interface_violet);
-        font.text("DEMO", x + 12, y + 7, 16, interface_violet);
+        draw_panel({x, y, 531, 33});
+        font.text("DEMO", x + 12, y + 7, 16, violet);
         font.text("F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth", x + 82, y + 8, 14);
     }
 }

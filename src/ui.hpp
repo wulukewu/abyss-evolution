@@ -6,6 +6,7 @@
 #pragma once
 
 #include "abyss/simulation.hpp"
+#include "ui_palette.hpp"
 
 #include <raylib.h>
 
@@ -15,13 +16,13 @@ namespace abyss {
 inline constexpr int canvas_width = 960;
 inline constexpr int canvas_height = 600;
 /// Base ink color behind panels and page backgrounds.
-inline constexpr Color interface_ink{7, 15, 31, 255};
+inline constexpr Color interface_ink = ui_palette::ink;
 /// Default translucent panel fill.
-inline constexpr Color interface_panel{11, 24, 42, 245};
+inline constexpr Color interface_panel = ui_palette::panel;
 /// Primary readable text tone on dark surfaces.
-inline constexpr Color interface_text{232, 246, 248, 255};
+inline constexpr Color interface_text = ui_palette::text;
 /// Dimmed secondary text tone for labels and footnotes.
-inline constexpr Color interface_muted{159, 187, 203, 255};
+inline constexpr Color interface_muted = ui_palette::muted;
 /// Accent violet used for highlights, rings and evolution theming.
 inline constexpr Color interface_violet{186, 163, 255, 255};
 
@@ -119,7 +120,7 @@ struct UiLayout {
  * @param fill   Panel colour, default interface_panel.
  * @param rim    Outline colour, defaults to a muted steel blue.
  */
-void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = {49, 73, 96, 255});
+void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = ui_palette::edge);
 /**
  * @brief Horizontal meter (growth/breeding/stamina bars).
  * @param bounds Track rectangle in canvas space.
