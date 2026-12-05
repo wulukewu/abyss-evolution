@@ -2,6 +2,7 @@
 
 #include "creatures.hpp"
 #include "landmarks.hpp"
+#include "prop_art.hpp"
 
 #include <rlgl.h>
 
@@ -81,6 +82,62 @@ void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
     rlEnd();
 }
 
+struct BackdropLayer { float parallax, spacing, height; Color body, edge; };
+using Layer = BackdropLayer;
+
+/// Traced-prop version of the deep backdrop: a far ridge, three layers of rock pillars and seabed
+/// strips, fogged toward the water with distance. Returns false when the props are unavailable.
+template <std::size_t N>
+bool draw_traced_backdrop(Rectangle view, const std::array<Layer, N>& layers, float presence, float rise,
+                          Vector2 size) {
+    const auto& art = prop_art();
+    if (!art.has(Prop::pillar_a) || !art.has(Prop::seabed)) return false;
+    const float zoom = size.x / view.width;
+    if (art.has(Prop::far_ridge)) {
+        PropStyle ridge;
+        ridge.silhouette = true;
+        ridge.tint = {28, 70, 82, 255};
+        ridge.alpha = presence * .85F;
+        const float width = 1500, scroll = std::fmod(view.x * zoom * .05F, width);
+        for (float x = -scroll - width * .5F; x < size.x + width; x += width) {
+            art.draw(Prop::far_ridge, {x, size.y * (.86F - .10F * rise)}, width, ridge);
+        }
+    }
+    constexpr std::array pillars{Prop::pillar_a, Prop::pillar_c, Prop::pillar_b};
+    for (std::size_t l = 0; l < N; ++l) {
+        const auto& layer = layers[l];
+        PropStyle style;
+        style.alpha = presence;
+        // Far: flat fog silhouette. Mid: fogged colours. Near: dark, keeping only the lit edges.
+        style.silhouette = l == 0;
+        style.tint = l == 2 ? Color{4, 11, 17, 255} : layer.body;
+        style.tint_amount = l == 0 ? 1.0F : l == 1 ? .62F : .50F;
+        const float scroll = view.x * zoom * layer.parallax;
+        const int first = static_cast<int>(std::floor(scroll / layer.spacing)) - 1;
+        for (int i = first; i * layer.spacing - scroll < size.x + layer.spacing; ++i) {
+            const auto hash = static_cast<std::uint32_t>(i * 2654435761u ^ (l + 1) * 40503u);
+            if ((hash >> 3) % 5 == 0) continue;
+            const auto prop = pillars[(hash >> 9) % pillars.size()];
+            const float x = i * layer.spacing - scroll + static_cast<float>(hash % 120) - 60.0F;
+            float height = size.y * layer.height * rise * (.45F + static_cast<float>((hash >> 13) % 55) / 100.0F);
+            if (prop == Prop::pillar_b) height *= .55F;
+            style.mirror = (hash >> 21) & 1U;
+            art.draw(prop, {x, size.y + 6}, height / art.aspect(prop), style);
+        }
+        const float strip = 560.0F * (1 + .35F * l);
+        const float offset = std::fmod(scroll, strip);
+        for (float x = -offset; x < size.x + strip; x += strip) {
+            style.mirror = static_cast<int>((x + offset) / strip + l) % 2 == 1;
+            art.draw(Prop::seabed, {x + strip * .5F, size.y + 10}, strip * 1.04F, style);
+        }
+        const Color fog{18, 54, 64, 255};
+        DrawRectangleGradientV(0, static_cast<int>(size.y * .35F), static_cast<int>(size.x),
+                               static_cast<int>(size.y * .65F + 1), Fade(fog, 0),
+                               Fade(fog, presence * (l == 0 ? .50F : l == 1 ? .32F : .10F)));
+    }
+    return true;
+}
+
 /// Distant rock pillars in screen space: three parallax layers that rise into view
 /// as the school nears the floor, fading into fog (docs/ART_DIRECTION.md section 5).
 void draw_backdrop(Rectangle view, float depth, Vector2 size) {
@@ -88,13 +145,13 @@ void draw_backdrop(Rectangle view, float depth, Vector2 size) {
     if (presence <= 0) return;
     const float rise = .35F + .65F * smooth(.60F, .97F, depth);
     const float zoom = size.x / view.width;
-    struct Layer { float parallax, spacing, height; Color body, edge; };
     constexpr std::array layers{
         // Far layers sit close to the water colour; the nearest is a pure dark silhouette.
         Layer{.10F, 250, .92F, {22, 56, 68, 255}, {30, 70, 80, 255}},
         Layer{.22F, 360, .74F, {13, 36, 48, 255}, {20, 50, 60, 255}},
         Layer{.38F, 520, .52F, {4, 11, 17, 255}, {4, 11, 17, 255}},
     };
+    if (draw_traced_backdrop(view, layers, presence, rise, size)) return;
     for (std::size_t l = 0; l < layers.size(); ++l) {
         const auto& layer = layers[l];
         const Color body = Fade(layer.body, presence), edge = Fade(layer.edge, presence);
