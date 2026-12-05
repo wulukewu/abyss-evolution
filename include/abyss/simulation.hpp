@@ -478,9 +478,10 @@ public:
     static constexpr unsigned frenzy_threshold = 15;
     /// Frenzy duration in ticks granted when the mode first engages (about 5 s).
     static constexpr unsigned frenzy_duration = 300;
-    /// Extra Frenzy ticks granted by every meal eaten while already frenzied (about 0.5 s).
+    /// Ticks added to the Frenzy countdown by every meal eaten while already frenzied (about 0.5 s).
     static constexpr unsigned frenzy_extension = 30;
-    /// Ceiling of accumulated Frenzy time before trait bonuses, in ticks (about 8 s).
+    /// Ceiling on the remaining Frenzy countdown before trait bonuses, in ticks (about 8 s). Total duration is
+    /// unbounded while the school keeps feeding or biting larger creatures.
     static constexpr unsigned frenzy_max = 480;
     /// Base share of maximum stamina restored by one plankton or scrap meal, in percent.
     static constexpr unsigned feed_stamina_percent_base = 4;
@@ -770,7 +771,6 @@ private:
     unsigned feeding_combo_ = 0;
     std::uint64_t last_meal_tick_ = 0;
     unsigned frenzy_ticks_ = 0;
-    unsigned frenzy_budget_ = 0; ///< Remaining distance to the fixed expiry ceiling for this activation.
     unsigned level_ = 1;
     EvolutionEffects effects_;
     std::array<Upgrade, 3> offer_{};

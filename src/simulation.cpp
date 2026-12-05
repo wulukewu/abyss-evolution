@@ -118,9 +118,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     ++tick_;
     if (frenzy_ticks_ != 0) {
         // Frenzy outranks the combo window; its own expiry wipes the streak.
-        --frenzy_budget_;
         if (--frenzy_ticks_ == 0) {
-            frenzy_budget_ = 0;
             feeding_combo_ = 0;
             last_meal_tick_ = 0;
         }
