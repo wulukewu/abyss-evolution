@@ -128,16 +128,20 @@ number generator; all cross-creature decisions happen afterward on the main thre
 
 ## Performance experiment
 
-The headless `abyss_benchmark` tool compares the backends on fixed inputs. The chart below comes from the
-Phase 4 experiment: a synthetic, evenly spread population on an 8-vCPU Xeon E5-2660 v2 virtual machine (Ubuntu
-22.04, GCC 11.4, Release). At 5,000 creatures, Parallel with 8 workers measured about 21.2× faster than Brute
-and about 4.0× faster than sequential Grid, as medians of tick time. These numbers belong to that older
-rule set and machine; they are not a prediction of the current game's frame rate.
+The headless `abyss_benchmark` tool compares the backends on fixed inputs. The chart below is the older Phase 4
+experiment (synthetic, evenly spread population, 8-vCPU Xeon E5-2660 v2 virtual machine, GCC 11.4, Release) and is
+historical. The Phase 7 re-measurement of 2026-12-06 on the same VM and compiler (see
+[docs/PERFORMANCE.md](https://github.com/wulukewu/abyss-evolution/blob/main/docs/PERFORMANCE.md), section
+"目前版本重測", Traditional Chinese) gives the current numbers: on the official world of about 5,800 fish, sequential
+Grid measured about 5.5x faster than Brute and Parallel with 8 workers about 15.8x faster than Brute (2.9x faster
+than Grid), as medians of tick time. In the synthetic 5,000-creature case the Phase 7 gains are smaller
+(Parallel 8 workers 5.9x over Brute, Grid 1.19x) because Brute itself became much cheaper. These are single-VM,
+single-seed results and not a prediction of the game's frame rate.
 
 \htmlonly
 <figure class="ae-figure">
   <img src="population-speedup.svg" alt="Speedup of grid and parallel backends over brute force by population size" loading="lazy"/>
-  <figcaption>Population vs. speedup, Phase 4 synthetic workload. Source data and method:
+  <figcaption>Population vs. speedup, historical Phase 4 synthetic workload. Source data and method:
   <a href="https://github.com/wulukewu/abyss-evolution/blob/main/docs/delivery/PERFORMANCE.md">docs/delivery/PERFORMANCE.md</a> (Traditional Chinese).</figcaption>
 </figure>
 \endhtmlonly
