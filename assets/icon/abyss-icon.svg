@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Abyss: Evolution app icon. Flat-vector, bioluminescent style matching docs/ART_DIRECTION.md:
+     a mint school fish above a narrowing abyss, with the Leviathan's red eye deep below.
+     Source of truth; PNG/ICO sizes are rendered by tools/icon/render_icon.py. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f6470"/>
+      <stop offset="0.45" stop-color="#0f3346"/>
+      <stop offset="1" stop-color="#040b14"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7ff0c8" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#4fd9ad" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#4fd9ad" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="eye" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb08a" stop-opacity="1"/>
+      <stop offset="0.35" stop-color="#ff5a3c" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ff5a3c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shaft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bff5ea" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#bff5ea" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="224"/></clipPath>
+    <!-- One school fish facing right, origin at its centre: dark base, mid tone, light top edge. -->
+    <g id="fish">
+      <path d="M-128,-40 C-160,-70 -200,-112 -246,-128 C-232,-84 -214,-36 -196,0 C-214,36 -232,84 -246,128 C-200,112 -160,70 -128,40 Z" fill="#27a881"/>
+      <path d="M232,0 C172,-112 -28,-138 -140,-50 C-160,-20 -160,20 -140,50 C-28,138 172,112 232,0 Z" fill="#2fbf91"/>
+      <path d="M224,-8 C164,-104 -26,-124 -142,-52 C-36,-92 142,-84 224,-8 Z" fill="#9cf2d2"/>
+      <path d="M226,10 C162,98 -26,122 -142,54 C-40,84 132,78 226,10 Z" fill="#1f8f72"/>
+      <path d="M44,-96 L-46,-156 L-86,-86 Z" fill="#26a882"/>
+      <path d="M44,34 L-22,96 L78,58 Z" fill="#1f8f72"/>
+      <path d="M96,-62 C120,-20 120,22 96,64" fill="none" stroke="#1f8f72" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="150" cy="-22" r="24" fill="#082028"/>
+      <circle cx="158" cy="-30" r="8" fill="#e8fff8"/>
+    </g>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#sea)"/>
+    <!-- Light from the surface. -->
+    <path d="M250,-20 L360,-20 L250,700 L130,700 Z" fill="url(#shaft)"/>
+    <path d="M520,-20 L590,-20 L520,620 L440,620 Z" fill="url(#shaft)"/>
+    <path d="M760,-20 L840,-20 L800,560 L700,560 Z" fill="url(#shaft)"/>
+    <!-- The abyss: rock walls closing toward a narrow, dark gap. -->
+    <path d="M-10,640 C110,660 210,720 300,800 C352,846 400,910 430,1040 L-10,1040 Z" fill="#071722"/>
+    <path d="M-10,700 C90,716 170,770 240,840 C280,880 312,940 330,1040 L-10,1040 Z" fill="#030a11"/>
+    <path d="M1034,600 C900,628 800,700 720,790 C668,850 626,920 600,1040 L1034,1040 Z" fill="#071722"/>
+    <path d="M1034,680 C930,700 850,760 790,830 C746,884 714,950 700,1040 L1034,1040 Z" fill="#030a11"/>
+    <path d="M300,800 C352,846 400,910 430,1040" fill="none" stroke="#2f7f86" stroke-width="7" stroke-opacity="0.55"/>
+    <path d="M720,790 C668,850 626,920 600,1040" fill="none" stroke="#2f7f86" stroke-width="7" stroke-opacity="0.55"/>
+    <!-- The Leviathan's eye deep in the gap. -->
+    <circle cx="514" cy="952" r="54" fill="url(#eye)"/>
+    <circle cx="514" cy="952" r="11" fill="#ffd6c2"/>
+    <!-- The school: two small fish behind, the hero fish in front with its glow. -->
+    <use href="#fish" transform="translate(262,300) rotate(-14) scale(0.34)" opacity="0.75"/>
+    <use href="#fish" transform="translate(230,470) rotate(-8) scale(0.27)" opacity="0.6"/>
+    <circle cx="560" cy="452" r="330" fill="url(#glow)"/>
+    <use href="#fish" transform="translate(560,452) rotate(-12) scale(1.05)"/>
+    <!-- A few bubbles. -->
+    <circle cx="806" cy="300" r="14" fill="none" stroke="#bff5ea" stroke-opacity="0.6" stroke-width="5"/>
+    <circle cx="842" cy="236" r="9" fill="none" stroke="#bff5ea" stroke-opacity="0.5" stroke-width="4"/>
+    <circle cx="824" cy="186" r="6" fill="none" stroke="#bff5ea" stroke-opacity="0.4" stroke-width="3"/>
+  </g>
+</svg>
