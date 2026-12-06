@@ -13,15 +13,15 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
 | 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | ACCEPTED — PASS_WITH_LIMITS; owner authorizes proceeding, remaining polish deferred; latest personal Mac checks pending |
 | 6A–6C | Delivery preparation | Desktop Release, offline runtime, opt-in demo and recording reference, editable architecture/benchmark evidence | ACCEPTED — PASS_WITH_LIMITS; prototype checkpoint, latest detailed personal Mac verification pending |
-| 7 | Gameplay Redesign & Final Refinement | Owner-led design discussion, incremental implementation and playtest, revised regression/equivalence evidence | IN PROGRESS — 7A–7G implemented and merged to main (7D #10, 7E #9, 7F #15 with difficulty #17, 7G #22; Windows support #8). Owner played 7A, 7B, 7C, the Fun pass and the 7G terrain on Mac; 7G feedback fixed in #22. Owner Mac acceptance of 7D–7G, the Retina follow-up and a Windows 11 playtest are PENDING. See [Current status](#目前狀態2026-12-06) |
-| Art (parallel) | Art direction A: lighting, palette, creatures, cues, hit feel per [ART_DIRECTION](ART_DIRECTION.md) | Staged before/after captures, independent review, owner Mac check per stage | ACCEPTED (first full pass, 2026-12-05) — owner built `33c3d59` locally on Mac and found it acceptable; merged via PR #18. All 13 species and 9 props use one traced vector set with rig animation and level of detail; post-processing, deep-water rim cues, faint shallow rings, nursery refuge and mature hunter cues, mouth interior, lure glow, hit particles and HUD palette. Independent review 4/5. Further polish continues on new branches from owner feedback; round 2 (2026-12-06, owner-authorized overnight): higher-fidelity retrace, icon HUD and pause button, plain trait cards, onboarding and Leviathan guidance, synthesised audio and hit feel merged; owner Mac check PENDING |
+| 7 | Gameplay Redesign & Final Refinement | Owner-led design discussion, incremental implementation and playtest, revised regression/equivalence evidence | ACCEPTED (2026-12-06) — 7A–7G merged (7D #10, 7E #9, 7F #15 with difficulty #17, 7G #22; Windows support #8), followed by the pause/victory/settings cards (#23), the app icon (#25) and textured art (#26). The owner played the integrated main on Mac and found it acceptable ("目前都可以"). Windows 11 playtest and a current-version performance re-measurement remain open. See [Current status](#目前狀態2026-12-06) |
+| Art (parallel) | Art direction A: lighting, palette, creatures, cues, hit feel per [ART_DIRECTION](ART_DIRECTION.md) | Staged before/after captures, independent review, owner Mac check per stage | ACCEPTED (2026-12-06) — first full pass #18; round 2 #21 (retrace, icon HUD, pause button, trait cards, onboarding, Leviathan guidance, synthesised audio, hit feel); pause/victory cards and settings #23; app icon #25; textured meshes from the full-size originals #26. Owner checked the integrated main on Mac and found it acceptable |
 | 6D–6F | Final course submission | Author recording, 5–7 slides, 4–8 page IEEE report, delivery decision | DEFERRED until Phase 7 gameplay settles |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
 ## 目前狀態（2026-12-06）
 
-**已合併進 main、待作者實機驗收（PENDING）：**
+**已合併進 main。作者 2026-12-06 在 Mac 試玩整合後的 main，表示目前都可以接受；最後一欄保留各階段當時列出的細項，作為之後回歸時的檢查清單（Windows 11 實機試玩仍未做）：**
 
 | 項目 | 合併 | 驗證紀錄 | 仍待作者確認 |
 |---|---|---|---|
@@ -31,6 +31,9 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 | 7F 攝食回體、狂熱、Burst、狀態效果；難度中等提升 | #15、#17 | [7F 驗證紀錄](PHASE_7.md#7f-驗證紀錄)、[7F 難度驗證紀錄](PHASE_7.md#7f-難度驗證紀錄) | 作者實機試玩 |
 | 美術方向 A 第一輪與第二輪（介面、新手提示、合成音效、重描美術） | #18、#21 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄 | 第二輪的 Mac 觀感 |
 | 7G 海盆地形、持續型狂熱、魚群上限隨等級成長、節奏 | #22 | [7G 驗證](PHASE_7.md#7g-地形狂熱魚群上限與節奏2026-12-06-作者授權通宵進行)：完整 CTest 67/67，新手危險判定改用 30 個種子與主線比較（作者決定） | 地形手感、峽谷導航、狂熱與大魚群 |
+| 暫停、勝利、全滅雙欄卡片與設定存檔 | #23 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | Mac 設定路徑、全螢幕 |
+| App icon（視窗、Windows 執行檔、網站、README） | #25 | `tools/icon/render_icon.py`；Windows CI 建置含圖示 | 手動上傳 GitHub 分享預覽圖 |
+| 貼圖網格美術（1254 px 原檔） | #26 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | 無（作者已在 Mac 確認可接受） |
 
 **工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。
 

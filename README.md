@@ -7,9 +7,10 @@ Application* (程式語言及其應用), Fall 2026 (academic year 115-1), Nation
 
 **Project website:** https://wulukewu.github.io/abyss-evolution/ (guide pages and API reference)
 
-**Current status (2026-12-06): Phase 7A–7G are merged, most recently the ocean basin terrain, sustained
-Frenzy and a school capacity that grows with level (#22). The author's native Mac acceptance of 7D–7G and a
-Windows 11 playtest are still pending; see [Current status in the roadmap](docs/ROADMAP.md#目前狀態2026-12-06).**
+**Current status (2026-12-06): Phase 7 is accepted. 7A–7G are merged, followed by the pause, victory and
+settings cards (#23), the app icon (#25) and textured art from the full-size originals (#26); the author played
+the integrated version on Mac and found it acceptable. A Windows 11 playtest and a current-version performance
+re-measurement remain open; see [Current status in the roadmap](docs/ROADMAP.md#目前狀態2026-12-06).**
 The [Phase 7 specification and validation record](docs/PHASE_7.md) covers the rules, the headless regressions
 and the screenshots. The
 desktop game defaults to the sequential uniform grid; brute force and the thread pool can also be selected.
