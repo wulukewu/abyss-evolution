@@ -9,6 +9,7 @@
 #include "abyss/ocean.hpp"
 #include "abyss/spatial_grid.hpp"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <random>
@@ -357,6 +358,9 @@ struct World {
     std::optional<Vec2> nursery;        ///< Safe birth anchor; absent disables refuge rules.
     std::vector<Hotspot> hotspots{};    ///< Resource sites laid out deterministically per seed.
     std::vector<InkCloud> ink{};        ///< Active squid ink clouds.
+    /// Normal-play ocean shape: irregular walls narrowing into the abyss and an uneven floor
+    /// (abyss/basin.hpp). False keeps the plain rectangle used by test arenas.
+    bool basin = false;
     /**
      * @brief Convert a world position to its fractional depth used by zone lookups.
      * @param position Any point; only y is consulted.
@@ -439,8 +443,12 @@ public:
     static constexpr std::uint32_t default_seed = 20261130u;
     /// Reproduction bar capacity; reaching it triggers one automatic birth.
     static constexpr float breeding_goal = 50.0F;
-    /// Maximum concurrent school members; automatic births stop at this cap.
-    static constexpr std::size_t player_limit = 30;
+    /// Absolute maximum school size, reached at max_level; sizes fixed storage and validation.
+    static constexpr std::size_t player_limit = 90;
+    /// School capacity at level 1.
+    static constexpr std::size_t base_school_capacity = 30;
+    /// Extra school capacity granted by every level above the first.
+    static constexpr std::size_t school_capacity_per_level = 10;
     /// Benchmark reference population used as the "full ocean" scale in experiments.
     static constexpr std::size_t world_limit = 6530;
     /// Ticks between wild-population replenishment passes (180 = 3 s).
@@ -475,9 +483,11 @@ public:
     static constexpr unsigned frenzy_threshold = 15;
     /// Frenzy duration in ticks granted when the mode first engages (about 5 s).
     static constexpr unsigned frenzy_duration = 300;
-    /// Extra Frenzy ticks granted by every meal eaten while already frenzied (about 0.5 s).
-    static constexpr unsigned frenzy_extension = 30;
-    /// Ceiling of accumulated Frenzy time before trait bonuses, in ticks (about 8 s).
+    /// Ticks added to the Frenzy countdown by every whole fish swallowed while already frenzied (1 s):
+    /// hunting faster than one fish per second sustains Frenzy indefinitely.
+    static constexpr unsigned frenzy_extension = 60;
+    /// Ceiling on the remaining Frenzy countdown before trait bonuses, in ticks (about 8 s). Total duration is
+    /// unbounded while the school keeps hunting.
     static constexpr unsigned frenzy_max = 480;
     /// Base share of maximum stamina restored by one plankton or scrap meal, in percent.
     static constexpr unsigned feed_stamina_percent_base = 4;
@@ -636,6 +646,14 @@ public:
     [[nodiscard]] float growth_multiplier() const noexcept;
     /** @brief Current evolution level starting at 1 and capped by max_level. */
     [[nodiscard]] unsigned level() const noexcept { return level_; }
+    /**
+     * @brief Current school capacity; automatic births stop once population() reaches it.
+     * @return base_school_capacity + school_capacity_per_level * (level() - 1), clamped to player_limit
+     *         (30 at level 1, 90 at max_level). Rises on level-up; a level-up never removes fish.
+     */
+    [[nodiscard]] std::size_t school_capacity() const noexcept {
+        return std::min(player_limit, base_school_capacity + school_capacity_per_level * (level_ - 1));
+    }
     /** @brief Body size scale shared by every school member right now. */
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     /**
@@ -767,7 +785,6 @@ private:
     unsigned feeding_combo_ = 0;
     std::uint64_t last_meal_tick_ = 0;
     unsigned frenzy_ticks_ = 0;
-    unsigned frenzy_budget_ = 0; ///< Remaining distance to the fixed expiry ceiling for this activation.
     unsigned level_ = 1;
     EvolutionEffects effects_;
     std::array<Upgrade, 3> offer_{};

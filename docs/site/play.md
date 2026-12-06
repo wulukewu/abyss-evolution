@@ -19,8 +19,11 @@ leaves early once you do what it describes.
 
 ## Goal
 
-The ocean is a continuous `20000 × 16000` world. Dive from the Sunlight Zone through the Twilight Zone to the
-bottom of the Midnight Zone, and defeat the **Leviathan** together with your school. When it glows, roars and
+The ocean is a continuous `20000 × 16000` basin: open water spans the whole width at the surface, the rock walls
+close in through the Twilight Zone, and below the Midnight Zone a winding canyon leads down to the Leviathan's
+abyss. Dive from the Sunlight Zone through the Twilight Zone, follow the canyon to the bottom, and defeat the
+**Leviathan** together with your school. If you point at a spot behind the rock, the school follows the open
+water toward it and slides along walls instead of pressing on them. When it glows, roars and
 shakes the screen, sprint out of its lunge path; when a lunge misses, it is open to a counterattack.
 
 Winning shows a summary (time, peak school size, losses, final level, kills and chosen traits). Press
@@ -72,8 +75,8 @@ Size decides what your school can eat. Each creature is marked relative to the s
 <div class="ae-grid-2">
   <div class="ae-panel">
     <p class="ae-eyebrow">Next fish</p>
-    <p>Every meal fills the breeding bar. When it is full, a new fish is born and the bar empties. At the
-    30-fish cap the bar stays full, and a new fish is born as soon as a predator opens a slot. The school never
+    <p>Every meal fills the breeding bar. When it is full, a new fish is born and the bar empties. The school
+    can hold 30 fish at level 1 and 10 more with every level (90 at level 7). At the cap the bar stays full, and a new fish is born as soon as a predator opens a slot. The school never
     starves; small food still fills the breeding bar but gives less level growth.</p>
   </div>
   <div class="ae-panel">
@@ -81,7 +84,9 @@ Size decides what your school can eat. Each creature is marked relative to the s
     <p>Eating again within two seconds keeps a combo going. The combo raises growth (up to 1.5 times) and the
     stamina each bite restores. Fifteen meals in a row trigger <strong>Frenzy</strong>: sprinting is free,
     bites hit harder (four times with a sprint bite), and yellow-ring predators avoid you and cannot kill
-    your fish. Red-ring predators are still deadly.</p>
+    your fish. Red-ring predators are still deadly. Frenzy lasts five seconds, and every fish you swallow adds
+    one more (up to eight seconds left at a time), so steady hunting keeps it going; plankton builds the
+    combo but does not extend Frenzy.</p>
   </div>
 </div>
 \endhtmlonly
@@ -145,7 +150,7 @@ keys become available. They do nothing in a normal run.
 | **F2** | Open the scene picker. Click a scene or press **1**–**6**: opening, Twilight swarm, about to level up, Leviathan battle, extinction, status effects. **F2** or **Esc** closes it. |
 | **F4** | Cycle the backend Brute, Grid, Parallel live. An overlay shows the backend, worker count, total fish, average and latest tick time, and FPS. |
 | **F5** | Fill the growth bar and open the level-up cards. |
-| **F6** | Add up to five fish (30 at most). |
+| **F6** | Add up to five fish (up to the current school capacity). |
 | **F7** | Jump to the next zone: Sunlight, Twilight, Midnight, then back to Sunlight. |
 
 The same scene with the same `--seed` always rebuilds the same starting state. Timing in the overlay restarts

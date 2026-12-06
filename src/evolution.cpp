@@ -7,7 +7,10 @@ namespace abyss {
 namespace {
 
 constexpr std::array sizes{14.0F, 19.0F, 26.0F, 35.0F, 47.0F, 63.0F, 82.0F};
-constexpr std::array growth_goals{260.0F, 1300.0F, 1800.0F, 2350.0F, 2400.0F, 3450.0F};
+// Levels 3-7 need 1.5x the former growth: the larger school (capacity grows with level), Frenzy
+// sustained by hunting and the funnel toward the abyss all speed play up; the first two levels
+// keep the accepted opening.
+constexpr std::array growth_goals{260.0F, 1300.0F, 2700.0F, 3525.0F, 3600.0F, 5175.0F};
 constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
                              Upgrade::tight_school, Upgrade::burst};
 constexpr std::array descriptions{
@@ -62,14 +65,14 @@ void Simulation::eat(AgentId eater, AgentId prey, Vec2 position, float size, flo
     restored *= effects_.feed_gain;
     stamina_ = std::min(capacity, stamina_ + static_cast<unsigned>(restored));
 
-    // Reaching the combo threshold starts Frenzy; later meals stretch the window
-    // by frenzy_extension ticks up to frenzy_max plus any Burst bonus.
+    // Reaching the combo threshold starts Frenzy; while frenzied every swallowed fish tops the
+    // remaining countdown up by a second, capped at frenzy_max plus any Burst bonus. Plankton
+    // and scraps build the combo but do not extend Frenzy, so it stays a hunting reward.
     if (feeding_combo_ >= frenzy_threshold) {
         if (frenzied()) {
-            frenzy_ticks_ = std::min(frenzy_ticks_ + frenzy_extension, frenzy_budget_);
+            if (prey != 0) frenzy_ticks_ = std::min(frenzy_ticks_ + frenzy_extension, frenzy_max + effects_.frenzy_bonus);
         } else {
             frenzy_ticks_ = frenzy_duration + effects_.frenzy_bonus;
-            frenzy_budget_ = frenzy_max + effects_.frenzy_bonus;
         }
     }
 }

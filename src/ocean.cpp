@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include <algorithm>
@@ -63,12 +64,44 @@ bool near_nursery(const World& world, Species species, Vec2 position, float clea
         length_squared(position - *world.nursery) < static_cast<double>(clearance) * clearance;
 }
 
+/// Open-water share of each depth band in thousandths (1000 without a basin), measured once for
+/// the fixed normal-play basin; counts scale by it so density matches the rectangular ocean.
+std::size_t band_permille(const World& world, Zone zone) {
+    if (!world.basin) return 1000;
+    static const std::array<std::size_t, 3> permille = [&world] {
+        std::array<std::size_t, 3> out{};
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const auto& band = zones[i];
+            out[i] = static_cast<std::size_t>(basin_open_fraction(world, band.top, band.bottom) * 1000.0F + .5F);
+            // Bands that are nearly all open water (the sunlit band, ~97%) keep the rectangle's
+            // counts so the accepted opening ecology, and the draws that follow it, stay unchanged.
+            if (out[i] >= 950) out[i] = 1000;
+        }
+        return out;
+    }();
+    return permille[static_cast<std::size_t>(zone)];
+}
+
+/// A band population or food count scaled to the open water of its band (at least one).
+std::size_t band_count(const World& world, Zone zone, std::size_t count) {
+    if (count == 0) return 0;
+    return std::max<std::size_t>(1, count * band_permille(world, zone) / 1000);
+}
+
+/// Whether the ordinal-th of a band's rectangle-sized items is kept after thinning to its open
+/// water. Callers still draw every item, so the random stream (and the sunlit opening that later
+/// draws from it) matches the rectangular ocean; band_count() items are kept in total.
+bool band_keeps(const World& world, Zone zone, std::size_t ordinal) {
+    const auto permille = band_permille(world, zone);
+    return (ordinal + 1) * permille / 1000 > ordinal * permille / 1000;
+}
+
 float sample(std::mt19937& random) {
     // Use the upper 24 bits, exactly representable in a float on supported toolchains.
     return static_cast<float>(random() >> 8) * 0x1p-24F;
 }
 
-std::vector<Hotspot> make_hotspots(unsigned seed) {
+std::vector<Hotspot> make_hotspots(const World& world, unsigned seed) {
     // Independent from the ecology draws, so layout generation cannot change their order.
     std::mt19937 layout(seed ^ 0xba7e501u);
     std::vector<Hotspot> sites;
@@ -76,9 +109,23 @@ std::vector<Hotspot> make_hotspots(unsigned seed) {
     for (const auto zone : bands) {
         const auto& band = zones[static_cast<std::size_t>(zone)];
         for (unsigned i = 0; i < sites_per_zone; ++i) {
-            const float x = ocean_size.x * (i * .25F + .075F + .09F * sample(layout));
-            const float y = ocean_size.y * interpolate(band.top, band.bottom, .24F + .52F * sample(layout));
+            const float across = i * .25F + .075F + .09F * sample(layout);
+            // In the basin the deep sites sit above the canyon mouth (76% depth), wholly in midnight water.
+            const bool upper_midnight = world.basin && zone == Zone::midnight;
+            const float y = ocean_size.y * (upper_midnight ? interpolate(.648F, .692F, sample(layout))
+                                                           : interpolate(band.top, band.bottom, .24F + .52F * sample(layout)));
             const float radius = 540.0F + 140.0F * sample(layout);
+            // Spread the sites across the open water at their depth; walls narrow downward, so the
+            // tighter span (at the bottom of the disc) bounds the placement.
+            const auto top = basin_span(world, y - radius);
+            const auto bottom = basin_span(world, y + radius);
+            const float left = std::max(top.left, bottom.left) + radius;
+            const float right = std::min(top.right, bottom.right) - radius;
+            // Keep the rectangle's layout where it already fits between the walls; otherwise
+            // spread the site across the open water at its depth.
+            const float original = ocean_size.x * across;
+            const float x = original >= left && original <= right ? original
+                                                                  : left + (right - left) * ((across - .075F) / .84F);
             // One reef follows the opening eastward route without moving the nursery.
             const bool first_reef = zone == Zone::sunlight && i == 0;
             sites.push_back({first_reef ? Vec2{2200.0F + (x - 2400.0F) * .10F, 1020.0F + (y - 2000.0F) * .07F}
@@ -119,7 +166,8 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
                                    {2, Species::player, {1160, 461}},
                                    {3, Species::player, {1160, 419}}},
                        {}, true, 0.0F, nursery}, seed, execution) {
-    world_.hotspots = make_hotspots(seed);
+    world_.basin = true;
+    world_.hotspots = make_hotspots(world_, seed);
     std::mt19937 site_random(seed ^ 0x0cea4u);
     std::mt19937 food_random(seed ^ 0xf00dc3u);
     for (auto species : replenishable) {
@@ -144,23 +192,27 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
             const float direction = sample(random_) * tau;
             for (std::size_t member = 0; member < group && i + member < parameters.maximum; ++member) {
                 const Vec2 offset{(sample(random_) - 0.5F) * 52.0F, (sample(random_) - 0.5F) * 44.0F};
-                add_wild(species, center + offset, direction, hotspot);
+                if (band_keeps(world_, parameters.habitat, i + member)) add_wild(species, center + offset, direction, hotspot);
             }
         }
     }
     const auto& boss = species_parameters(Species::leviathan);
-    add_wild(Species::leviathan, {ocean_size.x * 0.5F, ocean_size.y * boss.preferred_depth}, 0);
+    add_wild(Species::leviathan, basin_lair(world_, boss.preferred_depth), 0);
     world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
+    // Cumulative plankton totals per band for the rectangular ocean. Every item is still drawn;
+    // each band keeps the share that fits its open water.
     constexpr std::array food_totals{1600u, 2350u, 2800u};
+    std::size_t drawn = world_.food.size();
     for (std::size_t i = 0; i < bands.size(); ++i) {
-        const auto first = world_.food.size();
-        while (world_.food.size() < food_totals[i]) {
-            const auto offset = world_.food.size() - first;
+        std::size_t offset = 0;
+        for (; drawn < food_totals[i]; ++drawn, ++offset) {
             const auto ambient = sample_in(bands[i]);
+            const bool keep = band_keeps(world_, bands[i], offset);
             if (offset % 2 == 0 && !on_nursery_shelf(ambient)) {
                 const auto site = i * sites_per_zone + (offset / 2) % sites_per_zone;
-                world_.food.push_back({scatter(world_.hotspots[site], 1, food_random), 0, site});
-            } else {
+                const auto point = scatter(world_.hotspots[site], 1, food_random);
+                if (keep) world_.food.push_back({point, 0, site});
+            } else if (keep) {
                 world_.food.push_back({ambient});
             }
         }
@@ -170,8 +222,14 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
 
 Vec2 Simulation::sample_in(Zone zone) {
     const auto& band = zone_parameters(zone);
-    return {world_.size.x * interpolate(0.02F, 0.98F, sample(random_)),
-            world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)))};
+    const float across = interpolate(0.02F, 0.98F, sample(random_));
+    const float y = world_.size.y * interpolate(band.top, band.bottom, interpolate(0.03F, 0.97F, sample(random_)));
+    const Vec2 original{world_.size.x * across, y};
+    if (!world_.basin || inside_basin(world_, original, 60.0F)) return original;
+    // Same draws as the rectangle; a point inside the rock is spread across the open water at that
+    // depth instead (and kept above the floor).
+    const auto span = basin_span(world_, y);
+    return confine_to_basin(world_, {span.left + (span.right - span.left) * across, y}, 60.0F);
 }
 
 Vec2 Simulation::sample_hotspot(std::size_t index, float radius_fraction) {
@@ -207,6 +265,7 @@ void Simulation::add_wild(Species species, Vec2 position, float direction, std::
     const auto& band = zone_parameters(parameters.habitat);
     position.x = std::clamp(position.x, 0.0F, world_.size.x);
     position.y = std::clamp(position.y, world_.size.y * band.top, world_.size.y * (band.bottom - 0.001F));
+    if (world_.basin) position = confine_to_basin(world_, position, parameters.size);
     const auto rotation = portable_math::sin_cos(direction);
     const Vec2 heading{static_cast<float>(rotation.cos), static_cast<float>(rotation.sin)};
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
@@ -230,11 +289,13 @@ void Simulation::replenish_population() {
         auto& count = counts[static_cast<std::size_t>(species)];
         const bool mature_hunters = world_.nursery && tick_ >= nursery_refuge_ticks &&
             parameters.diet != Diet::peaceful && parameters.diet != Diet::stinger;
-        const auto maximum = mature_hunters ? parameters.maximum * 13 / 10 : parameters.maximum;
+        const auto capacity = band_count(world_, parameters.habitat, parameters.maximum);
+        const auto maximum = mature_hunters ? capacity * 13 / 10 : capacity;
         // Raising the deep refill threshold as far as the shallow one overshot
         // the target population increase in the deeper bands.
         const auto minimum_factor = parameters.habitat == Zone::sunlight ? 12u : 10u;
-        const auto minimum = mature_hunters ? maximum * minimum_factor / 13 : parameters.minimum;
+        const auto minimum = mature_hunters ? maximum * minimum_factor / 13
+                                            : band_count(world_, parameters.habitat, parameters.minimum);
         if (count >= minimum) continue;
         const auto limit = std::min(maximum, count + std::max<std::size_t>(4, maximum / 12));
         while (count < limit && world_.agents.size() < execution_.population_limit &&
@@ -254,8 +315,8 @@ void Simulation::replenish_population() {
                         return length_squared(point - fish) < clearance_squared;
                     })) continue;
                 add_wild(species, point, sample(random_) * tau, hotspot);
-                if (mature_hunters && species == Species::shallow_hunter && count >= parameters.maximum &&
-                    (count - parameters.maximum) % 2 == 0) {
+                if (mature_hunters && species == Species::shallow_hunter && count >= capacity &&
+                    (count - capacity) % 2 == 0) {
                     // Larger hunters arrive with the late surplus; the starting cohort stays recognizable.
                     constexpr float adult_scale = 1.35F;
                     auto& newcomer = world_.agents.back();

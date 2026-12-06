@@ -1,4 +1,5 @@
 #include "abyss/boids.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include <algorithm>
@@ -577,14 +578,16 @@ void automatic_birth() {
 
 void birth_cap() {
     auto world = fixture({});
-    for (AgentId id = 1; id <= Simulation::player_limit; ++id) world.agents.push_back(fish(id, {300, 200}));
+    constexpr std::size_t level_one_cap = 30;
+    for (AgentId id = 1; id <= level_one_cap; ++id) world.agents.push_back(fish(id, {300, 200}));
     world.food.resize(12, {{300, 200}});
     Simulation full(world);
     full.step();
-    require(full.population() == Simulation::player_limit && !full.last_birth() &&
+    require(full.level() == 1 && full.school_capacity() == 30, "Level one holds thirty fish");
+    require(full.population() == level_one_cap && !full.last_birth() &&
             full.breeding() == Simulation::breeding_goal, "A capped school retains a full bar without overflow");
     advance(full, 240);
-    require(full.population() == Simulation::player_limit && full.breeding() == Simulation::breeding_goal &&
+    require(full.population() == level_one_cap && full.breeding() == Simulation::breeding_goal &&
             !full.find_agent(31), "Capped progress persists without producing another fish");
     invariants(full);
 
@@ -597,7 +600,7 @@ void birth_cap() {
     Simulation replacement(world);
     replacement.step({Vec2{380, 200}});
     require(!replacement.find_agent(1) && replacement.last_birth() == 32 &&
-            replacement.population() == Simulation::player_limit && replacement.breeding() == 0,
+            replacement.population() == level_one_cap && replacement.breeding() == 0,
             "Stored progress replaces a lost fish after predation and clears");
     invariants(replacement);
 }
@@ -655,6 +658,71 @@ void feeding_combo() {
     require(run.feeding_combo() == 7, "The streak persists just before its deadline");
     run.step();
     require(run.feeding_combo() == 0 && run.growth_multiplier() == 1, "The streak expires after two seconds");
+}
+
+void school_capacity_scaling() {
+    static_assert(Simulation::player_limit == 90 && Simulation::school_capacity_per_level == 10);
+    // The capacity rises 30, 40, ..., 90 as levels are gained; a level-up never removes fish.
+    Simulation run(feast(3000), 73);
+    std::array<bool, Simulation::max_level + 1> seen{};
+    std::size_t previous_capacity = 0;
+    const auto check = [&] {
+        const auto level = run.level();
+        require(run.school_capacity() == 30 + 10 * (level - 1), "Capacity is 30 + 10 per level above the first");
+        require(run.school_capacity() >= previous_capacity && run.population() <= run.school_capacity(),
+                "Capacity never shrinks and the school never exceeds it");
+        previous_capacity = run.school_capacity();
+        seen[level] = true;
+    };
+    for (unsigned tick = 0; tick < 1200; ++tick) {
+        check();
+        run.step();
+        check();
+        while (!run.evolution_options().empty()) {
+            require(run.choose_upgrade(run.evolution_options().front()), "Pick");
+            check();
+        }
+    }
+    require(run.level() == Simulation::max_level && run.school_capacity() == Simulation::player_limit,
+            "Level seven reaches the absolute maximum of ninety");
+    for (unsigned level = 1; level <= Simulation::max_level; ++level) require(seen[level], "Every level observed");
+    invariants(run);
+}
+
+void large_school_moves() {
+    // Regression: the formation spiral fed sin_cos angles beyond its [-128, 128] range from rank 54
+    // on, turning every formation offset into NaN and freezing schools larger than 53 fish.
+    std::vector<Agent> school;
+    for (AgentId id = 1; id <= Simulation::player_limit; ++id) {
+        school.push_back(fish(id, {2000.0F + static_cast<float>(id % 10) * 30.0F, 2000.0F + static_cast<float>(id / 10) * 30.0F}));
+    }
+    World world{{6000, 6000}, std::move(school)};
+    Simulation run(world);
+    const auto start = run.school_center();
+    advance(run, 120, {Vec2{4500, 2000}});
+    for (const auto& fish : run.world().agents) {
+        require(is_finite(fish.position) && is_finite(fish.velocity), "A full school keeps finite motion");
+    }
+    require(run.school_center().x > start.x + 300, "A full school still follows its target");
+}
+
+void school_capacity_growth_beyond_thirty() {
+    // At level 1 a thirty-strong school is full; after the level-up the same school breeds again.
+    auto world = fixture({});
+    for (AgentId id = 1; id <= 30; ++id) world.agents.push_back(fish(id, {300, 200}));
+    world.food.resize(90, {{300, 200}});
+    Simulation run(world, 73);
+    run.step();
+    require(run.level() == 2 && run.school_capacity() == 40, "The meal levels the school up");
+    require(run.population() == 30 && run.breeding() == Simulation::breeding_goal,
+            "The level-up tick resolves after births, so the full bar waits one tick");
+    require(run.choose_upgrade(run.evolution_options().front()), "Pick a trait");
+    run.step();
+    require(run.population() == 31 && run.last_birth() == 31 && run.breeding() == 0,
+            "The raised capacity lets the stored bar breed on the next tick");
+    advance(run, 240);
+    require(run.population() <= 40, "Births stop at the level-two capacity");
+    invariants(run);
 }
 
 void school_spacing() {
@@ -752,12 +820,21 @@ void ocean_zones() {
         require(agent.body_size == parameters.size && zone_at(run.world().depth_at(agent.position)) ==
             parameters.habitat, "Initial species size and habitat");
     }
+    // The basin keeps the rectangle's density: each band's counts scale with its open water.
+    std::size_t expected_wild = 0;
     for (std::size_t i = 1; i < counts.size(); ++i) {
-        require(counts[i] == species_parameters(static_cast<Species>(i)).maximum, "All twelve wild species present");
+        const auto& parameters = species_parameters(static_cast<Species>(i));
+        const auto& band = zone_parameters(parameters.habitat);
+        auto permille = static_cast<std::size_t>(
+            basin_open_fraction(run.world(), band.top, band.bottom) * 1000.0F + .5F);
+        if (permille >= 950) permille = 1000;  // nearly open bands keep the rectangle's counts
+        const auto expected = std::max<std::size_t>(1, parameters.maximum * permille / 1000);
+        require(counts[i] == expected, "All twelve wild species present at their band density");
+        expected_wild += expected;
     }
     const auto wild = run.world().agents.size() - run.population();
-    require(wild >= 5900 && wild <= 6200 && counts[static_cast<std::size_t>(Species::leviathan)] == 1,
-            "Formal population and unique boss");
+    require(wild == expected_wild && wild >= 4000 && wild <= 6200 &&
+            counts[static_cast<std::size_t>(Species::leviathan)] == 1, "Formal population and unique boss");
 }
 
 void wildlife_replenishment() {
@@ -779,6 +856,96 @@ void wildlife_replenishment() {
         require(counts[i] > 0 && counts[i] <= species_parameters(static_cast<Species>(i)).maximum,
             "Every eligible depleted species replenishes within its cap");
     }
+}
+
+void ocean_basin() {
+    // Test arenas keep the plain rectangle.
+    const Simulation arena(fixture());
+    const auto flat = basin_span(arena.world(), 450);
+    require(!arena.world().basin && flat.left == 0 && flat.right == 900 && basin_floor(arena.world(), 450) == 900,
+            "Worlds without a basin keep the rectangle");
+
+    const Simulation run(73);
+    const auto& world = run.world();
+    require(world.basin, "The normal ocean is a basin");
+    const auto top = basin_span(world, 0);
+    require(top.left == 0 && top.right == world.size.x, "The sunlit surface spans the whole width");
+    for (int i = 0; i <= 100; ++i) {
+        const auto span = basin_span(world, world.size.y * i / 100.0F);
+        require(span.right - span.left > world.size.x * .18F, "Open water never pinches shut");
+    }
+    const auto abyss = basin_span(world, world.size.y * .95F);
+    const auto lair_floor = basin_span(world, world.size.y * .98F);
+    require(lair_floor.right - lair_floor.left < world.size.x * .30F, "The walls funnel into a narrow abyss");
+    const auto& boss = *std::ranges::find(world.agents, Species::leviathan, &Agent::species);
+    require(inside_basin(world, boss.position) && boss.position.x > abyss.left && boss.position.x < abyss.right,
+            "The Leviathan's lair lies inside the abyss");
+    for (const auto& fish : world.agents) require(inside_basin(world, fish.position), "Every fish starts in open water");
+    for (const auto& food : world.food) require(inside_basin(world, food.position), "Plankton starts in open water");
+    for (const auto& spot : world.hotspots) {
+        require(inside_basin(world, spot.center, spot.radius), "Every resource site lies wholly in open water");
+    }
+    const Vec2 rock{1000, world.size.y * .85F};
+    require(!inside_basin(world, rock), "Points behind the wall are rock");
+    require(inside_basin(world, confine_to_basin(world, rock)), "Confinement returns to open water");
+
+    // Fish pressed against the rock wall and floor stay in open water and keep moving.
+    World shaped{world.size, {fish(1, {basin_span(world, 13000).left + 30, 13000}),
+                              fish(2, {basin_span(world, 13000).left + 60, 13030}),
+                              fish(3, {10000, basin_floor(world, 10000) - 40}, Species::barracuda)}};
+    shaped.basin = true;
+    Simulation pressed(shaped);
+    for (int i = 0; i < 300; ++i) {
+        pressed.step({Vec2{0, world.size.y}});
+        for (const auto& fish : pressed.world().agents) {
+            require(inside_basin(pressed.world(), fish.position), "Walls and floor contain every fish");
+        }
+    }
+}
+
+void school_follows_canyon() {
+    // A target straight below the school, across the rock of a canyon bend: the school follows the
+    // open water down instead of pressing against the wall.
+    World shaped{{20000, 16000}, {}};
+    shaped.basin = true;
+    const float start_y = 16000 * .80F;
+    const auto span = basin_span(shaped, start_y);
+    const float x = (span.left + span.right) * .5F;
+    for (AgentId id = 1; id <= 5; ++id) shaped.agents.push_back(fish(id, {x + static_cast<float>(id) * 12, start_y}));
+    Simulation run(shaped);
+    const Vec2 below{x, 16000 * .95F};
+    bool crosses_rock = false;
+    for (int i = 1; i < 32; ++i) crosses_rock = crosses_rock || !inside_basin(shaped, run.school_center() + (below - run.school_center()) * (i / 32.0F));
+    require(crosses_rock, "The straight path to the target crosses the canyon wall");
+    advance(run, 1800, {below});
+    for (const auto& fish : run.world().agents) require(inside_basin(run.world(), fish.position), "The school stays in open water");
+    require(run.school_center().y > start_y + 1500, "The school descends the canyon toward a target behind the rock");
+}
+
+void school_rests_on_wall() {
+    // The cursor far inside the side rock: the school gathers along the wall and settles in open
+    // water instead of pinning fish flat against the rock.
+    World shaped{{20000, 16000}, {}};
+    shaped.basin = true;
+    const float y = 16000 * .45F;
+    const auto span = basin_span(shaped, y);
+    for (AgentId id = 1; id <= 30; ++id) {
+        shaped.agents.push_back(fish(id, {span.left + 400 + static_cast<float>(id % 6) * 25, y + static_cast<float>(id / 6) * 25}));
+    }
+    Simulation run(shaped);
+    const PlayerInput into_rock{Vec2{span.left - 3000, y}};
+    advance(run, 600, into_rock);
+    unsigned pinned = 0, samples = 0;
+    for (int tick = 0; tick < 120; ++tick) {
+        run.step(into_rock);
+        for (const auto& fish : run.world().agents) {
+            const auto edge = basin_span(run.world(), fish.position.y);
+            pinned += fish.position.x - edge.left < 2.0F;
+            ++samples;
+        }
+    }
+    // Before formation spots were kept in open water about a third of the school sat pinned on the wall line.
+    require(pinned * 20 < samples, "A school led into the rock settles off the wall instead of pinning against it");
 }
 
 void hotspot_layout() {
@@ -1022,16 +1189,65 @@ void frenzy_lifecycle() {
     require(run.feeding_combo() == 15 && run.frenzy() == 300, "The fifteenth meal starts a five-second Frenzy");
     const PlayerInput held{Vec2{300, 202}, true};
     run.step(held);
-    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 329,
-            "A further meal extends the free-sprint window by thirty ticks");
+    require(run.sprinting() && run.stamina() == 300 && run.frenzy() == 299,
+            "A further scrap meal keeps the chain but does not extend Frenzy");
     advance(run, 8, held);
-    require(run.frenzy() == 471 && run.feeding_combo() == 24, "Extra meals cannot move expiry beyond eight seconds from entry");
-    advance(run, 470, held);
+    require(run.frenzy() == 291 && run.feeding_combo() == 24,
+            "Grazing builds the combo while the countdown keeps running");
+    advance(run, 290, held);
     require(run.frenzy() == 1 && run.feeding_combo() == 24 && run.stamina() == 300,
-            "Frenzy keeps the combo beyond its normal deadline without spending stamina");
+            "Without further meals the countdown runs down without spending stamina");
     run.step(held);
     require(!run.frenzied() && run.feeding_combo() == 0 && run.stamina() == 298,
-            "The countdown clears the chain and restores normal sprint cost");
+            "A gap with no meals clears the chain and restores normal sprint cost");
+}
+
+void frenzy_sustain() {
+    // Grazing alone: plankton meals keep the combo but never extend the countdown.
+    {
+        auto world = fixture();
+        world.hotspots.push_back({{300, 200}, 22, Zone::sunlight});  // delayed plankton reappear on the school
+        world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
+        for (unsigned meal = 0; meal < 20; ++meal) {
+            for (unsigned copy = 0; copy < 4; ++copy) world.food.push_back({{300, 200}, 100 + 100 * meal, 0});
+        }
+        Simulation run(world, 73, {Backend::grid});
+        run.step();
+        require(run.frenzied(), "The fifteenth meal starts Frenzy");
+        unsigned lasted = 0;
+        while (run.frenzied() && lasted < 2000) {
+            run.step({Vec2{300, 200}, true});
+            ++lasted;
+        }
+        require(!run.frenzied() && lasted == Simulation::frenzy_duration,
+                "Grazing does not stretch Frenzy past its starting duration");
+    }
+    // Hunting: swallowing a small fish every few tenths of a second sustains Frenzy at its cap
+    // for as long as prey keeps coming, far past the starting five seconds.
+    {
+        World world{{9000, 900}, {fish(1, {300, 200}), fish(2, {280, 215}), fish(3, {280, 185})}};
+        world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
+        AgentId id = 10;
+        for (float x = 420; x < 8600; x += 70) world.agents.push_back(fish(id++, {x, 200}, Species::shrimp));
+        Simulation run(world, 73, {Backend::grid});
+        run.step();
+        require(run.frenzied(), "The fifteenth meal starts Frenzy");
+        unsigned frenzied = 0, peak = 0;
+        for (unsigned tick = 0; tick < 1500 && run.frenzied(); ++tick) {
+            while (!run.evolution_options().empty()) {
+                const auto options = run.evolution_options();
+                const auto pick = std::ranges::find_if(options, [](Upgrade up) { return up != Upgrade::burst; });
+                require(run.choose_upgrade(*pick), "The first non-Burst offer is accepted");
+            }
+            run.step({Vec2{8900, 200}, true});
+            require(run.frenzy() <= Simulation::frenzy_max, "The remaining countdown never exceeds its cap");
+            peak = std::max(peak, run.frenzy());
+            ++frenzied;
+        }
+        std::cout << "frenzy_sustain hunting: frenzied_ticks=" << frenzied << " peak=" << peak << '\n';
+        require(frenzied > Simulation::frenzy_duration + Simulation::frenzy_max,
+                "Steady fish meals keep Frenzy going well past its starting duration");
+    }
 }
 
 void frenzy_defense() {
@@ -1041,7 +1257,8 @@ void frenzy_defense() {
         hunter.facing = {-1, 0};
         hunter.attack = {AttackPhase::windup, 2, {-1, 0}, 1};
         auto world = fixture();
-        world.food.resize(15, {{300, 200}});
+        world.hotspots.push_back({{300, 200}, 22, Zone::sunlight});  // delayed plankton reappear on the school
+    world.food.resize(15, {{300, 200}, 0, std::nullopt, true, 100, 1});
         world.agents.push_back(hunter);
         Simulation run(world);
         run.step();
@@ -1123,18 +1340,19 @@ constexpr std::array tests{
     Test{"predator_digestion", predator_digestion}, Test{"opening_nursery", opening_nursery},
     Test{"sprint_bite", sprint_bite}, Test{"unfed_school_survives", unfed_school_survives},
     Test{"automatic_birth", automatic_birth},
-    Test{"birth_cap", birth_cap}, Test{"growth_and_size", growth_and_size},
+    Test{"birth_cap", birth_cap}, Test{"school_capacity_scaling", school_capacity_scaling},
+    Test{"school_capacity_growth_beyond_thirty", school_capacity_growth_beyond_thirty}, Test{"large_school_moves", large_school_moves}, Test{"growth_and_size", growth_and_size},
     Test{"growth_diminishes", growth_diminishes},
     Test{"feeding_combo", feeding_combo},
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
-    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"hotspot_layout", hotspot_layout},
+    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"school_follows_canyon", school_follows_canyon}, Test{"school_rests_on_wall", school_rests_on_wall}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},
     Test{"bite_geometry", bite_geometry},
-    Test{"feeding_stamina", feeding_stamina}, Test{"frenzy_lifecycle", frenzy_lifecycle},
+    Test{"feeding_stamina", feeding_stamina}, Test{"frenzy_lifecycle", frenzy_lifecycle}, Test{"frenzy_sustain", frenzy_sustain},
     Test{"frenzy_defense", frenzy_defense}, Test{"burst_trait", burst_trait},
 };
 }  // namespace

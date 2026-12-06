@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/basin.hpp"
 #include "abyss/portable_math.hpp"
 
 #include "profiling.hpp"
@@ -25,7 +26,8 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
             spot.center.x - spot.radius < 0 || spot.center.x + spot.radius > world_.size.x ||
             spot.center.y - spot.radius < 0 || spot.center.y + spot.radius > world_.size.y ||
             zone_at(world_.depth_at({spot.center.x, spot.center.y - spot.radius})) != spot.zone ||
-            zone_at(world_.depth_at({spot.center.x, spot.center.y + spot.radius})) != spot.zone) {
+            zone_at(world_.depth_at({spot.center.x, spot.center.y + spot.radius})) != spot.zone ||
+            (world_.basin && !inside_basin(world_, spot.center, spot.radius))) {
             throw std::invalid_argument("Invalid hotspot");
         }
     }
@@ -116,9 +118,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     ++tick_;
     if (frenzy_ticks_ != 0) {
         // Frenzy outranks the combo window; its own expiry wipes the streak.
-        --frenzy_budget_;
         if (--frenzy_ticks_ == 0) {
-            frenzy_budget_ = 0;
             feeding_combo_ = 0;
             last_meal_tick_ = 0;
         }
@@ -137,6 +137,12 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     Vec2 target = input.target && is_finite(*input.target) ? *input.target : center;
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
+    // A cursor in the rock aims at the nearest open water; when rock lies between the school and
+    // that point, the school follows the open water toward it instead of pressing on the wall.
+    if (world_.basin) {
+        target = confine_to_basin(world_, target, 40.0F);
+        target = confine_to_basin(world_, basin_waypoint(world_, center, target), 40.0F);
+    }
 
     // While frenzied, sprinting engages on demand and costs no stamina.
     const bool free_sprint = frenzy_ticks_ != 0;
@@ -192,7 +198,10 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
             (population_ > 3 ? 1 + 1.2F * spread() : 2.2F * spread());
         for (std::size_t rank = 0; rank < population_; ++rank) {
             const auto index = static_cast<float>(rank);
-            const float angle = index * 2.39996323F;
+            // portable_math::sin_cos accepts [-128, 128] radians; wrap the golden-angle spiral for the
+            // larger schools that capacity growth allows (rank 54 and up). Smaller ranks are unchanged.
+            float angle = index * 2.39996323F;
+            while (angle > 120.0F) angle -= 6.28318530718F;
             const auto heading = portable_math::sin_cos(angle);
             slots[rank] = Vec2{static_cast<float>(heading.cos), static_cast<float>(heading.sin)} *
                           (spacing * std::sqrt(index));

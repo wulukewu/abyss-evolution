@@ -1,4 +1,5 @@
 #include "abyss/simulation.hpp"
+#include "abyss/basin.hpp"
 
 #include "profiling.hpp"
 
@@ -38,6 +39,7 @@ void Simulation::update_food(TickProfile* profile) {
         if (food.scraps) {
             if (food.lifetime > 0) --food.lifetime;
             food.position.y = std::min(world_.size.y, food.position.y + .28F);
+            if (world_.basin) food.position = confine_to_basin(world_, food.position, Food::radius);
             if (!food.active()) {
                 remove_spent = true;
                 continue;
@@ -109,7 +111,7 @@ void Simulation::update_population() {
         if (kill_credit_[i] == 0) next_agents_[survivors++] = next_agents_[i];
     }
     next_agents_.resize(survivors);
-    if (population_ == 0 || population_ >= player_limit || world_.breeding < breeding_goal ||
+    if (population_ == 0 || population_ >= school_capacity() || world_.breeding < breeding_goal ||
         next_agents_.size() >= execution_.population_limit ||
         next_id_ > std::numeric_limits<AgentId>::max()) return;
 
@@ -118,6 +120,7 @@ void Simulation::update_population() {
         if (fish.player()) center = center + fish.position;
     }
     center = center * (1.0F / static_cast<float>(population_));
+    if (world_.basin) center = confine_to_basin(world_, center, body_size_);
     birth_ = static_cast<AgentId>(next_id_++);
     next_agents_.push_back({*birth_, Species::player, center, {}, body_size_});
     ++population_;

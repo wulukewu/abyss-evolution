@@ -74,7 +74,7 @@ closes the picker. The same scene with the same `--seed` rebuilds the same start
 |---|---|
 | **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
 | **F5** | Fill the growth bar during play and open the level-up cards. |
-| **F6** | Add up to five fish; the school holds at most 30. |
+| **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |
 | **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight. |
 
 Demo timing restarts after every switch or scene load. Desktop FPS and tick times are for presentation only;
