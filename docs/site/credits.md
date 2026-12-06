@@ -59,11 +59,15 @@ decay envelopes, low-pass noise). They contain no external assets.
 ## Creature and scenery art
 
 The 13 species and 9 scenery props start from images generated with ChatGPT's built-in image generation from
-the prompts in `tools/art/CHATGPT_PROMPTS.md`. The project's own offline tools (`tools/art/trace.py` and
-`tools/art/trace_props.py`) trace them into vector triangles that are embedded in the game. Swimming
-animation, level of detail, deep-water silhouettes, rim light and glow are drawn by the game's code. The
-tracing tools use vtracer (MIT or Apache-2.0), mapbox-earcut (ISC), svgelements (MIT), NumPy and SciPy
-(BSD-3-Clause) and Pillow (MIT-CMU); none of them ships with the game.
+the prompts in `tools/art/CHATGPT_PROMPTS.md`, kept at their full 1254 px size. The project's own offline tools
+cut each image into a texture (`tools/art/texture.py`) and trace it into vector shapes (`tools/art/trace.py`,
+`tools/art/trace_props.py`); both are embedded in the game. The game draws the textures on meshes that its
+own rig bends for swimming, fins and jaws, and uses the vector shapes for rim light, glow and outlines. The
+tools use vtracer (MIT or Apache-2.0), mapbox-earcut (ISC), svgelements (MIT), NumPy and SciPy (BSD-3-Clause)
+and Pillow (MIT-CMU); none of them ships with the game.
+
+The app icon (`assets/icon/abyss-icon.svg`) was drawn for this project as a hand-written SVG and is rendered
+to its sizes with resvg-py (MPL-2.0) and Pillow by `tools/icon/render_icon.py`.
 
 ## Build and documentation tools
 

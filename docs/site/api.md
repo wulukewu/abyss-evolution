@@ -49,7 +49,7 @@ These headers in `src/` belong to the raylib game and are documented for readers
 | Header | Contents | Key types |
 |---|---|---|
 | `renderer.hpp` | Frame drawing: world, HUD, menus and cues | |
-| `creature_art.hpp`, `creature_rig.hpp` | Traced vector art for every species and its swimming animation | abyss::CreatureArt, abyss::CreatureRig |
+| `creature_art.hpp`, `creature_rig.hpp`, `art_texture.hpp` | Textured meshes and traced vector shapes for every species, and their swimming animation | abyss::CreatureArt, abyss::CreatureRig |
 | `terrain.hpp` | Drawing of the basin's rock walls, seafloor and sea surface | abyss::TerrainLight |
 | `prop_art.hpp`, `landmarks.hpp` | Reefs, kelp, vents and background terrain | |
 | `postfx.hpp` | Post-processing: color grading, bloom, light rays, vignette | abyss::GradeParams |
