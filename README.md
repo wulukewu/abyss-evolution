@@ -1,67 +1,127 @@
 # Abyss: Evolution
 
-中央大學 115-1「程式語言及其應用」期末專題：以 C++20 製作的 2D 開放世界海洋生存遊戲。
+A 2D open-world ocean survival game written in C++20: the final project for *Computer Programming and
+Application* (程式語言及其應用), Fall 2026 (academic year 115-1), National Central University.
 
-**目前進度：Phase 7F 加入攝食回體、狂熱模式與新版狀態提示；原生試玩與追加難度校準待完成。** [Phase 7 規格與驗證](docs/PHASE_7.md)記錄規則、無圖形回歸與截圖。桌面預設循序均勻網格（uniform grid）；暴力搜尋（brute force）與執行緒池（thread pool）皆可選。[Phase 4 效能實驗](docs/PERFORMANCE.md)及 [Phase 6 交付資料](docs/delivery/README.md)保留原型歷史紀錄。
+**Project website:** https://wulukewu.github.io/abyss-evolution/ (guide pages and API reference)
 
-## 怎麼玩
+**Current status: Phase 7F adds stamina from feeding, Frenzy mode and the reworked status cues; the author's
+native playtest and the extra difficulty tuning are still pending.** The [Phase 7 specification and
+validation record](docs/PHASE_7.md) covers the rules, the headless regressions and the screenshots. The
+desktop game defaults to the sequential uniform grid; brute force and the thread pool can also be selected.
+The [Phase 4 performance experiment](docs/PERFORMANCE.md) and the [Phase 6 delivery material](docs/delivery/README.md)
+are kept as the history of the prototype.
 
-- 按 **Start game** 或 **Enter**。主選單的 **How to play** 提供四格玩法說明及 **Species atlas**，**Credits** 列出素材來源與授權。移動滑鼠指揮魚群；**按住左鍵或 Space 衝刺**。平常耗盡後，兩者都放開再按才能重新衝刺；咬中黃圈獵物時造成三倍傷害（狂熱時四倍）。**按住右鍵散開，或用 Tab 切換散開／收攏**。散開擴大覓食範圍，卻容易被獵群盯上。頂部狀態列不攔截滑鼠。
-- 掠食者蓄力時會縮身、發亮，紅色虛線指出撲擊方向。游離虛線或衝刺閃避，大型掠食者一次可能吃掉多隻。海藻林能遮蔽魚群但會減速；水母刺會讓個體短暫麻痺。粉紫光點可能是鮟鱇誘餌；魷魚墨雲會遮蔽視線，深海章魚能躲在熱泉旁。
-- 游過金色浮游生物，或讓魚嘴碰到獵物。體型為己方 **80% 以下**的魚可吞、會逃跑（淡綠、無外圈）；**超過 80%、未達 160%** 的魚要合力咬（黃圈）；**160% 以上**咬不動（紅圈）。正在追你的掠食者會脈動發紅光，畫外接近的危險魚會在邊緣顯示箭頭。魚群會反咬靠近且體型允許的掠食者。掠食者吃掉一隻魚後會離開約三秒，開局前 12 秒避開出生點一帶。
-- 攝食填充 **Next fish** 繁殖條。填滿會自動生一隻魚並清空；30 隻滿編時保留滿格，遭掠食造成空缺後可補一隻。魚群不會餓死；太小的食物仍能累積繁殖進度，但提供的升級成長較少。
-- 每兩秒內接著攝食可維持 **Combo**；連擊提高成長倍率（最高 `1.5` 倍），也提高每口回復的體力。連吃 15 口觸發 **Frenzy**：衝刺免費、咬擊更強，黃色掠食者會避開且咬不死你，紅色仍致命。沿淡色邊緣標記可尋找珊瑚礁、海藻林或熱泉。
-- 升級會放大整群魚、解鎖可吞的物種。選卡用輪廓圖示列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）。巨獸發光、吼叫並震動畫面時，衝刺離開撲擊路徑；撲空時可以反擊。勝利結算時間、最大族群、損失、最終等級、擊殺數及選過的特質，按 **Continue** 或 **Enter** 繼續探索；魚群全滅則本局結束。
-- **M** 開關音樂與音效，重開本局保留設定。**Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
+Most project documents under `docs/` (design notes, stage records and test evidence) are written in
+Traditional Chinese.
 
-可調整視窗大小或從主選單切換全螢幕。遊戲依畫面緩衝區（framebuffer）的原生像素繪製，海洋視野依長寬比調整，頂部一列顯示魚群、成長、繁殖、體力、深度與有效連擊。`--quick-start` 跳過主選單，`--seed=73` 指定正式開局種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。`--dev-info` 可在啟動時開啟開發者資訊，`--no-audio` 跳過音訊裝置。重開保留後端、工作者及種子；`--help` 顯示參數。
+## How to play
 
-### 展示模式
+- Press **Start game** or **Enter**. In the main menu, **How to play** explains the game in four cards and
+  links to the **Species atlas**; **Credits** lists the sources and licenses of all assets. Move the mouse to
+  steer the school; **hold left click or Space to sprint**. Once stamina runs out, release both and press
+  again to sprint. Sprint bites against yellow-ring prey deal triple damage (four times during Frenzy).
+  **Hold right click to spread out, or toggle spread/gather with Tab.** Spreading widens the foraging area but
+  draws the attention of hunting packs. The status row at the top never captures the mouse.
+- A predator about to lunge shrinks and brightens, and a red dashed line shows where it will strike. Move off
+  the line or sprint away; large predators can swallow several fish at once. Kelp forests hide the school but
+  slow it down; jellyfish stings paralyze a fish for a moment. A pink-violet light may be an angler's lure,
+  squid ink clouds block the view, and deep octopuses hide next to thermal vents.
+- Swim through golden plankton, or let your fish's mouths touch prey. Fish at **80% of your size or smaller**
+  can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
+  (yellow ring); fish **160% or larger** cannot be hurt (red ring). A predator chasing you pulses red, and
+  dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
+  that come close when their size allows. After eating a fish a predator backs off for about three seconds,
+  and for the first 12 seconds of a run predators avoid the spawn area.
+- Feeding fills the **Next fish** breeding bar. When it is full a new fish is born and the bar empties. At the
+  30-fish cap the bar stays full, and a fish is born as soon as a predator opens a slot. The school never
+  starves; small food still fills the breeding bar but gives less level growth.
+- Eating again within two seconds keeps a **Combo** going; the combo raises growth (up to `1.5` times) and the
+  stamina restored by each bite. Fifteen meals in a row trigger **Frenzy**: sprinting is free, bites hit
+  harder, and yellow-ring predators avoid you and cannot kill your fish; red-ring predators are still deadly.
+  Faint markers at the screen edge point to coral reefs, kelp forests and thermal vents.
+- Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
+  silhouettes of the newly edible species and those still too big; **click a card or press 1 / 2 / 3** to pick
+  a stackable trait. **Goal:** dive to the bottom of the Midnight Zone in the `20000 × 16000` ocean and defeat
+  the Leviathan together. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
+  lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
+  kills and chosen traits; press **Continue** or **Enter** to keep exploring. The run ends when the whole
+  school is gone.
+- **M** toggles music and sound effects (kept across restarts). **Esc** pauses and resumes; the pause menu can
+  restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
+  shows collision geometry and **F3** toggles developer information.
 
-執行 `./abyss --demo-mode`（Windows PowerShell：`.\abyss.exe --demo-mode`），畫面持續標示 **DEMO**。按 **F2** 開啟場景選單，點選或按 **1–6** 載入開局、暮光帶圍攻、即將升級、巨獸戰、滅絕或狀態效果展示；再按 F2 或 Esc 可關閉選單。同一場景及 `--seed` 可重建同一起始狀態。
+The window can be resized, and the main menu can switch to full screen. The game draws at the native pixel
+resolution of the framebuffer and fits the view of the ocean to the aspect ratio; the top row shows the
+school, growth, breeding, stamina, depth and the active combo. `--quick-start` skips the main menu and
+`--seed=73` sets the world seed. `--backend=brute|grid|parallel` selects the backend; `--workers=1..64`
+applies to `parallel` only and defaults to 1 to 8 based on the hardware threads. `--dev-info` starts with
+developer information shown and `--no-audio` skips the audio device. Restarting keeps the backend, worker
+count and seed; `--help` lists the options.
 
-| 按鍵 | 展示用途 |
+### Demo mode
+
+Run `./abyss --demo-mode` (Windows PowerShell: `.\abyss.exe --demo-mode`); the screen stays labeled
+**DEMO**. Press **F2** to open the scene picker, then click or press **1–6** to load the opening, the
+Twilight swarm, about to level up, the Leviathan battle, extinction or the status-effects showcase; F2 or Esc
+closes the picker. The same scene with the same `--seed` rebuilds the same starting state.
+
+| Key | Demo use |
 |---|---|
-| **F4** | 即時循環切換 Brute → Grid → Parallel。疊層顯示後端、背景工作者數、總魚數、每刻平均／最近耗時與 FPS。 |
-| **F5** | 在遊玩中填滿下一級成長條，進入演化選卡。 |
-| **F6** | 最多新增五隻己方魚；全隊最多 30 隻。 |
-| **F7** | 瞬移到下一個深度帶：日照帶 → 暮光帶 → 午夜帶 → 日照帶。 |
+| **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
+| **F5** | Fill the growth bar during play and open the level-up cards. |
+| **F6** | Add up to five fish; the school holds at most 30. |
+| **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight. |
 
-展示計時從最近一次切換或載入重算；桌面 FPS 和刻耗時用於展示，正式基準請使用 `abyss_benchmark`。上述快捷鍵在正式開局無效。
+Demo timing restarts after every switch or scene load. Desktop FPS and tick times are for presentation only;
+use `abyss_benchmark` for measurements. These shortcuts do nothing in a normal run.
 
-## 專案網站與 API 文件
+## Project website and API documentation
 
-專案網站（英文）由 Doxygen 產生，並由 GitHub Actions（`docs.yml`）在推送到 `main` 後部署至：
+The project website is generated by Doxygen and deployed by GitHub Actions (`docs.yml`) after every push to
+`main`:
 
 > https://wulukewu.github.io/abyss-evolution/
 
-網站包含兩部分：`docs/site/` 的英文導覽頁（首頁、玩法、下載與建置、架構、API 導覽、素材與授權），以及從標頭英文註解產生的 API 參考（各類別成員說明、UML 關係圖、函式呼叫圖與被呼叫圖，需 Graphviz）。外觀沿用遊戲介面配色（`src/ui_palette.hpp`）與 Inter 字型，樣式在 `docs/site/theme/`；網站截圖是 Linux Xvfb 下實際執行遊戲的畫面。改玩法、操作或建置方式時，請一併更新對應的英文頁。拉取請求也會建立 HTML artifact 供預覽，並在執行紀錄印出 `build/docs/warnings.log`。在本機重新產生相同內容：
+It has two parts: the English guide pages in `docs/site/` (home, how to play, download and build,
+architecture, API guide, credits) and the API reference generated from the English header comments (class
+members, UML diagrams, and call and caller graphs, which need Graphviz). The look follows the game's interface
+colors (`src/ui_palette.hpp`) and the Inter font; the theme lives in `docs/site/theme/`, and the screenshots
+are real captures of the game running under Xvfb on Linux. When you change gameplay, controls or the build,
+update the matching guide page too. Pull requests also upload an HTML artifact for preview and print
+`build/docs/warnings.log` in the job log. To regenerate the same site locally:
 
 ```sh
-doxygen Doxyfile                       # 直接輸出到 build/docs/html/
-cmake --preset headless-debug && cmake --build build/headless-debug --target docs   # 找得到 Doxygen 時才會有 docs 目標
+doxygen Doxyfile                       # writes build/docs/html/
+cmake --preset headless-debug && cmake --build build/headless-debug --target docs   # the docs target exists only when CMake finds Doxygen
 ```
 
-結果與線上站點相同，可用瀏覽器打開 `build/docs/html/index.html` 檢查。
+Open `build/docs/html/index.html` in a browser to check the result.
 
+## Download the desktop game
 
-## 下載桌面版
+Sign in to GitHub, open [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml),
+choose a successful run of the branch you want (usually `main`) and scroll to **Artifacts**.
 
-登入 GitHub，打開 [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml)，選擇欲下載分支的一筆成功執行紀錄，捲到 **Artifacts**。Windows 支援開發期間可從 [Draft PR #8 的檢查](https://github.com/wulukewu/abyss-evolution/pull/8/checks)進入該次執行。
+Draft PRs run the fast tier, which already produces every desktop package and compares the traces of four
+toolchains. Once a PR is marked ready, the full tier adds the three-backend playthroughs on Windows and macOS.
+The full tier must be green before merging; see [CI tiers](docs/DEVELOPMENT.md#ci-分層).
 
-Draft PR 的快速層已產出各桌面下載包並比對四工具鏈軌跡；PR 轉 Ready 後，完整層加跑 Windows 和 macOS 的三後端通關。合併前須確認完整層全綠，詳見 [CI 分層](docs/DEVELOPMENT.md#ci-分層)。
-
-| 平台 | 選擇的 Artifact | 解壓縮後執行 |
+| Platform | Artifact | After unzipping |
 |---|---|---|
-| Windows x64 | `abyss-windows-x64` | 解開內層 ZIP，雙擊 `abyss.exe`。 |
-| Apple Silicon macOS | `abyss-macos-arm64` | 解開內層 ZIP，在該目錄執行 `./abyss`。 |
-| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | `tar -xzf abyss-linux-x86_64.tar.gz`，再執行 `./abyss`。 |
+| Windows x64 | `abyss-windows-x64` | Unzip the inner ZIP and double-click `abyss.exe`. |
+| Apple Silicon macOS | `abyss-macos-arm64` | Unzip the inner ZIP and run `./abyss` in that folder. |
+| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | `tar -xzf abyss-linux-x86_64.tar.gz`, then run `./abyss`. |
 
-各包附 `HOW_TO_RUN.txt`。若系統因未簽章或未經公證而阻擋，確認來源後，Windows 可在 SmartScreen 按「其他資訊 → 仍要執行」；macOS 可在 Finder 按右鍵「打開」，或在終端機執行 `xattr -d com.apple.quarantine ./abyss` 後重試。
+Each package includes `HOW_TO_RUN.txt`. The builds are neither signed nor notarized. If the system blocks
+them, check where the file came from, then on Windows choose *More info → Run anyway* in SmartScreen; on
+macOS right-click the file in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss` in a
+terminal and try again.
 
-## Ubuntu：無圖形建置與測試
+## Ubuntu: headless build and tests
 
-需要支援 C++20 的編譯器、CMake 3.22 以上及 Ninja。安裝工具後，從儲存庫根目錄執行：
+You need a C++20 compiler, CMake 3.22 or newer and Ninja. After installing the tools, run from the
+repository root:
 
 ```sh
 sudo apt update
@@ -72,7 +132,11 @@ ctest --preset headless-debug --output-on-failure
 ./build/headless-debug/abyss_tests
 ```
 
-`headless-debug` 設定 `ABYSS_BUILD_GAME=OFF`，不會搜尋或下載 raylib，也不需要顯示伺服器、音訊或網路。CTest 包含 **60 項測試**：48 個功能案例、1 個同平台重播、4 個最佳化案例、2 個正式通關案例（每個跑三後端）、4 個天真玩家生存案例（每個跑 5 個種子）及 1 個閃避回歸。Grid、Parallel 通關逐刻共用同種子的 Brute 對照，完整大世界回歸較耗時。
+`headless-debug` sets `ABYSS_BUILD_GAME=OFF`: it neither looks for nor downloads raylib, and needs no
+display server, audio or network. CTest runs **60 tests**: 48 functional cases, 1 same-platform replay, 4
+optimization cases, 2 official playthroughs (each on all three backends), 4 naive-player survival cases (5
+seeds each) and 1 dodge regression. The Grid and Parallel playthroughs are compared tick by tick with a Brute
+run of the same seed, so the full large-world regressions take a while.
 
 ```sh
 cmake --preset headless-release
@@ -82,9 +146,10 @@ ctest --preset headless-release --output-on-failure
 ./build/headless-release/abyss_playthrough 73 parallel 4
 ```
 
-## Apple Silicon macOS：原生建置與試玩
+## Apple Silicon macOS: native build and playtest
 
-從乾淨的工作目錄檢出待驗提交，在已登入桌面的**原生 arm64** 終端機執行。首次需要 `xcode-select --install` 和 `brew install cmake ninja`。
+Check out the commit to verify in a clean working tree and run these in a **native arm64** terminal of a
+logged-in desktop session. The first time, run `xcode-select --install` and `brew install cmake ninja`.
 
 ```sh
 test "$(uname -m)" = arm64
@@ -96,11 +161,14 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-預期 CTest 60/60。作者已試玩 7B、7C 及 Fun pass。HiDPI 修改待用 Retina 實機確認文字和魚輪廓、視窗縮放及全螢幕往返；也請實際點擊選單並把滑鼠移到頂部狀態列確認轉向。
+Expect CTest 60/60. The author has played 7B, 7C and the Fun pass. The HiDPI changes still need a check on a
+Retina display: text and fish outlines, window resizing and switching to and from full screen. Please also
+click the menus and move the mouse over the top status row to confirm the school keeps steering.
 
-## Windows x64：原生建置與試玩
+## Windows x64: native build and playtest
 
-安裝 Visual Studio 2022 或 Build Tools 2022 的 **使用 C++ 的桌面開發**（含 MSVC v143 x64 工具及 Windows SDK），以及 CMake 3.22 以上。從 PowerShell 在儲存庫根目錄執行：
+Install Visual Studio 2022 or Build Tools 2022 with the **Desktop development with C++** workload (MSVC v143
+x64 tools and a Windows SDK), and CMake 3.22 or newer. From PowerShell at the repository root:
 
 ```powershell
 cmake --preset windows-release
@@ -109,18 +177,21 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-預期 CTest 60/60。遊戲是視窗程式；若要讀 `--help` 或 `--font-license` 的輸出，可在 PowerShell 等待並重新導向，例如：
+Expect CTest 60/60. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
+it and redirect it in PowerShell, for example:
 
 ```powershell
 Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
 Get-Content help.txt
 ```
 
-Windows 11 實機試玩待確認：在 100% 和 150% 顯示縮放下點擊選單、確認魚群跟著滑鼠移動，往返全螢幕並測試音訊。
+A Windows 11 playtest is still pending: click the menus at 100% and 150% display scaling, confirm the school
+follows the mouse, switch to and from full screen, and test the audio.
 
-## Ubuntu：選擇性建置圖形版
+## Ubuntu: optional desktop build
 
-圖形版使用 X11。先安裝開發套件，再使用與 macOS 相同的建置及測試指令：
+The desktop game uses X11. Install the development packages, then use the same build and test commands as on
+macOS:
 
 ```sh
 sudo apt install libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
@@ -130,15 +201,30 @@ ctest --preset desktop-debug --output-on-failure
 ./build/desktop-debug/abyss
 ```
 
-執行視窗需有支援 OpenGL 的 X11 工作階段；純伺服器環境請用無圖形版。三平台的圖形版皆在首次設定時下載固定版本的 raylib；建置完成後，啟動程式不需連網。
-正式展示改用 `desktop-release`，同樣有 configure、build 和 test preset。字型與音訊已嵌入執行檔，沒有執行期資料檔需要搬移；舊版候選包流程保留於 [Phase 6 紀錄](docs/delivery/RELEASE_CANDIDATE.md)。
+Running the window needs an X11 session with OpenGL; on a server without graphics use the headless build. On
+all three platforms the desktop build downloads a pinned raylib version the first time it is configured;
+after building, the game runs without a network connection.
+For presentations use `desktop-release`, which has configure, build and test presets too. Fonts and audio are
+embedded in the executable, so there are no runtime data files to copy; the earlier release-candidate
+process is kept in the [Phase 6 record](docs/delivery/RELEASE_CANDIDATE.md).
 
-## 專案結構與文件
+## Project layout and documents
 
-- `include/abyss/`、`src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`：獨立模擬核心 `abyss_core`。
-- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`：桌面程式 `abyss`，負責 raylib 視窗、輸入、相機、時間累加、事件回饋、程序化繪製及音訊。
-- `tests/simulation_test.cpp`：48 個功能案例與 1 個同平台重播。`tests/playthrough.cpp`：兩條三後端正式通關路線、四組天真玩家策略與閃避。`tests/optimization_test.cpp`：網格、等價、工作池與途中切換後端測試。`tests/linux_gui.sh`：Linux 實際滑鼠攝食、暫停、退出、掠食者遭遇與介面穿透；`tests/linux_demo.sh`：展示模式的場景、快捷鍵與後端切換。
-- `benchmarks/`：[Phase 7B 正式開局壓力測試](docs/PHASE_7.md#7b-驗證紀錄)；[Phase 4 效能紀錄](docs/PERFORMANCE.md)保留舊規則的工作負載與數據。
-- [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
+- `include/abyss/` and `src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`:
+  the standalone simulation core `abyss_core`.
+- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`: the desktop program `abyss`, which handles
+  the raylib window, input, camera, time accumulation, event feedback, procedural drawing and audio.
+- `docs/site/`: the English guide pages and theme of the project website.
+- `tests/simulation_test.cpp`: 48 functional cases and 1 same-platform replay. `tests/playthrough.cpp`: two
+  official three-backend playthrough routes, four naive-player strategies and the dodge test.
+  `tests/optimization_test.cpp`: grid, equivalence, worker-pool and mid-run backend-switch tests.
+  `tests/linux_gui.sh`: real mouse feeding, pause, quit, predator encounters and UI pass-through on Linux;
+  `tests/linux_demo.sh`: demo-mode scenes, shortcuts and backend switching.
+- `benchmarks/`: the [Phase 7B official-start stress test](docs/PHASE_7.md#7b-驗證紀錄); the
+  [Phase 4 performance record](docs/PERFORMANCE.md) keeps the workloads and data of the older rules.
+- [Submitted proposal](docs/proposal.pdf) · [Gameplay improvements](docs/PHASE_5.md) · [Design](docs/DESIGN.md) ·
+  [Roadmap](docs/ROADMAP.md) · [Development workflow](docs/DEVELOPMENT.md) ·
+  [Dependencies and references](docs/REFERENCES.md) · [Art direction](docs/ART_DIRECTION.md) · [AGENTS.md](AGENTS.md)
 
-完整的早期設計討論另見 [專案筆記](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)（可能需要私人儲存庫權限）。
+The full early design discussion is in the [project notes](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)
+(may require access to a private repository).
