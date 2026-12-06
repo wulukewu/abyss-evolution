@@ -32,11 +32,11 @@ enum class Menu { playing, paused, evolving, evolution, extinct, restart, title,
 enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choice1, choice2, choice3,
                       start, fullscreen, guide, credits, atlas, back,
                       demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction,
-                      demo_status };
+                      demo_status, tab_overview, tab_settings };
 
 /// Simple vector pictograms shared by the HUD, the pause button and the evolution cards.
 enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, pause,
-                  speed, breed, eye, bite };
+                  speed, breed, eye, bite, clock };
 
 /**
  * @brief Draw a flat vector icon from raylib primitives.
@@ -46,6 +46,26 @@ enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, p
  * @param color Single fill/stroke colour.
  */
 void draw_icon(Icon icon, Vector2 center, float radius, Color color);
+
+/**
+ * @brief Plain-language trait name shown on cards and in the pause overview.
+ * @param trait Upgrade to describe.
+ * @return Static string such as "Faster Swimming".
+ */
+[[nodiscard]] const char* trait_name(Upgrade trait) noexcept;
+/**
+ * @brief Pictogram used for a trait.
+ * @param trait Upgrade to describe.
+ * @return The matching icon.
+ */
+[[nodiscard]] Icon trait_pictogram(Upgrade trait) noexcept;
+/**
+ * @brief Cumulative effect of a trait over the run, e.g. "Speed 125%".
+ * @param trait Upgrade to describe.
+ * @param effects The school's stacked effects (Simulation::effects()).
+ * @return Short text with the current stat value.
+ */
+[[nodiscard]] std::array<char, 40> trait_total(Upgrade trait, const EvolutionEffects& effects);
 
 /**
  * @brief Owner of the two embedded Inter atlases (body and display sizes).

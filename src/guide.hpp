@@ -46,6 +46,15 @@ public:
      */
     void update(const Simulation& run, float seconds, bool playing);
 
+    /**
+     * @brief Turn hints on or off mid-session; turning them off hides the current one at once.
+     * @param enabled New state.
+     */
+    void set_enabled(bool enabled) noexcept {
+        if (enabled_ && !enabled) { hint_.alpha = 0; active_ = none; level_alpha_ = 0; }
+        enabled_ = enabled;
+    }
+
     /** @brief Hint to draw this frame (alpha zero when none). */
     [[nodiscard]] const GuideHint& hint() const noexcept { return hint_; }
 

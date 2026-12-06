@@ -873,34 +873,6 @@ void draw_overlay(const UiFont& font, const char* title, const char* detail) {
     font.text(detail, 246, 284, 17, interface_muted);
 }
 
-void draw_victory(const UiFont& font, const Simulation& run) {
-    draw_panel({194, 105, 572, 395}, interface_panel, ui_palette::mint);
-    font.text("VICTORY  /  RUN SUMMARY", 218, 126, 14, ui_palette::mint);
-    font.text("Leviathan defeated", 218, 149, 39);
-    const auto& statistics = run.statistics();
-    const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
-    const auto number = [&](int column, int row, const char* label, const char* value) {
-        const float x = 218 + column * 180.0F;
-        const float y = 217 + row * 54.0F;
-        font.text(label, x, y, 13, interface_muted);
-        font.text(value, x, y + 15, 23);
-    };
-    number(0, 0, "PLAY TIME", TextFormat("%llu:%02llu", seconds / 60, seconds % 60));
-    number(1, 0, "PEAK SCHOOL", TextFormat("%zu", statistics.peak_population));
-    number(2, 0, "FISH LOST", TextFormat("%llu", static_cast<unsigned long long>(statistics.losses)));
-    number(0, 1, "FINAL LEVEL", TextFormat("%u", run.level()));
-    number(1, 1, "SURVIVORS", TextFormat("%zu", run.population()));
-    number(2, 1, "PREY KILLED", TextFormat("%llu", static_cast<unsigned long long>(statistics.kills)));
-    font.text("TRAITS CHOSEN", 218, 334, 13, violet);
-    if (statistics.upgrades.empty()) font.text("None chosen this run", 218, 354, 16, interface_muted);
-    for (std::size_t i = 0; i < statistics.upgrades.size(); ++i) {
-        const float x = 218 + static_cast<float>(i % 3) * 180;
-        const float y = 354 + static_cast<float>(i / 3) * 23;
-        font.text(TextFormat("%zu. %s", i + 1, upgrade_info(statistics.upgrades[i]).name), x, y, 16);
-    }
-    font.text("Your school can keep exploring.", 218, 407, 16, interface_muted);
-}
-
 void draw_screen_rim(Vector2 size, Color tint) {
     const Color clear = Fade(tint, 0);
     constexpr int rim = 101;
@@ -1168,13 +1140,13 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size)
     }
 }
 
-void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
-    switch (menu) {
+void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& state) {
+    switch (state.menu) {
     case Menu::evolution: draw_evolution(font, run); break;
-    case Menu::paused: draw_overlay(font, "Paused", "Esc to resume."); break;
+    case Menu::paused: draw_pause_menu(font, run, state.pause, state.settings, state.mouse, state.fullscreen, state.time); break;
     case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
-    case Menu::victory: draw_victory(font, run); break;
-    case Menu::extinct: draw_overlay(font, "Game Over", "Your school has gone extinct."); break;
+    case Menu::victory: draw_ending_card(font, run, true, state.time); break;
+    case Menu::extinct: draw_ending_card(font, run, false, state.time); break;
     case Menu::demo:
         draw_panel({248, 104, 464, 404});  // six 48 px rows from y 202 plus padding
         font.text("Demo scenes", 277, 121, 35);
@@ -1206,16 +1178,16 @@ SceneCamera scene_camera(const Simulation& run, Camera2D camera, const ViewState
     scene.boss = state.leviathan ? run.find_agent(*state.leviathan) : nullptr;
     scene.near_boss = scene.boss && !run.game_over() &&
         length_squared(scene.boss->position - run.school_center()) < 750.0 * 750.0;
-    float shake = state.shake;
-    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::windup) {
+    float shake = state.settings.screen_shake ? state.shake : 0.0F;
+    if (state.settings.screen_shake && scene.near_boss && scene.boss->attack.phase == AttackPhase::windup) {
         const float charge = 1.0F - static_cast<float>(scene.boss->attack.ticks) / Simulation::leviathan_windup;
         shake = std::max(shake, .40F + 1.25F * charge);
     }
-    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::lunge && scene.boss->attack.ticks > 17) {
+    if (state.settings.screen_shake && scene.near_boss && scene.boss->attack.phase == AttackPhase::lunge && scene.boss->attack.ticks > 17) {
         shake = std::max(shake, 1.8F);
     }
     // Only the drawing camera shakes. The pointer always uses the stable camera.
-    if (state.menu == Menu::playing && state.punch > 0) {
+    if (state.settings.screen_shake && state.menu == Menu::playing && state.punch > 0) {
         // Bite/loss/lunge punch: a few pixels of offset and about 1% zoom, render-only like the shake.
         const auto punch = punch_view(state.punch, state.time);
         scene.camera.offset.x += punch.dx;
@@ -1237,7 +1209,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         if (layers) {
             const Vector2 pixels{static_cast<float>(frame.width), static_cast<float>(frame.height)};
             frame_projection(frame.width, frame.height, pixels);
-            layers->composite({pass->view, state.time, pass->depth});
+            layers->composite({pass->view, state.time, pass->depth, state.settings.brightness});
             frame_projection(frame.width, frame.height, frame.size);
         } else {
             draw_world(font, run, state, frame.size, *pass, hits);
@@ -1260,7 +1232,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         draw_front_page(font, state.menu, state.time, state.audio_status,
                         {-frame.menu_origin.x, -frame.menu_origin.y, frame.size.x, frame.size.y});
     } else {
-        draw_game_menu(font, run, state.menu);
+        draw_game_menu(font, run, state);
     }
     draw_buttons(font, layout(state.menu, run), state.mouse);
     rlPopMatrix();

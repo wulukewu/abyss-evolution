@@ -40,6 +40,7 @@ uniform vec3 shadowColor;
 uniform vec3 highlightColor;
 uniform vec4 grade;      // x: palette pull, y: desaturation, z: surface light, w: vignette
 uniform vec3 lightGain;  // x: sharp glow, y: tight bloom, z: wide bloom
+uniform float brightness; // user exposure factor, 1 = the shipped look
 out vec4 finalColor;
 
 float caustic(vec2 p) {
@@ -74,6 +75,7 @@ void main() {
 
     vec2 edge = (screen - 0.5) * vec2(1.0, 1.22);
     c *= mix(1.0, smoothstep(0.98, 0.22, length(edge)), grade.w);
+    c *= brightness;
     // Hue-preserving soft shoulder: stacked light rolls off instead of clipping to white.
     float peak = max(c.r, max(c.g, c.b));
     if (peak > 0.78) {
@@ -85,7 +87,7 @@ void main() {
 )";
 
 enum Location {
-    glow_tex, bloom_tex, wide_tex, resolution, view, time, shadow, highlight, grade, gain, direction, count
+    glow_tex, bloom_tex, wide_tex, resolution, view, time, shadow, highlight, grade, gain, brightness, direction, count
 };
 static_assert(count <= 16);
 
@@ -169,7 +171,7 @@ bool PostFx::prepare(int width, int height) {
         constexpr std::array<std::pair<Location, const char*>, count - 1> names{{
             {glow_tex, "glowTex"}, {bloom_tex, "bloomTex"}, {wide_tex, "wideTex"}, {resolution, "resolution"},
             {view, "view"}, {time, "time"}, {shadow, "shadowColor"}, {highlight, "highlightColor"},
-            {grade, "grade"}, {gain, "lightGain"},
+            {grade, "grade"}, {gain, "lightGain"}, {brightness, "brightness"},
         }};
         for (const auto& [index, name] : names) locations_[index] = GetShaderLocation(composite_, name);
         locations_[direction] = GetShaderLocation(blur_, "direction");
@@ -260,6 +262,7 @@ void PostFx::composite(const GradeParams& params) {
     SetShaderValue(composite_, locations_[highlight], &g.highlight, SHADER_UNIFORM_VEC3);
     SetShaderValue(composite_, locations_[grade], grade_values, SHADER_UNIFORM_VEC4);
     SetShaderValue(composite_, locations_[gain], &g.gain, SHADER_UNIFORM_VEC3);
+    SetShaderValue(composite_, locations_[brightness], &params.brightness, SHADER_UNIFORM_FLOAT);
     DrawTexturePro(color_.texture, {0, 0, static_cast<float>(layer_width_), -static_cast<float>(layer_height_)},
                    {0, 0, size[0], size[1]}, {}, 0, WHITE);
     EndShaderMode();

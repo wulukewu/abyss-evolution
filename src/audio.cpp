@@ -66,13 +66,15 @@ GameAudio::GameAudio(bool enabled) {
         if (!IsWaveValid(wave)) continue;
         sounds_[i] = LoadSoundFromWave(wave);
         UnloadWave(wave);
-        if (IsSoundValid(sounds_[i])) SetSoundVolume(sounds_[i], asset.volume);
+        base_[i] = asset.volume;
+        if (IsSoundValid(sounds_[i])) SetSoundVolume(sounds_[i], asset.volume * sfx_volume_);
     }
     const synth::Clip synthesised[]{synth::team_bite(), synth::predator_bite(), synth::frenzy_start(),
                                     synth::frenzy_end(), synth::level_up(), synth::leviathan_hit(),
                                     synth::leviathan_lunge()};
     for (std::size_t i = 0; i < std::size(synthesised); ++i) {
         sounds_[std::size(effects) + i] = make_sound(synthesised[i], synth_volume[i]);
+        base_[std::size(effects) + i] = synth_volume[i];
     }
     for (unsigned step = 0; step < synth::combo_steps; ++step) combo_[step] = make_sound(synth::combo_tick(step), .45F);
 }
@@ -91,14 +93,20 @@ void GameAudio::play(SoundCue cue) {
     if (cooldown_[index] > 0) return;
     cooldown_[index] = cue_gap[index];
     const auto sound = sounds_[index];
-    if (IsSoundValid(sound)) PlaySound(sound);
+    if (IsSoundValid(sound)) {
+        SetSoundVolume(sound, base_[index] * sfx_volume_);
+        PlaySound(sound);
+    }
 }
 
 void GameAudio::play_combo(unsigned depth) {
     if (!ready_ || muted_ || depth < 2 || combo_cooldown_ > 0) return;
     combo_cooldown_ = .07F;
     const auto sound = combo_[std::min<std::size_t>(depth - 2, combo_.size() - 1)];
-    if (IsSoundValid(sound)) PlaySound(sound);
+    if (IsSoundValid(sound)) {
+        SetSoundVolume(sound, .45F * sfx_volume_);
+        PlaySound(sound);
+    }
 }
 
 void GameAudio::update(const Simulation& run, float seconds) {
@@ -120,7 +128,7 @@ void GameAudio::update(const Simulation& run, float seconds) {
         const bool selected = active == i && !run.game_over();
         gains_[i] = std::clamp(gains_[i] + (selected ? seconds : -seconds) / 1.45F, 0.0F, 1.0F);
         if (gains_[i] > 0) {
-            SetMusicVolume(music, gains_[i] * tracks[i].volume);
+            SetMusicVolume(music, gains_[i] * tracks[i].volume * music_volume_);
             if (!IsMusicStreamPlaying(music)) PlayMusicStream(music);
             UpdateMusicStream(music);
         } else if (IsMusicStreamPlaying(music)) {
@@ -131,7 +139,15 @@ void GameAudio::update(const Simulation& run, float seconds) {
 
 void GameAudio::toggle_mute() {
     muted_ = !muted_;
-    if (ready_) SetMasterVolume(muted_ ? 0.0F : 1.0F);
+    if (ready_) SetMasterVolume(muted_ ? 0.0F : master_);
+}
+
+void GameAudio::set_levels(float master, float music, float sfx, bool muted) {
+    master_ = std::clamp(master, 0.0F, 1.0F);
+    music_volume_ = std::clamp(music, 0.0F, 1.0F);
+    sfx_volume_ = std::clamp(sfx, 0.0F, 1.0F);
+    muted_ = muted;
+    if (ready_) SetMasterVolume(muted_ ? 0.0F : master_);
 }
 
 }  // namespace abyss
