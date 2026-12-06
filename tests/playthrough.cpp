@@ -9,6 +9,8 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <vector>
 
 namespace {
 using namespace abyss;
@@ -18,12 +20,78 @@ constexpr unsigned continuation = 240;
 constexpr unsigned fastest_victory = 18'000;
 constexpr unsigned slowest_victory = 25'200;
 constexpr unsigned survival_ticks = 3600;
-constexpr std::size_t minimum_patrol_losses_per_seed = 1;
-constexpr std::size_t minimum_patrol_total_losses = 28;
 constexpr std::size_t minimum_patrol_level_ups = 4;
+// Patrol danger is judged on a wider sample than the five survival seeds, whose loss totals swing
+// with small rule changes. Baseline: main at 7dddb71 lost 259 fish over seeds 1000-1029 on this
+// route (8.63 per seed, no zero-loss seed); a revision must keep at least 90% of that danger and
+// at most three zero-loss seeds (owner decision 2026-12-06, docs/PHASE_7.md 7G).
+constexpr std::uint32_t danger_first_seed = 1000;
+constexpr std::size_t danger_seeds = 30;
+constexpr std::size_t minimum_danger_losses = 233;
+constexpr std::size_t maximum_zero_loss_seeds = 3;
 constexpr std::size_t minimum_compact_lunge_losses = 1;
 constexpr unsigned maximum_evaded_loss_percent = 50;
 constexpr std::array survival_seeds{20261130u, 73u, 42u, 1729u, 314159u};
+
+/// The scripted novice route: target relative to the school's start for one tick.
+Vec2 novice_target(std::string_view strategy, const Simulation& run, Vec2 start, unsigned tick) {
+    Vec2 target = start;
+    if (strategy == "circle") {
+        const float angle = static_cast<float>(tick) * 0.006F;
+        const auto heading = portable_math::sin_cos(angle);
+        target = start + Vec2{160 * static_cast<float>(heading.cos), 120 * static_cast<float>(heading.sin)};
+    } else if (strategy == "patrol") {
+        const bool outbound = (tick / 430) % 2 == 0;
+        target = start + (outbound ? Vec2{1000, 470} : Vec2{-430, 80});
+    } else if (strategy == "dive") {
+        // Enter Twilight and return on a fixed schedule, without reading predators or food.
+        target.y = tick < 1500 ? run.world().size.y * 0.27F : start.y;
+    } else if (strategy != "still") {
+        throw std::invalid_argument("Unknown novice strategy");
+    }
+    return target;
+}
+
+/// Fish of the school eaten on the patrol route in one seed's opening (stops early on extinction).
+std::size_t patrol_losses(std::uint32_t seed) {
+    Simulation run(seed, {Backend::grid});
+    const auto start = run.school_center();
+    std::size_t eaten = 0;
+    for (unsigned tick = 0; tick < survival_ticks && !run.game_over(); ++tick) {
+        while (!run.evolution_options().empty()) {
+            if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
+        }
+        run.step({novice_target("patrol", run, start, tick)});
+        eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
+            return death.species == Species::player;
+        });
+    }
+    return eaten;
+}
+
+/// Patrol danger over the wider seed sample, run on independent simulations in parallel.
+void patrol_danger() {
+    std::vector<std::size_t> losses(danger_seeds);
+    const std::size_t workers = std::clamp<std::size_t>(std::thread::hardware_concurrency(), 1, 8);
+    std::vector<std::thread> pool;
+    for (std::size_t worker = 0; worker < workers; ++worker) {
+        pool.emplace_back([&losses, worker, workers] {
+            for (std::size_t i = worker; i < danger_seeds; i += workers) {
+                losses[i] = patrol_losses(danger_first_seed + static_cast<std::uint32_t>(i));
+            }
+        });
+    }
+    for (auto& thread : pool) thread.join();
+    std::size_t total = 0, zero = 0;
+    for (std::size_t i = 0; i < danger_seeds; ++i) {
+        std::cout << "danger seed=" << danger_first_seed + i << " eaten=" << losses[i] << '\n';
+        total += losses[i];
+        zero += losses[i] == 0;
+    }
+    std::cout << "danger total=" << total << " zero_loss_seeds=" << zero << std::endl;
+    if (total < minimum_danger_losses) throw std::runtime_error("Patrol danger fell below 90% of the baseline");
+    if (zero > maximum_zero_loss_seeds) throw std::runtime_error("Too many patrol seeds lost no fish");
+}
 
 void novice(std::string_view strategy) {
     std::size_t level_ups = 0;
@@ -39,21 +107,7 @@ void novice(std::string_view strategy) {
             while (!run.evolution_options().empty()) {
                 if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
             }
-            Vec2 target = start;
-            if (strategy == "circle") {
-                const float angle = static_cast<float>(tick) * 0.006F;
-                const auto heading = portable_math::sin_cos(angle);
-                target = start + Vec2{160 * static_cast<float>(heading.cos), 120 * static_cast<float>(heading.sin)};
-            } else if (strategy == "patrol") {
-                const bool outbound = (tick / 430) % 2 == 0;
-                target = start + (outbound ? Vec2{1000, 470} : Vec2{-430, 80});
-            } else if (strategy == "dive") {
-                // Enter Twilight and return on a fixed schedule, without reading predators or food.
-                target.y = tick < 1500 ? run.world().size.y * 0.27F : start.y;
-            } else if (strategy != "still") {
-                throw std::invalid_argument("Unknown novice strategy");
-            }
-            run.step({target});
+            run.step({novice_target(strategy, run, start, tick)});
             if (first_level_up == 0 && run.level() >= 2) first_level_up = run.tick();
             eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
                 return death.species == Species::player;
@@ -67,8 +121,7 @@ void novice(std::string_view strategy) {
         level_ups += first_level_up != 0;
         total_losses += eaten;
         if (run.game_over() || run.tick() != survival_ticks ||
-            (strategy == "dive" && !run.progress().reached(Milestone::twilight)) ||
-            (strategy == "patrol" && eaten < minimum_patrol_losses_per_seed)) {
+            (strategy == "dive" && !run.progress().reached(Milestone::twilight))) {
             survived = false;
         }
     }
@@ -76,8 +129,9 @@ void novice(std::string_view strategy) {
     if (strategy == "patrol" && level_ups < minimum_patrol_level_ups) {
         throw std::runtime_error("At least four patrol seeds must reach level 2 by 3600 ticks");
     }
-    if (strategy == "patrol" && total_losses < minimum_patrol_total_losses) {
-        throw std::runtime_error("Five patrol seeds must lose at least 28 fish");
+    if (strategy == "patrol") {
+        std::cout << "survival seeds total_losses=" << total_losses << std::endl;
+        patrol_danger();
     }
 }
 

@@ -38,7 +38,7 @@ if(BUILD_TESTING)
     add_test(NAME synth_clips COMMAND abyss_synth_tests)
     set_tests_properties(synth_clips PROPERTIES LABELS functional)
     add_executable(abyss_playthrough tests/playthrough.cpp)
-    target_link_libraries(abyss_playthrough PRIVATE abyss_core)
+    target_link_libraries(abyss_playthrough PRIVATE abyss_core Threads::Threads)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
                                 feeding_contention food_regeneration exact_ratios cooperative_combat
