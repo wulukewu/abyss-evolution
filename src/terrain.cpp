@@ -191,15 +191,17 @@ void draw_face(const Face& face, const Projection& project, const RockPaint& pai
         // Normal toward open water (away from the rock); upward-facing edges catch light from above.
         Vec2 n{-d.y, d.x};
         if (n.x * face.into_rock.x + n.y * face.into_rock.y > 0) n = n * -1.0F;
-        float lit = .18F + .82F * std::clamp(-n.y, 0.0F, 1.0F);
+        // Only light-facing (upward) edges get a rim; it tapers to nothing as the edge turns away.
+        const float up = std::clamp(-n.y, 0.0F, 1.0F);
+        float lit = smooth01(.30F, .95F, up);
         if (light && light->darkness > 0) {
             const auto mid = (a + b) * .5F;
             const auto distance = static_cast<float>(length_squared(mid - light->center));
             lit *= 1 - light->darkness * .85F * smooth01(light->range * light->range * .35F,
                                                          light->range * light->range * 1.6F, distance);
         }
-        if (lit < .03F) continue;
-        DrawLineEx(project(a), project(b), paint.rim_width, Fade(paint.rim, lit * paint.rim.a / 255.0F));
+        if (lit < .05F) continue;
+        DrawLineEx(project(a), project(b), paint.rim_width * lit, Fade(paint.rim, lit * paint.rim.a / 255.0F));
     }
 }
 
@@ -238,11 +240,43 @@ void draw_layer_props(const World& world, const Projection& project, Rectangle r
 
 }  // namespace
 
+/// Fog-distant ridge and pillar silhouettes for the zones above midnight, which otherwise show only
+/// flat water. Brightness sits a few percent above the water so they read as far away.
+static void draw_distant_ridges(Vector2 size, Vec2 centre, float zoom, float depth, const Color& water) {
+    const float presence = smooth01(.12F, .30F, depth) * (1 - smooth01(.52F, .68F, depth));
+    if (presence <= 0) return;
+    struct Ridge { float parallax, base, height, lift; std::uint32_t seed; };
+    constexpr std::array ridges{Ridge{.12F, .74F, .36F, .09F, 31}, Ridge{.22F, .86F, .40F, .12F, 47}};
+    for (const auto& ridge : ridges) {
+        const float scale = zoom * ridge.parallax;
+        const Color colour = mix(water, Color{60, 120, 150, 255}, ridge.lift);
+        constexpr float step = 14;
+        const float base = size.y * ridge.base + size.y * .10F * (1 - depth);
+        const auto top_at = [&](float sx) {
+            const float wx = centre.x + (sx - size.x * .5F) / scale;
+            const float broad = noise(wx / 900, ridge.seed);
+            const float pillar = std::max(0.0F, noise(wx / 260, ridge.seed + 5) - .15F);
+            return base - size.y * ridge.height * (.35F + .25F * broad + 1.1F * pillar * pillar);
+        };
+        rlBegin(RL_TRIANGLES);
+        for (float x = 0; x < size.x; x += step) {
+            const float ya = top_at(x), yb = top_at(x + step);
+            const Color top = Fade(colour, presence * .80F), bottom = Fade(colour, presence * .95F);
+            triangle({x, ya}, top, {x + step, yb}, top, {x + step, size.y}, bottom);
+            triangle({x, ya}, top, {x + step, size.y}, bottom, {x, size.y}, bottom);
+        }
+        rlEnd();
+    }
+}
+
 bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
     if (!world.basin) return false;
     const float zoom = size.x / view.width;
     const Vec2 centre{view.x + view.width * .5F, view.y + view.height * .5F};
     const float depth = centre.y / world.size.y;
+    // Water colour as drawn by the renderer (sea_light to sea_twilight), used to key the ridges.
+    draw_distant_ridges(size, centre, zoom, depth,
+                        mix(Color{24, 86, 101, 255}, Color{18, 39, 72, 255}, smooth01(.04F, .31F, depth)));
     struct Layer { float parallax; Color sun, dusk, night; std::uint32_t seed; };
     // Far to near; colours stay close to the water so distance reads as fog.
     constexpr std::array layers{
@@ -256,7 +290,7 @@ bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
         const Rectangle region{centre.x - size.x * .5F / scale, centre.y - size.y * .5F / scale, size.x / scale,
                                size.y / scale};
         const Color edge = by_depth(depth, layer.sun, layer.dusk, layer.night);
-        const RockPaint paint{edge, scaled(edge, .82F), scaled(edge, 1.45F), 2.0F, 40};
+        const RockPaint paint{edge, scaled(edge, .82F), scaled(edge, 1.12F), 1.6F, 40};
         // Far layers get proportionally larger wobble so they do not look ruler-straight when shrunk.
         for (const auto& face : faces(world, region, 18 / scale, layer.seed, 1 / layer.parallax)) {
             draw_face(face, project, paint, 9000, nullptr);
@@ -272,9 +306,9 @@ bool draw_terrain(const World& world, Rectangle view, const TerrainLight& light,
     const float depth = (view.y + view.height * .5F) / world.size.y;
     // Near rock is darker than the water at every depth, with a cool lit rim along its crest.
     const Color edge = by_depth(depth, {18, 56, 66, 255}, {9, 22, 36, 255}, {9, 22, 29, 255});
-    const RockPaint paint{edge, scaled(edge, .30F), by_depth(depth, {110, 186, 184, 255}, {66, 116, 138, 255},
-                                                             {70, 132, 140, 255}),
-                          5.0F, 110};
+    const RockPaint paint{edge, scaled(edge, .30F), by_depth(depth, {58, 112, 112, 255}, {32, 58, 82, 255},
+                                                             {34, 74, 80, 255}),
+                          3.0F, 110};
     const Projection identity{};
     const float step = std::max(24.0F, view.width / 70);
     for (const auto& face : faces(world, view, step, 7, 1)) draw_face(face, identity, paint, 9000, &light);
