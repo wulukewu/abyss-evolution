@@ -79,6 +79,8 @@ HTML_HEADER            = docs/site/theme/header.html
 HTML_FOOTER            = docs/site/theme/footer.html
 HTML_EXTRA_STYLESHEET  = docs/site/theme/abyss.css
 HTML_EXTRA_FILES       = assets/fonts/Inter.ttf \
+                         docs/site/img/favicon.png \
+                         docs/site/img/logo.png \
                          docs/site/img/hero.jpg \
                          docs/site/img/shot-howto.jpg \
                          docs/site/img/shot-sunlight.jpg \

@@ -46,6 +46,14 @@ embed_asset(win audio/win.ogg)
 embed_asset(lose audio/lose.ogg)
 embed_asset(creature_art art/creatures.bin)
 embed_asset(prop_art art/props.bin)
+embed_asset(window_icon icon/abyss-256.png)
+
+if(WIN32)
+    # Executable icon shown by Explorer and the taskbar (the window icon is set at run time).
+    set(app_icon "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/abyss.ico")
+    list(APPEND embedded_inputs "${app_icon}")
+    string(APPEND embedded_resources "1 ICON \"${app_icon}\"\n")
+endif()
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${embedded_inputs})
 if(WIN32)

@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon/abyss-256.png" width="128" height="128" alt="Abyss: Evolution icon"/></p>
+
 # Abyss: Evolution
 
 A 2D open-world ocean survival game written in C++20: the final project for *Computer Programming and

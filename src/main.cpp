@@ -21,11 +21,22 @@
 namespace {
 using namespace abyss;
 
+/// Title-bar and taskbar icon from the embedded app icon (ignored where the platform has no window
+/// icons, such as a plain macOS executable).
+void set_window_icon() {
+    const auto bytes = assets::abyss_window_icon();
+    Image icon = LoadImageFromMemory(".png", bytes.data(), static_cast<int>(bytes.size()));
+    if (icon.data == nullptr) return;
+    SetWindowIcon(icon);
+    UnloadImage(icon);
+}
+
 class GameWindow {
 public:
     GameWindow() {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI);
         InitWindow(canvas_width, canvas_height, "Abyss: Evolution");
+        set_window_icon();
 #ifdef _WIN32
         // A DPI-aware Win32 client and its framebuffer use the same pixels.
         // Undo raylib's initial conversion back to the requested logical size.
