@@ -1136,10 +1136,10 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size)
     }
 }
 
-void draw_game_menu(const UiFont& font, const Simulation& run, Menu menu) {
-    switch (menu) {
+void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& state) {
+    switch (state.menu) {
     case Menu::evolution: draw_evolution(font, run); break;
-    case Menu::paused: draw_overlay(font, "Paused", "Esc to resume."); break;
+    case Menu::paused: draw_pause_menu(font, run, state.pause, state.settings, state.mouse, state.fullscreen); break;
     case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
     case Menu::victory: draw_victory(font, run); break;
     case Menu::extinct: draw_overlay(font, "Game Over", "Your school has gone extinct."); break;
@@ -1174,16 +1174,16 @@ SceneCamera scene_camera(const Simulation& run, Camera2D camera, const ViewState
     scene.boss = state.leviathan ? run.find_agent(*state.leviathan) : nullptr;
     scene.near_boss = scene.boss && !run.game_over() &&
         length_squared(scene.boss->position - run.school_center()) < 750.0 * 750.0;
-    float shake = state.shake;
-    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::windup) {
+    float shake = state.settings.screen_shake ? state.shake : 0.0F;
+    if (state.settings.screen_shake && scene.near_boss && scene.boss->attack.phase == AttackPhase::windup) {
         const float charge = 1.0F - static_cast<float>(scene.boss->attack.ticks) / Simulation::leviathan_windup;
         shake = std::max(shake, .40F + 1.25F * charge);
     }
-    if (scene.near_boss && scene.boss->attack.phase == AttackPhase::lunge && scene.boss->attack.ticks > 17) {
+    if (state.settings.screen_shake && scene.near_boss && scene.boss->attack.phase == AttackPhase::lunge && scene.boss->attack.ticks > 17) {
         shake = std::max(shake, 1.8F);
     }
     // Only the drawing camera shakes. The pointer always uses the stable camera.
-    if (state.menu == Menu::playing && state.punch > 0) {
+    if (state.settings.screen_shake && state.menu == Menu::playing && state.punch > 0) {
         // Bite/loss/lunge punch: a few pixels of offset and about 1% zoom, render-only like the shake.
         const auto punch = punch_view(state.punch, state.time);
         scene.camera.offset.x += punch.dx;
@@ -1205,7 +1205,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         if (layers) {
             const Vector2 pixels{static_cast<float>(frame.width), static_cast<float>(frame.height)};
             frame_projection(frame.width, frame.height, pixels);
-            layers->composite({pass->view, state.time, pass->depth});
+            layers->composite({pass->view, state.time, pass->depth, state.settings.brightness});
             frame_projection(frame.width, frame.height, frame.size);
         } else {
             draw_world(font, run, state, frame.size, *pass, hits);
@@ -1228,7 +1228,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         draw_front_page(font, state.menu, state.time, state.audio_status,
                         {-frame.menu_origin.x, -frame.menu_origin.y, frame.size.x, frame.size.y});
     } else {
-        draw_game_menu(font, run, state.menu);
+        draw_game_menu(font, run, state);
     }
     draw_buttons(font, layout(state.menu, run), state.mouse);
     rlPopMatrix();

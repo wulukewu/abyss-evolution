@@ -12,7 +12,7 @@
 - 攝食填充 **Next fish** 繁殖條。填滿會自動生一隻魚並清空；滿編（隨等級提高，Lv1 為 30 隻、每升一級 +10，Lv7 為 90 隻）時保留滿格，遭掠食造成空缺後可補一隻。魚群不會餓死；太小的食物仍能累積繁殖進度，但提供的升級成長較少。
 - 每兩秒內接著攝食可維持 **Combo**；連擊提高成長倍率（最高 `1.5` 倍），也提高每口回復的體力。連吃 15 口觸發 **Frenzy**：衝刺免費、咬擊更強，黃色掠食者會避開且咬不死你，紅色仍致命。Frenzy 持續 5 秒，期間每吞下一條魚就加 1 秒（剩餘時間上限約 8 秒、沒有總時長上限），所以持續獵魚可一直維持；浮游生物只累積連擊、不延長 Frenzy。沿淡色邊緣標記可尋找珊瑚礁、海藻林或熱泉。
 - 升級會放大整群魚、解鎖可吞的物種。選卡用輪廓圖示列出新可吞及仍咬不動的魚；**點卡或按 1／2／3** 選一項可疊加的特質。**目標：** 在 `20000 × 16000` 的海洋潛至午夜帶底部，合力吃掉深淵巨獸（Leviathan）。巨獸發光、吼叫並震動畫面時，衝刺離開撲擊路徑；撲空時可以反擊。勝利結算時間、最大族群、損失、最終等級、擊殺數及選過的特質，按 **Continue** 或 **Enter** 繼續探索；魚群全滅則本局結束。
-- **M** 開關音樂與音效，重開本局保留設定。左上角的暫停鈕（滑鼠懸停顯示 Esc）或 **Esc** 暫停／繼續，暫停選單可重開。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
+- **M** 開關音樂與音效，重開本局保留設定。左上角的暫停鈕（滑鼠懸停顯示 Esc）或 **Esc** 暫停／繼續。暫停選單左側是 Resume／Restart／Quit，右側有兩頁（點標籤、按 **Tab** 或 **1／2** 切換）：**Overview** 顯示等級與成長進度、魚群數／上限、所在海域與深度、遊玩時間、吃掉與損失數量、已選特性及累積效果、下一個目標與操作速查；**Settings** 提供主音量、音樂、音效三個滑桿，靜音、亮度（70%–130%，100% 為預設畫面）、畫面震動、新手提示、全螢幕開關（滑鼠拖曳或點擊；鍵盤 ↑↓ 選擇、←→ 調整）。滅絕後可按 **R** 重開；**Q**、視窗關閉按鈕皆可退出。**F** 顯示碰撞幾何，**F3** 切換開發者資訊。
 
 可調整視窗大小或從主選單切換全螢幕。遊戲依畫面緩衝區（framebuffer）的原生像素繪製，海洋視野依長寬比調整，頂部一列顯示魚群、成長、繁殖、體力、深度與有效連擊。`--quick-start` 跳過主選單，`--seed=73` 指定正式開局種子。`--backend=brute|grid|parallel` 選後端；`--workers=1..64` 只適用 `parallel`，省略時依硬體執行緒數取 1 至 8。`--dev-info` 可在啟動時開啟開發者資訊，`--no-audio` 跳過音訊裝置。重開保留後端、工作者及種子；`--help` 顯示參數。
 
@@ -142,3 +142,15 @@ ctest --preset desktop-debug --output-on-failure
 - [正式提案](docs/proposal.pdf) · [玩法改善](docs/PHASE_5.md) · [設計](docs/DESIGN.md) · [路線圖](docs/ROADMAP.md) · [開發流程](docs/DEVELOPMENT.md) · [依賴與引用](docs/REFERENCES.md) · [AGENTS.md](AGENTS.md)
 
 完整的早期設計討論另見 [專案筆記](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)（可能需要私人儲存庫權限）。
+
+## 設定檔
+
+設定在變更後自動存檔，下次啟動自動載入；檔案遺失或損毀時使用預設值，數值會被限制在合法範圍。格式為簡單的 `key=value` 文字檔：
+
+| 作業系統 | 位置 |
+|---|---|
+| macOS | `~/Library/Application Support/AbyssEvolution/settings.ini` |
+| Linux | `$XDG_CONFIG_HOME/abyss-evolution/settings.ini`（未設定則 `~/.config/abyss-evolution/settings.ini`） |
+| Windows | `%APPDATA%\AbyssEvolution\settings.ini` |
+
+鍵：`master_volume`、`music_volume`、`sfx_volume`（0–1）、`muted`、`brightness`（0.70–1.30）、`screen_shake`、`hints`、`fullscreen`（true／false）。命令列旗標 `--no-audio`、`--no-hints`、`--hints`（以及 `--demo-mode` 預設關閉提示）只在該次執行覆蓋設定，不會寫回檔案。`--trace` 會印出 `settings loaded` 與 `settings saved` 行。

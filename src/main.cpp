@@ -3,6 +3,8 @@
 #include "hit_feel.hpp"
 #include "demo.hpp"
 #include "guide.hpp"
+#include "pause_menu.hpp"
+#include "settings.hpp"
 #include "embedded_assets.hpp"
 
 #include <algorithm>
@@ -125,7 +127,7 @@ struct Options {
     bool developer = false;
     bool demo = false;
     bool audio = true;
-    bool hints = true;       ///< Onboarding hints; --no-hints turns them off.
+    bool no_hints = false;   ///< --no-hints turns onboarding hints off for this session.
     bool force_hints = false; ///< --hints keeps them on in --demo-mode (used for captures).
 };
 
@@ -164,6 +166,25 @@ void play(const Options& options) {
     const UiFont font;
     GameAudio audio(options.audio);
     SetTargetFPS(60);
+    // Saved preferences; command-line flags override them for this session without being written back.
+    const auto settings_file = settings_path();
+    Settings settings = load_settings(settings_file);
+    const bool hints_locked = options.no_hints || options.force_hints || options.demo;
+    const bool file_hints = settings.hints;
+    if (hints_locked) settings.hints = options.force_hints && !options.no_hints;
+    if (settings.fullscreen) ToggleBorderlessWindowed();
+    Settings persisted = settings;
+    if (hints_locked) persisted.hints = file_hints;
+    Settings applied{};
+    bool applied_once = false;
+    const auto trace_settings = [&](const char* tag) {
+        if (!options.trace) return;
+        std::cout << "settings " << tag << " path=" << settings_file.string() << " master=" << settings.master
+                  << " music=" << settings.music << " sfx=" << settings.sfx << " muted=" << settings.muted
+                  << " brightness=" << settings.brightness << " shake=" << settings.screen_shake
+                  << " hints=" << settings.hints << " fullscreen=" << settings.fullscreen << std::endl;
+    };
+    trace_settings("loaded");
     Simulation run(options.seed, options.execution);
     Camera2D camera = initial_camera(run);
     ViewState view;
@@ -177,7 +198,8 @@ void play(const Options& options) {
     };
     identify_leviathan();
     // Hints guide the first run of a session; labelled demos stay clean unless --hints asks for them.
-    Guide guide(options.hints && (!options.demo || options.force_hints));
+    Guide guide(settings.hints);
+    view.pause.hints_locked = hints_locked;
     CombatFeedback feedback;
     HitFeel hit_feel;
     std::array<AgentFlash, 12> flash_buffer{};
@@ -260,7 +282,9 @@ void play(const Options& options) {
         }
         if (IsKeyPressed(KEY_F)) view.hitboxes = !view.hitboxes;
         if (options.trace || view.developer_info) view.fps = GetFPS();
-        if (IsKeyPressed(KEY_M)) audio.toggle_mute();
+        if (IsKeyPressed(KEY_M)) settings.muted = !settings.muted;
+        view.fullscreen = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
+        settings.fullscreen = view.fullscreen;
         view.audio_status = !audio.available() ? "Unavailable" : audio.muted() ? "Muted" : "On";
 
         if (view.menu == Menu::evolving) {
@@ -285,8 +309,12 @@ void play(const Options& options) {
         case UiAction::credits: view.menu = Menu::credits; break;
         case UiAction::atlas: view.menu = Menu::atlas; break;
         case UiAction::back: view.menu = view.menu == Menu::atlas ? Menu::guide : Menu::title; break;
+        case UiAction::tab_overview: view.pause.tab = PauseTab::overview; break;
+        case UiAction::tab_settings: view.pause.tab = PauseTab::settings; break;
         case UiAction::pause:
             view.menu = Menu::paused;
+            view.pause.tab = PauseTab::overview;
+            view.pause.dragging = -1;
             if (options.trace) trace_state(run, "paused");
             break;
         case UiAction::resume:
@@ -328,6 +356,13 @@ void play(const Options& options) {
         }
         case UiAction::none:
         case UiAction::quit: break;
+        }
+
+        if (previous_menu == Menu::paused && view.menu == Menu::paused) {
+            const auto edited = update_pause(view.pause, settings, view.mouse);
+            if (edited.fullscreen_toggled) ToggleBorderlessWindowed();
+            if (edited.hints_touched) view.pause.hints_locked = false;
+            if (edited.slider_released) audio.play(SoundCue::meal);
         }
 
         if (options.demo && view.menu == Menu::playing && previous_menu == Menu::playing) {
@@ -449,6 +484,24 @@ void play(const Options& options) {
         if (view.menu != Menu::playing) {
             accumulator = 0;
         }
+        if (!applied_once || !(settings == applied)) {
+            applied = settings;
+            applied_once = true;
+            audio.set_levels(settings.master, settings.music, settings.sfx, settings.muted);
+            guide.set_enabled(settings.hints);
+        }
+        {
+            // Save once a change settles (not on every frame of a slider drag).
+            auto stored = settings;
+            if (view.pause.hints_locked) stored.hints = file_hints;
+            stored = clamped(stored);
+            if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT) && !(stored == persisted)) {
+                save_settings(settings_file, stored);  // a failed write is not retried every frame
+                persisted = stored;
+                trace_settings("saved");
+            }
+        }
+        view.settings = settings;
         guide.update(run, elapsed, view.menu == Menu::playing);
         view.hint = guide.hint();
         audio.update(run, elapsed);
@@ -482,6 +535,14 @@ void play(const Options& options) {
         view.stamina_fill = std::min(stamina, view.stamina_fill + 2.5F * elapsed);
         renderer.draw(font, run, camera, view, frame_layout(GetRenderWidth(), GetRenderHeight()));
     }
+    {
+        auto stored = clamped(settings);
+        if (view.pause.hints_locked) stored.hints = file_hints;
+        if (!(stored == persisted)) {
+            save_settings(settings_file, stored);
+            trace_settings("saved");
+        }
+    }
     if (options.trace) trace_state(run, "exit");
 }
 }  // namespace
@@ -508,7 +569,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--trace") options.trace = true;
         else if (arg == "--dev-info") options.developer = true;
         else if (arg == "--no-audio") options.audio = false;
-        else if (arg == "--no-hints") options.hints = false;
+        else if (arg == "--no-hints") options.no_hints = true;
         else if (arg == "--hints") options.force_hints = true;
         else if (arg.starts_with("--seed=")) options.seed = number(arg.substr(7), "seed");
         else if (arg.starts_with("--workers=")) {

@@ -232,6 +232,26 @@ std::optional<Upgrade> suggested_trait(const Simulation& simulation, std::span<c
 
 }  // namespace
 
+const char* trait_name(Upgrade trait) noexcept { return trait_text[static_cast<std::size_t>(trait)].name; }
+Icon trait_pictogram(Upgrade trait) noexcept { return trait_icon(trait); }
+
+std::array<char, 40> trait_total(Upgrade trait, const EvolutionEffects& now) {
+    std::array<char, 40> text{};
+    switch (trait) {
+    case Upgrade::swift_fins: std::snprintf(text.data(), text.size(), "Speed %.0f%%", now.speed * 100); break;
+    case Upgrade::fertile: std::snprintf(text.data(), text.size(), "Births %.0f%%", now.breeding_gain * 100); break;
+    case Upgrade::glow_eyes: std::snprintf(text.data(), text.size(), "View %.0f%%", now.perception * 100); break;
+    case Upgrade::tight_school:
+        std::snprintf(text.data(), text.size(), "Bite on big %.0f%%", now.counter_damage * 100);
+        break;
+    case Upgrade::burst:
+        std::snprintf(text.data(), text.size(), "Frenzy %.1f s",
+                      static_cast<float>(Simulation::frenzy_duration + now.frenzy_bonus) / 60.0F);
+        break;
+    }
+    return text;
+}
+
 void draw_icon(Icon icon, Vector2 c, float r, Color color) {
     const float w = std::max(1.4F, r * .16F);
     const auto at = [&](float x, float y) { return Vector2{c.x + x * r, c.y + y * r}; };
@@ -413,9 +433,11 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
         break;
     }
     case Menu::paused:
-        add({244, 328, 145, 38}, UiAction::resume, "Resume");
-        add({402, 328, 145, 38}, UiAction::restart, "Restart");
-        add({560, 328, 145, 38}, UiAction::quit, "Quit");
+        add({84, 132, 190, 42}, UiAction::resume, "Resume");
+        add({84, 184, 190, 38}, UiAction::restart, "Restart");
+        add({84, 232, 190, 38}, UiAction::quit, "Quit");
+        add({320, 56, 118, 34}, UiAction::tab_overview, "Overview");
+        add({446, 56, 118, 34}, UiAction::tab_settings, "Settings");
         break;
     case Menu::victory:
         add({218, 437, 164, 39}, UiAction::resume, "Continue");
@@ -456,6 +478,7 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
     for (std::size_t i = 0; i < controls.count; ++i) {
         const auto& button = controls.buttons[i];
         const bool highlight = &button == hovered;
+        if (button.action == UiAction::tab_overview || button.action == UiAction::tab_settings) continue;
         const bool primary = button.action == UiAction::start;
         const auto r = button.bounds;
         if (button.action == UiAction::pause) {
