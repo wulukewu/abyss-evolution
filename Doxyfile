@@ -1,8 +1,12 @@
 # Doxyfile for Abyss: Evolution
 #
-# Generates the browsable API reference published to GitHub Pages.
+# Generates the project website published to GitHub Pages: the English guide
+# pages in docs/site/ plus the API reference from the header comments.
 # HTML output lands in build/docs/html; warnings accumulate in
 # build/docs/warnings.log (see .github/workflows/docs.yml).
+# The theme (docs/site/theme/) targets Doxygen 1.9.8, the version CI installs
+# on Ubuntu 24.04; regenerate header.html/footer.html with `doxygen -w html`
+# when moving to another Doxygen version.
 #
 # Build locally with: doxygen Doxyfile
 # (or) cmake --build <dir> --target docs   when CMake finds Doxygen.
@@ -10,13 +14,22 @@
 # ---------------------------------------------------------------- Project ----
 DOXYFILE_ENCODING      = UTF-8
 PROJECT_NAME           = "Abyss: Evolution"
-PROJECT_BRIEF          = "API reference for a 2D ocean survival game built on a deterministic simulation core (abyss_core) and a raylib desktop layer"
+PROJECT_BRIEF          = "A 2D ocean survival game in C++20 with a deterministic agent simulation"
 PROJECT_LOGO           =
 
 # ------------------------------------------------------------- Input files ---
-INPUT                  = include src README.md
+# Guide pages first so the navigation tree lists them in reading order.
+INPUT                  = docs/site/index.md \
+                         docs/site/play.md \
+                         docs/site/build.md \
+                         docs/site/architecture.md \
+                         docs/site/api.md \
+                         docs/site/credits.md \
+                         include \
+                         src
 RECURSIVE              = YES
-USE_MDFILE_AS_MAINPAGE = README.md
+USE_MDFILE_AS_MAINPAGE = docs/site/index.md
+IMAGE_PATH             = docs/site/img
 # Only library code is documented; benches, tests, assets and build artifacts stay out.
 EXCLUDE_PATTERNS       = */build/* \
                          */tests/* \
@@ -53,9 +66,30 @@ GENERATE_LATEX         = NO
 GENERATE_MAN           = NO
 GENERATE_XML           = NO
 GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = YES
+FULL_SIDEBAR           = NO
+TREEVIEW_WIDTH         = 270
 SOURCE_BROWSER         = YES
 INLINE_SOURCES         = NO
 USE_HTAGS              = NO
+
+# -------------------------------------------------------------------- Theme ---
+# Colors follow src/ui_palette.hpp so the site matches the in-game menus.
+HTML_HEADER            = docs/site/theme/header.html
+HTML_FOOTER            = docs/site/theme/footer.html
+HTML_EXTRA_STYLESHEET  = docs/site/theme/abyss.css
+HTML_EXTRA_FILES       = assets/fonts/Inter.ttf \
+                         docs/site/img/hero.jpg \
+                         docs/site/img/shot-howto.jpg \
+                         docs/site/img/shot-sunlight.jpg \
+                         docs/site/img/shot-twilight.jpg \
+                         docs/site/img/shot-midnight.jpg \
+                         docs/delivery/figures/population-speedup.svg
+HTML_COLORSTYLE        = DARK
+HTML_COLORSTYLE_HUE    = 190
+HTML_COLORSTYLE_SAT    = 60
+HTML_COLORSTYLE_GAMMA  = 90
+HTML_DYNAMIC_SECTIONS  = YES
 
 # ------------------------------------------------------------------ Graphs ---
 HAVE_DOT               = YES
@@ -70,9 +104,11 @@ GRAPHICAL_HIERARCHY    = YES
 DIRECTORY_GRAPH        = NO
 UML_LOOK               = YES
 UML_LIMIT_NUM_FIELDS   = 20
+DOT_COMMON_ATTR        = "fontname=Helvetica,fontsize=10"
+DOT_EDGE_ATTR          = "labelfontname=Helvetica,labelfontsize=10"
 TEMPLATE_RELATIONS     = NO
 DOT_IMAGE_FORMAT       = svg
-INTERACTIVE_SVG        = YES
+INTERACTIVE_SVG        = NO
 DOT_CLEANUP            = YES
 MAX_DOT_GRAPH_DEPTH    = 25
 
