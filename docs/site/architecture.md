@@ -21,7 +21,7 @@ digraph layers {
   app     [label="Desktop game: abyss\nmain.cpp, ui.cpp, renderer.cpp, audio.cpp", color="#80E8C4"];
   core    [label="Simulation core: abyss_core\nabyss::Simulation", color="#80E8C4", penwidth=1.6];
   grid    [label="SpatialGrid\ncandidate index"];
-  pool    [label="ThreadPool\nwild creature updates"];
+  pool    [label="ThreadPool\nparallel creature updates"];
   { rank=same; player; raylib; }
   { rank=same; app; tests; }
   player -> app [label=" input"];
@@ -60,21 +60,23 @@ digraph tick {
   graph [bgcolor="transparent", rankdir=TB, nodesep=0.3, ranksep=0.32, fontname="Helvetica"];
   node  [shape=box, style="rounded,filled", fillcolor="#0C1C26", color="#3A606C", fontcolor="#DCE8EC", fontname="Helvetica", fontsize=11, width=4.6, margin="0.18,0.07"];
   edge  [color="#80A2AA", arrowsize=0.7];
-  input   [label="1  Read PlayerInput, update sprint stamina"];
-  index   [label="2  Build grid indexes of the current state (grid and parallel only)"];
-  steer   [label="3  Steering and movement: read current, write next\nplayer school in ID order; wild creatures sequential or on the thread pool", color="#80E8C4"];
-  sync    [label="4  Synchronize: all workers done", shape=box, style="rounded,filled,dashed", fillcolor="#06101A", color="#9C96D0", fontcolor="#9C96D0"];
-  combat  [label="5  Bites: at most one per attacker, judged on before/after poses\ndamage is applied as one batch, so both sides can die", color="#EC6052"];
-  food    [label="6  Plankton: the closest surviving fish wins each slot (ties: lowest ID)", color="#E8C480"];
-  pop     [label="7  Remove the dead, breed, replenish wild species"];
-  commit  [label="8  Swap buffers; update leader, level and milestones; publish events", color="#80E8C4"];
-  input -> index -> steer -> sync -> combat -> food -> pop -> commit;
+  input   [label="1  Read PlayerInput: Frenzy and combo timers, sprint stamina, spread;\nkeep the target inside the basin and route it along open water"];
+  index   [label="2  Index the current state: grid cells for creatures and food (grid and parallel only)"];
+  plan    [label="3  Plan centrally: pack hunts and the school's formation slots"];
+  steer   [label="4  Steering and movement for every creature: read current, write own next slot\none loop, or contiguous slices on the thread pool", color="#80E8C4"];
+  sync    [label="5  Synchronize: all workers done", shape=box, style="rounded,filled,dashed", fillcolor="#06101A", color="#9C96D0", fontcolor="#9C96D0"];
+  combat  [label="6  Bites in attacker order, judged on before/after poses;\none lethal claim per victim, so a fish killed this tick can still bite", color="#EC6052"];
+  species [label="7  Species effects: squid ink clouds, puffer inflation"];
+  food    [label="8  Plankton and scraps: the closest touching school fish wins each slot (ties: lowest ID)", color="#E8C480"];
+  commit  [label="9  Remove the dead, birth one fish if the bar is full and below capacity; swap buffers;\nreplenish wild species, apply levels, update milestones", color="#80E8C4"];
+  input -> index -> plan -> steer -> sync -> combat -> species -> food -> commit;
 }
 \enddot
 
-Steps 1 to 3 compute only intentions and new positions from a read-only snapshot. Everything that affects
-more than one creature (bites, who eats which food, births and deaths) is resolved centrally after the
-synchronization point, in a fixed order with explicit tie-breaking by stable ID. New creatures join from the
+Step 4 computes only intentions and new positions from a read-only snapshot; decisions that need a view of
+several creatures, such as which hunters form a pack, are made before it on the main thread. Everything that
+affects more than one creature (bites, who eats which food, births and deaths) is resolved centrally after
+the synchronization point, in a fixed order with explicit tie-breaking by stable ID. New creatures join from the
 next tick, and nothing keeps a pointer or index across ticks; commands refer to creatures by ID.
 
 ## Three interchangeable backends
@@ -82,7 +84,7 @@ next tick, and nothing keeps a pointer or index across ticks; commands refer to 
 abyss::Execution selects one of three abyss::Backend values. All three run the same rules and must produce
 the same committed state on every tick.
 
-| Backend | Candidate search | Wild creature updates | Role |
+| Backend | Candidate search | Creature updates | Role |
 |---|---|---|---|
 | `brute` | Every creature, `O(N²)` | Sequential | Reference oracle; default of the core library |
 | `grid` | abyss::SpatialGrid cells, then exact checks | Sequential | Default of the desktop game |
@@ -97,8 +99,8 @@ is running.
 abyss::SpatialGrid stores only indices into the original arrays. A rebuild counts the elements per cell,
 takes prefix sums into an offset table and scatters the indices into one contiguous array, which costs
 `O(C + N)` for `C` cells and `N` elements. A query converts a circle into the rectangle of cells it can touch
-(rounded outward), and returns an abyss::Candidates view: a borrowed span for one cell, or a sorted copy in a
-scratch buffer when several cells are involved. Sorting keeps candidates in their original order, so
+(rounded outward), and returns an abyss::Candidates view: a borrowed span when the hit is a single column of
+cells, or a merged and sorted copy in a scratch buffer when it spans several rows. Sorting keeps candidates in their original order, so
 floating-point sums are accumulated in the same order as the brute-force search.
 
 The grid only narrows the candidates; the exact distance, diet and body-capsule checks are the same code in
@@ -109,13 +111,10 @@ back toward quadratic time.
 
 abyss::ThreadPool (in `src/thread_pool.hpp`) starts between 1 and 64 persistent `std::thread` workers once, not
 per tick. Each batch is published under a mutex with a generation counter and a condition variable; workers
-take equal contiguous slices of the wild creatures, read the shared snapshot and write only their own slots of
-the next-state array. The calling thread waits until the last worker signals completion, and an exception
+take equal contiguous slices of all creatures, the player's school included, read the shared snapshot and
+write only their own slots of the next-state array. The calling thread waits until the last worker signals completion, and an exception
 thrown by a worker is re-thrown on the calling thread. Workers create no events and use no shared random
 number generator; all cross-creature decisions happen afterward on the main thread.
-
-The player's school (at most 30 fish) is updated sequentially in ID order because it reads and writes shared
-food reservations; only wild creatures are handed to workers.
 
 ## Determinism and evidence
 
@@ -148,6 +147,7 @@ rule set and machine; they are not a prediction of the current game's frame rate
 | Area | Files | Start with |
 |---|---|---|
 | Simulation API and world data | `include/abyss/simulation.hpp`, `src/simulation.cpp` | abyss::Simulation, abyss::World, abyss::Agent |
+| Ocean basin: walls, canyon and routing | `include/abyss/basin.hpp`, `src/basin.cpp` | abyss::BasinSpan |
 | Backends and profiling | `include/abyss/execution.hpp` | abyss::Execution, abyss::TickProfile |
 | Steering and schooling | `src/steering.cpp`, `include/abyss/boids.hpp` | abyss::BoidsForces |
 | Spatial search | `include/abyss/spatial_grid.hpp` | abyss::SpatialGrid, abyss::Candidates |
@@ -155,5 +155,5 @@ rule set and machine; they are not a prediction of the current game's frame rate
 | Combat, food and evolution | `src/combat.cpp`, `src/hunting.cpp`, `src/resources.cpp`, `src/evolution.cpp` | abyss::Attack, abyss::EvolutionEffects |
 | Thread pool | `src/thread_pool.hpp`, `src/thread_pool.cpp` | abyss::ThreadPool |
 | Desktop loop and menus | `src/main.cpp`, `src/ui.hpp`, `src/demo.hpp` | abyss::DemoRun |
-| Drawing and effects | `src/renderer.hpp`, `src/creature_art.hpp`, `src/postfx.hpp` | abyss::CreatureArt, abyss::CombatFeedback |
+| Drawing and effects | `src/renderer.hpp`, `src/terrain.hpp`, `src/creature_art.hpp`, `src/postfx.hpp` | abyss::CreatureArt, abyss::CombatFeedback |
 | Audio | `src/audio.hpp` | abyss::GameAudio |

@@ -25,14 +25,14 @@ the dark seafloor of the Midnight Zone, where the Leviathan waits.
 
 Behind the game is a deterministic simulation core written from scratch. Every creature is an agent that
 steers with Boids rules and a small state machine. Neighbor search runs on a uniform spatial grid, and a
-reusable thread pool can update wild creatures in parallel. Each of these choices is checked against a
+reusable thread pool can update all creatures in parallel. Each of these choices is checked against a
 sequential brute-force reference, tick by tick.
 
 \htmlonly
 <div class="ae-stats">
   <div><strong>3</strong><span>depth zones</span></div>
-  <div><strong>13</strong><span>species</span></div>
-  <div><strong>30</strong><span>fish in a full school</span></div>
+  <div><strong>12</strong><span>species to meet</span></div>
+  <div><strong>90</strong><span>fish in a fully grown school</span></div>
   <div><strong>3</strong><span>simulation backends</span></div>
 </div>
 \endhtmlonly
