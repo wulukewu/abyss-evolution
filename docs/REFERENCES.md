@@ -109,7 +109,7 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 
 兩者皆僅在開發機與 CI 作為**建置工具**執行，其輸出為靜態網頁；本遊戲不散布也不連結它們，執行檔無任何新增依賴。
 
-- 2026-12-06 網站整理：導覽頁改為全英文（`docs/site/`），頁首、頁尾與樣式表（`docs/site/theme/`）以 Doxygen 1.9.8 的 `doxygen -w html` 範本修改，配色取自 `src/ui_palette.hpp`。網頁字型沿用遊戲已嵌入的 Inter（`assets/fonts/Inter.ttf`，SIL OFL 1.1 允許隨網頁散布，授權檔同目錄）。`docs/site/img/` 的截圖是本專案 `desktop-release` 在 Ubuntu 24.04 容器的 Xvfb 中實際執行（`--seed=73 --no-audio`，部分場景用 `--demo-mode`）擷取後裁切；裁掉展示模式右上角的效能疊層，因為 Xvfb 軟體繪圖的 FPS 不代表實機效能。OpenCode 中的 AI 助手（Claude）協助撰寫英文頁、樣式與截圖驗證。
+- 2026-12-06 網站整理：導覽頁改為全英文（`docs/site/`），頁首、頁尾與樣式表（`docs/site/theme/`）以 Doxygen 1.9.8 的 `doxygen -w html` 範本修改，配色取自 `src/ui_palette.hpp`。網頁字型沿用遊戲已嵌入的 Inter（`assets/fonts/Inter.ttf`，SIL OFL 1.1 允許隨網頁散布，授權檔同目錄）。`docs/site/img/` 的截圖是本專案 `desktop-release` 在 Ubuntu 24.04 容器的 Xvfb 中實際執行（`--seed=73 --no-audio`，一般開局加 `--no-hints`，部分場景用 `--demo-mode`）擷取後裁切；裁掉展示模式右上角的效能疊層，因為 Xvfb 軟體繪圖的 FPS 不代表實機效能。OpenCode 中的 AI 助手（Claude）協助撰寫英文頁、樣式與截圖驗證。
 
 - 2026-12-04 起的公開介面規則見 `AGENTS.md`：新增或修改公開 API 必須附英文 Doxygen 註解（`@brief`、`@param`、`@return`）。`docs.yml` 的 PR job 上傳 HTML artifact 預覽，push 到 `main` 才部署 Pages。
 
