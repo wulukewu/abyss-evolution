@@ -56,7 +56,7 @@ struct WaterLight {
 };
 
 void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
-    constexpr float spacing = 196;
+    constexpr float spacing = 470;
     const float drift = std::fmod(world_x * .27F, spacing);
     const auto vertex = [](float x, float y, unsigned char alpha) {
         rlColor4ub(164, 239, 223, alpha);
@@ -66,8 +66,8 @@ void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
     for (int i = -static_cast<int>(size.y / spacing) - 2; i < size.x / spacing + 2; ++i) {
         const float x = i * spacing - drift + 12 * std::sin(time * .28F + i * .3F);
         const float y = size.y * (.72F + .09F * (i & 3));
-        const float width = 51 + 8 * (i & 3);
-        const auto alpha = static_cast<unsigned char>(25 * surface);
+        const float width = 70 + 14 * (i & 3);
+        const auto alpha = static_cast<unsigned char>(64 * surface);
         const float end = x + y * .40F;
         vertex(x - width, 0, 0);
         vertex(end - width * 1.3F, y, 0);
@@ -228,8 +228,9 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
     const float surface = 1 - smooth(0, .46F, depth);
     // A faint memory of daylight still reaches the deep (as in the target art).
     const float shafts = std::max(surface * .8F, .42F * smooth(.52F, .66F, depth));
-    if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
     if (!draw_terrain_backdrop(world, view, size)) draw_backdrop(view, depth, size);
+    // Drawn over the far rock layers so the beams stay visible in front of the distant scenery.
+    if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
         constexpr Color halo{53, 123, 138, 255};
@@ -258,16 +259,19 @@ void draw_water_marks(Rectangle view, const WaterLight& light, float time) {
     }
 }
 
+/// Surface wave height shared by the sea surface and the haze that softens rock crossing it.
+float surface_wave(float x, float time) {
+    return 9.0F * std::sin(x * .011F + time * 1.3F) + 5.0F * std::sin(x * .027F - time * 2.1F) +
+           2.5F * std::sin(x * .061F + time * 3.4F);
+}
+
 /// The sea surface seen from just below: hazy daylight above the waterline, a moving wave line
 /// with a bright crest, and a glow that fades a few hundred units down into the water.
 void draw_surface(Rectangle view, float time) {
-    constexpr Color sky_low{150, 214, 214, 255}, sky_high{84, 158, 176, 255};
+    constexpr Color sky_low{128, 182, 182, 255}, sky_high{71, 134, 150, 255};
     constexpr Color crest{226, 250, 244, 255}, glow{170, 232, 226, 255};
     const float left = view.x - 40, right = view.x + view.width + 40;
-    const auto wave = [time](float x) {
-        return 9.0F * std::sin(x * .011F + time * 1.3F) + 5.0F * std::sin(x * .027F - time * 2.1F) +
-               2.5F * std::sin(x * .061F + time * 3.4F);
-    };
+    const auto wave = [time](float x) { return surface_wave(x, time); };
     // Light coming through the surface, fading with depth (starts above the lowest trough).
     DrawRectangleGradientV(static_cast<int>(left), -20, static_cast<int>(right - left), 380, Fade(glow, .42F),
                            Fade(glow, 0));
@@ -290,6 +294,27 @@ void draw_surface(Rectangle view, float time) {
     }
 }
 
+/// Drawn after the rock: haze over any rock above the waterline (lighter, farther) and a soft bright
+/// gradient just below the wave line, so walls dissolve into the surface instead of being cut off.
+void draw_surface_haze(Rectangle view, float time) {
+    constexpr Color haze{128, 182, 182, 255}, bright{190, 238, 230, 255};
+    const float left = view.x - 40, right = view.x + view.width + 40;
+    const float top = view.y - 40;
+    constexpr float step = 14, depth = 26;
+    const auto vertex = [](Vector2 v, Color c) { rlColor4ub(c.r, c.g, c.b, c.a); rlVertex2f(v.x, v.y); };
+    rlBegin(RL_TRIANGLES);
+    for (float x = left; x <= right; x += step) {
+        const float ya = surface_wave(x, time), yb = surface_wave(x + step, time);
+        const Color far_a = Fade(haze, .50F), near_a = Fade(haze, .84F);
+        vertex({x, top}, far_a); vertex({x, ya}, near_a); vertex({x + step, yb}, near_a);
+        vertex({x, top}, far_a); vertex({x + step, yb}, near_a); vertex({x + step, top}, far_a);
+        const Color glow = Fade(bright, .36F), none = Fade(bright, 0);
+        vertex({x, ya}, glow); vertex({x, ya + depth}, none); vertex({x + step, yb + depth}, none);
+        vertex({x, ya}, glow); vertex({x + step, yb + depth}, none); vertex({x + step, yb}, glow);
+    }
+    rlEnd();
+}
+
 void draw_boundaries(const World& world, Rectangle view, const WaterLight& light, float time) {
     constexpr Color outside{4, 10, 23, 255};
     const float right = view.x + view.width, bottom = view.y + view.height;
@@ -298,7 +323,10 @@ void draw_boundaries(const World& world, Rectangle view, const WaterLight& light
     if (view.y < 0) draw_surface(view, time);
     if (bottom > world.size.y) DrawRectangleRec({view.x, world.size.y, view.width, bottom - world.size.y}, outside);
     // The basin draws its own rock walls and floor; the flat floor fringe is for rectangle worlds.
-    if (draw_terrain(world, view, TerrainLight{light.center, light.darkness, light.range}, time)) return;
+    if (draw_terrain(world, view, TerrainLight{light.center, light.darkness, light.range}, time)) {
+        if (view.y < 0) draw_surface_haze(view, time);
+        return;
+    }
     if (bottom < world.size.y - 140) return;
     const int start = std::max(0, static_cast<int>(view.x / 77) - 1);
     for (int i = start; i * 77.0F < std::min(world.size.x, right + 77); ++i) {
@@ -650,9 +678,12 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 // Light from above: the rim copy sits slightly higher and larger behind the body.
                 const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
                 Agent rim = fish;
-                rim.position.y -= fish.size() * .07F;
+                rim.position.y -= fish.size() * .045F;
                 const float weight = relation == FoodRelation::swarm ? .55F : hunting ? 1.0F : .78F;
-                draw_creature(rim, state.time, relation_rim(relation), opacity * cue * weight, scale * 1.08F, false, 0,
+                // The Leviathan's fin edge is a deep teal silhouette light, not a warm highlight.
+                const Color rim_color = fish.species == Species::leviathan ? Color{47, 111, 115, 255}
+                                                                           : relation_rim(relation);
+                draw_creature(rim, state.time, rim_color, opacity * cue * weight, scale * 1.05F, false, 0,
                               Paint::flat);
             }
             if (mature) {
@@ -663,14 +694,23 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             }
             if (player) {
                 // A dark rim keeps packed school members readable as individuals.
-                draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .85F, scale * 1.10F, false, 0,
+                draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .5F, scale * 1.05F, false, 0,
                               Paint::flat);
             }
             // Traced art keeps its own colours; cue tints only nudge them.
             const float recolor = player ? (run.frenzied() ? .45F : in_kelp ? .30F : 0.0F)
                                 : edible ? .50F * body_cue
                                 : fish.motion == Motion::hunting_player ? .55F * body_cue : 0.0F;
-            draw_creature(fish, state.time, tint, opacity, scale, false, shade, Paint::natural, recolor);
+            // Dense schools: slightly desaturated, and each fish sits in one of three brightness steps
+            // (deterministic by id) so overlapping bodies read as depth rather than stickers.
+            float body_shade = shade;
+            if (player) {
+                const float dense = smooth(6, 16, static_cast<float>(run.population()));
+                body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .07F * (.5F + .5F * dense), 0.0F, 1.0F);
+                const unsigned char grey = static_cast<unsigned char>((tint.r + tint.g + tint.b) / 3);
+                tint = ColorLerp(tint, Color{grey, grey, grey, tint.a}, .10F * dense);
+            }
+            draw_creature(fish, state.time, tint, opacity, scale, false, body_shade, Paint::natural, recolor);
             // White-hot bite flash (~0.08 s): a flat additive-looking copy so traced art cannot hide it.
             for (const auto& flash : state.flashes) {
                 if (flash.id != fish.id) continue;
@@ -987,7 +1027,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             // Soft halo of the rim colour so silhouettes separate from the dark water.
             const bool hunting = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
             draw_creature(fish, state.time, relation_rim(relation),
-                          cue * visibility * (relation == FoodRelation::danger ? (hunting ? .14F : .09F) : .04F), 1.22F,
+                          cue * visibility * (relation == FoodRelation::danger ? (hunting ? .07F : .045F) : .02F), 1.14F,
                           false, 0, Paint::flat);
         }
         if (luminous(fish.species) || creature_art().has(fish.species)) {
