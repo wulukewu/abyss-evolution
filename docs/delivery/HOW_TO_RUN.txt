@@ -24,4 +24,6 @@ F2 開啟場景選單，點選或按 1–6：開局、暮光帶圍攻、即將�
 F4 即時換後端；F5 填滿下一級成長條；F6 加五隻魚（上限 30）；F7 切到下一個深度帶。
 F5–F7 在展示遊玩中有效；正式開局不提供這些功能。展示全程標示 DEMO。
 
+本遊戲使用 raylib (https://github.com/raysan5/raylib)，zlib/libpng 授權。
+專案原始碼以 MIT 授權發布，全文見儲存庫 LICENSE 檔。
 字型授權見 OFL.txt；音訊署名見遊戲內 Credits。
