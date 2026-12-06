@@ -13,21 +13,28 @@ Phases 0–4 are accepted with recorded limits. The owner tried the [Phase 5 bas
 | 4 | Optimization | Grid equals brute-force neighbors; pool and double buffer with local events; conflict tests, single/parallel comparison, sanitizer evidence and reproducible benchmark | ACCEPTED — PASS_WITH_LIMITS; native CI 36/36, owner accepts proceeding, detailed personal Mac evidence not supplied |
 | 5 | Gameplay Polish & Visual Experience | Natural mouse-first controls, meaningful colony cooperation and progression, distinct ocean atmosphere, readable feedback, integrated owner playtest; preserve Phase 4 backends and historical evidence | ACCEPTED — PASS_WITH_LIMITS; owner authorizes proceeding, remaining polish deferred; latest personal Mac checks pending |
 | 6A–6C | Delivery preparation | Desktop Release, offline runtime, opt-in demo and recording reference, editable architecture/benchmark evidence | ACCEPTED — PASS_WITH_LIMITS; prototype checkpoint, latest detailed personal Mac verification pending |
-| 7 | Gameplay Redesign & Final Refinement | Owner-led design discussion, incremental implementation and playtest, revised regression/equivalence evidence | IN PROGRESS — owner played 7A, 7B, [7C](PHASE_7.md#7c-驗證紀錄) and [Fun pass](PHASE_7.md#fun-pass2026-12-03) on Mac; [HiDPI and top status row](PHASE_7.md#hidpi-與頂部狀態列2026-12-03) implemented, Retina follow-up and 7D pending; [7G](PHASE_7.md#7g-地形狂熱魚群上限與節奏2026-12-06-作者授權通宵進行) basin terrain, sustained Frenzy, level-based school capacity and pacing implemented on `feat/integration`, owner chose to judge novice patrol danger against main over 30 seeds (263 vs threshold 233) |
+| 7 | Gameplay Redesign & Final Refinement | Owner-led design discussion, incremental implementation and playtest, revised regression/equivalence evidence | IN PROGRESS — 7A–7G implemented and merged to main (7D #10, 7E #9, 7F #15 with difficulty #17, 7G #22; Windows support #8). Owner played 7A, 7B, 7C, the Fun pass and the 7G terrain on Mac; 7G feedback fixed in #22. Owner Mac acceptance of 7D–7G, the Retina follow-up and a Windows 11 playtest are PENDING. See [Current status](#目前狀態2026-12-06) |
 | Art (parallel) | Art direction A: lighting, palette, creatures, cues, hit feel per [ART_DIRECTION](ART_DIRECTION.md) | Staged before/after captures, independent review, owner Mac check per stage | ACCEPTED (first full pass, 2026-12-05) — owner built `33c3d59` locally on Mac and found it acceptable; merged via PR #18. All 13 species and 9 props use one traced vector set with rig animation and level of detail; post-processing, deep-water rim cues, faint shallow rings, nursery refuge and mature hunter cues, mouth interior, lure glow, hit particles and HUD palette. Independent review 4/5. Further polish continues on new branches from owner feedback; round 2 (2026-12-06, owner-authorized overnight): higher-fidelity retrace, icon HUD and pause button, plain trait cards, onboarding and Leviathan guidance, synthesised audio and hit feel merged; owner Mac check PENDING |
 | 6D–6F | Final course submission | Author recording, 5–7 slides, 4–8 page IEEE report, delivery decision | DEFERRED until Phase 7 gameplay settles |
 
 Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5–6 by 12/17. Overlap only when it does not jeopardize acceptance. Cut optional effects, multiplayer, SoA/SIMD and elaborate species before core functionality. Preserve baseline and reviewable commits.
 
-Phase 7 的 Windows x64 支援已通過 MSVC 建置、完整 CTest 與四工具鏈逐刻比較。三平台下載檔與限制見 [Windows 支援驗證紀錄](PHASE_7.md#windows-支援驗證紀錄)；Windows 11 實機試玩與高解析度縮放仍待作者確認。
+## 目前狀態（2026-12-06）
 
-7E 生態互動、掠食者與滑鼠操作已於 [PR #9](https://github.com/wulukewu/abyss-evolution/pull/9) 合併進 main。本機、四工具鏈及截圖證據見 [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄)；待作者實機試玩驗收。
+**已合併進 main、待作者實機驗收（PENDING）：**
 
-7F 攝食回體、狂熱、Burst 與狀態效果重做已於 [PR #15](https://github.com/wulukewu/abyss-evolution/pull/15) 合併進 main，Linux/Xvfb 以正式開局觸發狂熱並擷取狀態畫面。第三段難度校準見 [Draft PR #17](https://github.com/wulukewu/abyss-evolution/pull/17) 與 [7F 難度驗證紀錄](PHASE_7.md#7f-難度驗證紀錄)：巡游合計損失 33 隻，兩條正式通關落在 5–7 分鐘窗內且三後端逐刻等價；本機無圖形 Release CTest 60/60、TSan 最佳化 4/4。作者實機驗收 **PENDING**。
+| 項目 | 合併 | 驗證紀錄 | 仍待作者確認 |
+|---|---|---|---|
+| Windows x64 支援與三平台下載檔 | #8 | [Windows 支援驗證紀錄](PHASE_7.md#windows-支援驗證紀錄)：MSVC 建置、完整 CTest、四工具鏈逐刻比較 | Windows 11 實機試玩、100%／150% 縮放 |
+| 7D 巨獸戰、勝利統計、展示場景、即時切換後端 | #10 | [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄) | 作者驗收、原生正式通關計時 |
+| 7E 生態互動、掠食者強化、滑鼠操作 | #9 | [7E 驗證紀錄](PHASE_7.md#7e-驗證紀錄) | 作者實機試玩 |
+| 7F 攝食回體、狂熱、Burst、狀態效果；難度中等提升 | #15、#17 | [7F 驗證紀錄](PHASE_7.md#7f-驗證紀錄)、[7F 難度驗證紀錄](PHASE_7.md#7f-難度驗證紀錄) | 作者實機試玩 |
+| 美術方向 A 第一輪與第二輪（介面、新手提示、合成音效、重描美術） | #18、#21 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄 | 第二輪的 Mac 觀感 |
+| 7G 海盆地形、持續型狂熱、魚群上限隨等級成長、節奏 | #22 | [7G 驗證](PHASE_7.md#7g-地形狂熱魚群上限與節奏2026-12-06-作者授權通宵進行)：完整 CTest 67/67，新手危險判定改用 30 個種子與主線比較（作者決定） | 地形手感、峽谷導航、狂熱與大魚群 |
 
-Phase 7D 已實作巨獸戰預警、勝利統計、展示場景及即時後端切換。驗證內容見 [7D 驗證紀錄](PHASE_7.md#7d-驗證紀錄)；作者驗收與原生正式通關計時仍待執行。
+**工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。
 
-CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證：快速層 8 分 14 秒，完整層 26 分 01 秒。Windows、macOS 各兩條正式通關分片都執行完整的三後端比對；合併前驗收規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。
+**課程期限（依課程公告；實際報告日請向老師確認）：** 課綱列 12/18 報告，L10 p.6 標示 12/19 報告／展示，目標 12/17 前準備好；投影片 12/19 00:00、IEEE 報告 12/25 00:00 截止。`docs/delivery/` 是 Phase 6 改版前原型的交付快照，期末交付資料（6D–6F）待 Phase 7 玩法定案後依現行規則重做。
 
 ## Phase 1 驗證紀錄
 
