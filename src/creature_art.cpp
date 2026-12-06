@@ -391,7 +391,7 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
         // Cells go out as quads (raylib's native primitive, indexed as two triangles) with a single winding.
         const auto submit = [&](unsigned int texture, Color color) {
             const std::size_t cells = mesh.indices.size() / 6;
-            rlCheckRenderBatchLimit(static_cast<int>(cells * 4));
+            rlCheckRenderBatchLimit(static_cast<int>(cells * 8));  // worst case: every cell folded, two degenerate quads each
             // rlBegin first: starting a draw of another mode resets that draw call to the default texture.
             rlBegin(RL_QUADS);
             rlSetTexture(texture);
@@ -412,9 +412,41 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
                 // Signed area (shoelace): raylib emits textured quads with a negative signed area on screen; give every quad that winding.
                 const float area = (a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y);
                 if (area > 0) std::swap(corner[1], corner[3]);
-                for (const std::size_t k : corner) {
+                const auto emit = [&](std::size_t k) {
                     rlTexCoord2f(mesh.uv[k].x, mesh.uv[k].y);
                     rlVertex2f(grid[k].x, grid[k].y);
+                };
+                // raylib splits a quad along its 0-2 diagonal into (0,1,2) and (0,2,3), and face culling drops any
+                // triangle wound the other way. A cell the rig bends into a non-convex shape (fin flaps, tail wave)
+                // has a reflex corner: split along the diagonal through it so both halves keep the winding, instead
+                // of losing one half (the dark specks seen on school fish). With the negative area convention a
+                // corner turning the other way (positive cross product) is the reflex one.
+                int reflex = -1, reflex_count = 0;
+                for (int i = 0; i < 4; ++i) {
+                    const auto& p = grid[corner[static_cast<std::size_t>(i)]];
+                    const auto& q = grid[corner[static_cast<std::size_t>((i + 1) % 4)]];
+                    const auto& r = grid[corner[static_cast<std::size_t>((i + 2) % 4)]];
+                    if ((q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x) > 1e-4F) {
+                        reflex = (i + 1) % 4;
+                        ++reflex_count;
+                    }
+                }
+                if (reflex_count <= 1) {
+                    if (reflex > 0) std::rotate(corner, corner + reflex, corner + 4);
+                    for (const std::size_t k : corner) emit(k);
+                } else {
+                    // Folded over itself (bow tie): two triangles, each wound on its own, as degenerate quads.
+                    for (const auto& tri : {std::array<int, 3>{0, 1, 2}, std::array<int, 3>{0, 2, 3}}) {
+                        auto first = corner[tri[0]], second = corner[tri[1]], third = corner[tri[2]];
+                        const auto& p = grid[first];
+                        const auto& q = grid[second];
+                        const auto& r = grid[third];
+                        if ((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0) std::swap(second, third);
+                        emit(first);
+                        emit(second);
+                        emit(third);
+                        emit(third);
+                    }
                 }
             }
             rlEnd();

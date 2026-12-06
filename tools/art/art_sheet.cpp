@@ -147,6 +147,8 @@ void mode_small(const char* out) {
                 CreatureArt::set_pixels_per_unit(1);
                 auto agent = make_agent(species, static_cast<float>((textured * 3 + k) * 100 + 50), static_cast<float>(y) + 36, static_cast<float>(sizes[k]));
                 ArtStyle style;
+                style.shade = number("shade", 0);
+                style.recolor = number("recolor", 0);
                 creature_art().draw(agent, 1.3F, style);
             }
         }
@@ -266,6 +268,8 @@ void mode_school(const char* out) {
                 agent.facing = {std::cos(a * .3F), std::sin(a * .3F) * .5F};
                 if (i % 3 == 0) agent.facing.x = -agent.facing.x;
                 ArtStyle style;
+                style.shade = number("shade", 0);
+                style.recolor = number("recolor", 0);
                 creature_art().draw(agent, 1.0F + static_cast<float>(i) * .13F, style);
             }
         }
