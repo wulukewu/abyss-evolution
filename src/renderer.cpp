@@ -680,11 +680,21 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 Agent rim = fish;
                 rim.position.y -= fish.size() * .045F;
                 const float weight = relation == FoodRelation::swarm ? .55F : hunting ? 1.0F : .78F;
-                // The Leviathan's fin edge is a deep teal silhouette light, not a warm highlight.
+                // Large danger fish in deep water get a thin top-lit dark-ember edge: a same-size copy
+                // shifted up shows only the upper rim, so the silhouette reads against dark rock.
+                const bool big_danger = relation == FoodRelation::danger && fish.size() >= 34 &&
+                                        deep_style(fish_depth) > .5F;
+                // The Leviathan's side rim stays a deep teal silhouette light; the ember edge below carries the top.
                 const Color rim_color = fish.species == Species::leviathan ? Color{47, 111, 115, 255}
                                                                            : relation_rim(relation);
                 draw_creature(rim, state.time, rim_color, opacity * cue * weight, scale * 1.05F, false, 0,
                               Paint::flat);
+                if (big_danger) {
+                    constexpr Color ember_edge{160, 58, 44, 255};
+                    Agent top = fish;
+                    top.position.y -= std::clamp(fish.size() * .016F, 1.5F, 3.0F);
+                    draw_creature(top, state.time, ember_edge, opacity * cue * .85F, scale, false, 0, Paint::flat);
+                }
             }
             if (mature) {
                 Agent ember = fish;
@@ -1048,11 +1058,15 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             const bool mature = mature_hunter(fish);
             const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : mature ? .60F : .35F;
             const float seen = std::max(.5F, visibility);
-            DrawCircleGradient(eye.x, eye.y, std::max(6.0F, fish.size() * ((mature ? .42F : .36F) + .14F * charge)),
-                               Fade(danger_light, charge * seen), Fade(danger_light, 0));
+            // Large deep predators get one step more: a wider glow and hotter core readable across the screen.
+            const bool big = fish.size() >= 34 && shade > .5F;
+            DrawCircleGradient(eye.x, eye.y,
+                               std::max(6.0F, fish.size() * ((mature ? .42F : .36F) + .14F * charge)) * (big ? 1.3F : 1.0F),
+                               Fade(danger_light, std::min(1.0F, charge * seen * (big ? 1.2F : 1.0F))), Fade(danger_light, 0));
             // A small hot core keeps the eye readable on distant or dark silhouettes.
-            DrawCircleGradient(eye.x, eye.y, std::max(2.5F, fish.size() * .09F),
-                               Fade(Color{255, 196, 160, 255}, .70F * charge * seen), Fade(danger_light, 0));
+            DrawCircleGradient(eye.x, eye.y, std::max(2.5F, fish.size() * .09F) * (big ? 1.3F : 1.0F),
+                               Fade(Color{255, 196, 160, 255}, std::min(1.0F, .70F * charge * seen * (big ? 1.25F : 1.0F))),
+                               Fade(danger_light, 0));
         }
         if (relation == FoodRelation::swallow && fish.body_size >= 6) {
             DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 1.5F,
