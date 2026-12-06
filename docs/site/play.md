@@ -7,6 +7,10 @@ Press **Start game** or **Enter** on the title screen. **How to play** in the ma
 in four cards, the **Species atlas** lists every creature by zone, and **Credits** lists the music, sound and
 font licenses.
 
+The first run of each session fades in short hints at the bottom of the screen, one at a time: moving,
+eating, sprinting away from predators, growing, diving deeper and finally the way to the Leviathan. Each hint
+leaves early once you do what it describes.
+
 \htmlonly
 <figure class="ae-shot">
   <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1280" height="720"/>
@@ -30,7 +34,7 @@ Winning shows a summary (time, peak school size, losses, final level, kills and 
 | Hold **left click** or **Space** | Sprint. Once stamina runs out, release both and press again to sprint. |
 | Hold **right click**, or toggle with **Tab** | Spread out. A wider school finds more food but draws the attention of hunting packs. |
 | Click a card or press **1** / **2** / **3** | Choose a trait when you level up. |
-| **Esc** | Pause or resume. The pause menu can restart the run. |
+| **Esc** or the pause button (top left) | Pause or resume. The pause menu can restart the run. |
 | **R** | Restart after extinction. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
 | **Q** or the window close button | Quit. |
@@ -83,15 +87,19 @@ Size decides what your school can eat. Each creature is marked relative to the s
 \endhtmlonly
 
 Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
-silhouettes of the newly edible species and of those that are still too big, and offer one stackable trait:
+silhouettes of the newly edible species and of those that are still too big, and offer one stackable trait.
+Each card shows the value before and after the pick, and a gold **Suggested** tag marks the plainest choice
+for your school's current situation.
 
-| Trait | Effect |
-|---|---|
-| Swift Fins | Your school swims 12% faster. |
-| Fertile | Fill the breeding bar 25% faster. |
-| Glow Eyes | See farther and find food from farther away. |
-| Tight School | Bites against larger predators deal 30% more damage. |
-| Burst | Frenzy lasts 1.5 seconds longer and meals restore 25% more stamina. |
+| Trait | What it helps with | Effect per pick |
+|---|---|---|
+| Faster Swimming | Escape lunges and chase down prey | Speed +12% |
+| More Fish | New fish are born sooner | Breeding bar fills 25% faster |
+| Wider View | See farther; more light in the deep | View +20% |
+| Sharper Teeth | Gang up on big fish and the Leviathan | Bites on bigger fish +30% |
+| Longer Frenzy | More Frenzy time, more stamina | Frenzy +1.5 s, meals restore 25% more stamina |
+
+From level 6, an arrow with the distance points toward the Leviathan whenever it is off screen.
 
 ## The three zones
 
@@ -119,6 +127,8 @@ silhouettes of the newly edible species and of those that are still too big, and
 | `--workers=1..64` | Worker threads for `parallel`; by default 1 to 8, based on the hardware. |
 | `--dev-info` | Start with developer information shown. |
 | `--no-audio` | Do not open an audio device. |
+| `--no-hints` | Turn off the first-run hints. |
+| `--hints` | Show the hints even in demo mode, where they are hidden by default. |
 | `--demo-mode` | Enable the presentation shortcuts below. |
 | `--help` | Print all options. |
 | `--font-license` | Print the embedded font license and exit. |

@@ -52,6 +52,10 @@ All files are embedded in the executable unmodified. Licenses were checked on 20
 
 `abyss --font-license` prints the full font license offline.
 
+The hit-feel sound cues (school and predator bites, Frenzy start and end, the combo scale, level up, and the
+Leviathan's charge and hits) are synthesized by the game itself at startup in `src/synth.hpp` (sine sweeps,
+decay envelopes, low-pass noise). They contain no external assets.
+
 ## Creature and scenery art
 
 The 13 species and 9 scenery props start from images generated with ChatGPT's built-in image generation from

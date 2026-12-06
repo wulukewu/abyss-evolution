@@ -51,7 +51,8 @@ These headers in `src/` belong to the raylib game and are documented for readers
 | `creature_art.hpp`, `creature_rig.hpp` | Traced vector art for every species and its swimming animation | abyss::CreatureArt, abyss::CreatureRig |
 | `prop_art.hpp`, `landmarks.hpp` | Reefs, kelp, vents and background terrain | |
 | `postfx.hpp` | Post-processing: color grading, bloom, light rays, vignette | abyss::GradeParams |
-| `feedback.hpp`, `hit_particles.hpp` | Combat and meal feedback, hit particles | abyss::CombatFeedback, abyss::HitParticles |
+| `feedback.hpp`, `hit_particles.hpp`, `hit_feel.hpp` | Combat and meal feedback, hit particles, camera punch and hit flashes | abyss::CombatFeedback, abyss::HitParticles |
+| `guide.hpp` | First-run onboarding hints | abyss::Guide |
 | `ui.hpp`, `ui_palette.hpp` | Menus, buttons, layout and the interface colors | |
 | `demo.hpp` | Demo-mode scenes | abyss::DemoRun, abyss::DemoScene |
-| `audio.hpp` | Music by depth and sound effects | abyss::GameAudio |
+| `audio.hpp`, `synth.hpp` | Music by depth, sound effects and synthesized hit cues | abyss::GameAudio |
