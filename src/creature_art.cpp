@@ -191,7 +191,9 @@ std::optional<Vector2> CreatureArt::lure(const Agent& fish, float time) const {
 }
 
 CreatureArt::GridMesh CreatureArt::build_grid(int columns, int width, int height, std::span<const std::uint8_t> alpha,
-                                              std::optional<float> split_y) {
+                                              std::optional<std::array<float, 4>> mouth_line) {
+    const std::optional<float> split_y =
+        mouth_line ? std::optional<float>(((*mouth_line)[1] + (*mouth_line)[3]) * .5F) : std::nullopt;
     const float aspect = static_cast<float>(height) / static_cast<float>(width);
     const float cell = 1.0F / static_cast<float>(columns);
     // Row boundaries as texture v in [0, 1]: uniform, or uniform on each side of the split row.
@@ -228,22 +230,39 @@ CreatureArt::GridMesh CreatureArt::build_grid(int columns, int width, int height
         }
     }
     GridMesh mesh;
-    std::vector<std::int32_t> remap(static_cast<std::size_t>(stride) * static_cast<std::size_t>(rows + 1), -1);
-    const auto vertex = [&](int i, int j) {
-        auto& slot = remap[static_cast<std::size_t>(j) * static_cast<std::size_t>(stride) + static_cast<std::size_t>(i)];
+    // One vertex slot per grid corner and jaw side (0 none, 1 upper, 2 lower).
+    std::vector<std::int32_t> remap(static_cast<std::size_t>(stride) * static_cast<std::size_t>(rows + 1) * 3, -1);
+    const auto vertex = [&](int i, int j, int side) {
+        auto& slot = remap[(static_cast<std::size_t>(j) * static_cast<std::size_t>(stride) + static_cast<std::size_t>(i)) * 3 +
+                           static_cast<std::size_t>(side < 0 ? 1 : side > 0 ? 2 : 0)];
         if (slot < 0) {
             slot = static_cast<std::int32_t>(mesh.sprite.size());
             const float u = static_cast<float>(i) / static_cast<float>(columns);
             const float v = row_v[static_cast<std::size_t>(j)];
             mesh.uv.push_back({u, v});
             mesh.sprite.push_back({u, (v - .5F) * aspect});  // sprite y is centred and measured in widths
+            mesh.jaw_side.push_back(static_cast<std::int8_t>(side));
         }
         return static_cast<std::uint16_t>(slot);
+    };
+    // Which jaw a cell belongs to: by the side of the mouth line its centre lies on, for cells ahead of
+    // the hinge; cells behind it (and every cell of jawless species) take no side.
+    const auto cell_side = [&](int i, int j) {
+        if (!mouth_line) return 0;
+        const auto [hx, hy, mx, my] = *mouth_line;
+        const float cx = (static_cast<float>(i) + .5F) / static_cast<float>(columns);
+        const float cy = ((row_v[static_cast<std::size_t>(j)] + row_v[static_cast<std::size_t>(j) + 1]) * .5F - .5F) * aspect;
+        const float dx = mx - hx, dy = my - hy, length = std::hypot(dx, dy);
+        const float along = ((cx - hx) * dx + (cy - hy) * dy) / length;
+        if (along < -.03F) return 0;
+        return (dx * (cy - hy) - dy * (cx - hx)) / length > 0 ? 1 : -1;
     };
     for (int j = 0; j < rows; ++j) {
         for (int i = 0; i < columns; ++i) {
             if (!kept[static_cast<std::size_t>(j) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(i)]) continue;
-            const auto a = vertex(i, j), b = vertex(i + 1, j), c = vertex(i, j + 1), d = vertex(i + 1, j + 1);
+            const int side = cell_side(i, j);
+            const auto a = vertex(i, j, side), b = vertex(i + 1, j, side), c = vertex(i, j + 1, side),
+                       d = vertex(i + 1, j + 1, side);
             // Alternate the diagonal so the triangulation has no preferred direction.
             if (((i + j) & 1) == 0) {
                 mesh.indices.insert(mesh.indices.end(), {a, b, d, a, d, c});
@@ -294,11 +313,10 @@ void CreatureArt::ensure_textures() const {
             continue;
         }
         auto& slot = textures_[s];
-        // The mouth line gets its own grid row so the jaw opens along a line of vertices.
-        std::optional<float> split;
-        if (const auto line = CreatureRig::regions(static_cast<Species>(s)).mouth_line) split = ((*line)[1] + (*line)[3]) * .5F;
+        // The mouth line gets its own grid row, and the cells split into upper and lower jaw along it.
+        const auto line = CreatureRig::regions(static_cast<Species>(s)).mouth_line;
         for (std::size_t level = 0; level < mesh_levels; ++level) {
-            slot.meshes[level] = build_grid(grid_columns[level], loaded->width, loaded->height, alpha, split);
+            slot.meshes[level] = build_grid(grid_columns[level], loaded->width, loaded->height, alpha, line);
         }
         slot.texture = std::move(*loaded);
         has_texture_[s] = true;
@@ -365,7 +383,9 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
                                             : body_pixels > 0 && body_pixels < medium_below_pixels ? 1 : 2];
         thread_local std::vector<Vector2> grid;
         grid.resize(mesh.sprite.size());
-        for (std::size_t v = 0; v < mesh.sprite.size(); ++v) grid[v] = pose.place_sprite(rig.deform(mesh.sprite[v]));
+        for (std::size_t v = 0; v < mesh.sprite.size(); ++v) {
+            grid[v] = pose.place_sprite(rig.deform(mesh.sprite[v], mesh.jaw_side[v]));
+        }
         // One textured submission with the given vertex colour. Triangles keep a single winding (see the
         // vector path below), so face culling never drops mirrored creatures.
         // Cells go out as quads (raylib's native primitive, indexed as two triangles) with a single winding.
