@@ -32,6 +32,30 @@ Vec2 turn_from_walls(const World& world, Vec2 position, Vec2 desired, float spee
     return turned;
 }
 
+/// Open-water clearance in world units: the smallest gap to either wall (measured across) or the
+/// floor (measured up). Its gradient points away from the nearest rock, perpendicular to it.
+float clearance(const World& world, Vec2 p) {
+    const auto span = basin_span(world, p.y);
+    return std::min({p.x - span.left, span.right - p.x, basin_floor(world, p.x) - p.y});
+}
+
+/// School fish near rock drop the part of their steering that points into it, fading in over the
+/// last 60 units, so they glide along walls and slopes instead of pressing and jittering.
+Vec2 slide_along_walls(const World& world, Vec2 position, Vec2 desired) {
+    constexpr float margin = 60.0F, h = 8.0F;
+    if (!world.basin) return desired;
+    const float gap = clearance(world, position);
+    if (gap >= margin) return desired;
+    const Vec2 gradient{clearance(world, position + Vec2{h, 0}) - clearance(world, position - Vec2{h, 0}),
+                        clearance(world, position + Vec2{0, h}) - clearance(world, position - Vec2{0, h})};
+    if (length_squared(gradient) < 1e-6) return desired;
+    const Vec2 normal = normalized(gradient);
+    const float into = desired.x * normal.x + desired.y * normal.y;
+    if (into >= 0) return desired;
+    const float keep = std::clamp(gap / margin, 0.0F, 1.0F);
+    return desired - normal * (into * (1 - keep));
+}
+
 /// Keep a moved fish in open water: clamp into the basin and stop velocity into the rock.
 void confine(const World& world, Agent& moved) {
     if (!world.basin) return;
@@ -229,7 +253,11 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 formation = formation * (0.55F + 0.45F * spread());
             }
         }
-        desired = limited((target + formation - agent.position) * 2.7F, speed);
+        // Each fish's own spot in the formation stays in open water, so a school led against the rock
+        // gathers along it instead of half the fish pushing into the wall.
+        Vec2 spot = target + formation;
+        if (world_.basin) spot = confine_to_basin(world_, spot, 30.0F + agent.body_size * 2.0F);
+        desired = limited((spot - agent.position) * 2.7F, speed);
     } else if (agent.species == Species::jellyfish) {
         const float flow = (static_cast<int>((tick_ / 90 + agent.id) % 9) - 4) * 2.8F;
         desired = {speed * .29F, flow + std::clamp((world_.size.y * parameters.preferred_depth -
@@ -440,6 +468,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
     }
     const PhaseTimer timer(profile, Phase::movement);
     if (!player) desired = turn_from_walls(world_, agent.position, desired, speed);
+    else desired = slide_along_walls(world_, agent.position, desired);
     desired = limited(desired, speed);
     const bool ink_escape = moved.species == Species::squid && moved.motion == Motion::fleeing &&
                             moved.trait_ticks > Agent::ink_cooldown - 12;

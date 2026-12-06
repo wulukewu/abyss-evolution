@@ -258,12 +258,44 @@ void draw_water_marks(Rectangle view, const WaterLight& light, float time) {
     }
 }
 
+/// The sea surface seen from just below: hazy daylight above the waterline, a moving wave line
+/// with a bright crest, and a glow that fades a few hundred units down into the water.
+void draw_surface(Rectangle view, float time) {
+    constexpr Color sky_low{150, 214, 214, 255}, sky_high{84, 158, 176, 255};
+    constexpr Color crest{226, 250, 244, 255}, glow{170, 232, 226, 255};
+    const float left = view.x - 40, right = view.x + view.width + 40;
+    const auto wave = [time](float x) {
+        return 9.0F * std::sin(x * .011F + time * 1.3F) + 5.0F * std::sin(x * .027F - time * 2.1F) +
+               2.5F * std::sin(x * .061F + time * 3.4F);
+    };
+    // Light coming through the surface, fading with depth (starts above the lowest trough).
+    DrawRectangleGradientV(static_cast<int>(left), -20, static_cast<int>(right - left), 380, Fade(glow, .42F),
+                           Fade(glow, 0));
+    // Daylight above the water only, down to the moving wave line, then the bright crest along it.
+    constexpr float step = 14;
+    const float top = view.y - 40;
+    Vector2 previous{left, wave(left)};
+    for (float x = left + step; x <= right + step; x += step) {
+        const Vector2 next{x, wave(x)};
+        const Vector2 sky_a{previous.x, top}, sky_b{next.x, top};
+        // Vertical gradient per column: hazy near the waterline, deeper blue higher up.
+        rlBegin(RL_TRIANGLES);
+        const auto vertex = [](Vector2 v, Color c) { rlColor4ub(c.r, c.g, c.b, c.a); rlVertex2f(v.x, v.y); };
+        vertex(sky_a, sky_high); vertex(previous, sky_low); vertex(next, sky_low);
+        vertex(sky_a, sky_high); vertex(next, sky_low); vertex(sky_b, sky_high);
+        rlEnd();
+        DrawLineEx(previous, next, 3.0F, Fade(crest, .85F));
+        DrawLineEx({previous.x, previous.y + 7}, {next.x, next.y + 7}, 1.5F, Fade(crest, .30F));
+        previous = next;
+    }
+}
+
 void draw_boundaries(const World& world, Rectangle view, const WaterLight& light, float time) {
     constexpr Color outside{4, 10, 23, 255};
     const float right = view.x + view.width, bottom = view.y + view.height;
     if (view.x < 0) DrawRectangleRec({view.x, view.y, -view.x, view.height}, outside);
     if (right > world.size.x) DrawRectangleRec({world.size.x, view.y, right - world.size.x, view.height}, outside);
-    if (view.y < 0) DrawRectangleRec({view.x, view.y, view.width, -view.y}, outside);
+    if (view.y < 0) draw_surface(view, time);
     if (bottom > world.size.y) DrawRectangleRec({view.x, world.size.y, view.width, bottom - world.size.y}, outside);
     // The basin draws its own rock walls and floor; the flat floor fringe is for rectangle worlds.
     if (draw_terrain(world, view, TerrainLight{light.center, light.darkness, light.range}, time)) return;

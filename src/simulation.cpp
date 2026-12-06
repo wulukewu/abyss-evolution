@@ -137,7 +137,12 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
     Vec2 target = input.target && is_finite(*input.target) ? *input.target : center;
     target.x = std::clamp(target.x, 0.0F, world_.size.x);
     target.y = std::clamp(target.y, 0.0F, world_.size.y);
-    if (world_.basin) target = confine_to_basin(world_, target, 40.0F);
+    // A cursor in the rock aims at the nearest open water; when rock lies between the school and
+    // that point, the school follows the open water toward it instead of pressing on the wall.
+    if (world_.basin) {
+        target = confine_to_basin(world_, target, 40.0F);
+        target = confine_to_basin(world_, basin_waypoint(world_, center, target), 40.0F);
+    }
 
     // While frenzied, sprinting engages on demand and costs no stamina.
     const bool free_sprint = frenzy_ticks_ != 0;
