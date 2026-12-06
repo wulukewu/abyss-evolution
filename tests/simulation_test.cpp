@@ -903,6 +903,51 @@ void ocean_basin() {
     }
 }
 
+void school_follows_canyon() {
+    // A target straight below the school, across the rock of a canyon bend: the school follows the
+    // open water down instead of pressing against the wall.
+    World shaped{{20000, 16000}, {}};
+    shaped.basin = true;
+    const float start_y = 16000 * .80F;
+    const auto span = basin_span(shaped, start_y);
+    const float x = (span.left + span.right) * .5F;
+    for (AgentId id = 1; id <= 5; ++id) shaped.agents.push_back(fish(id, {x + static_cast<float>(id) * 12, start_y}));
+    Simulation run(shaped);
+    const Vec2 below{x, 16000 * .95F};
+    bool crosses_rock = false;
+    for (int i = 1; i < 32; ++i) crosses_rock = crosses_rock || !inside_basin(shaped, run.school_center() + (below - run.school_center()) * (i / 32.0F));
+    require(crosses_rock, "The straight path to the target crosses the canyon wall");
+    advance(run, 1800, {below});
+    for (const auto& fish : run.world().agents) require(inside_basin(run.world(), fish.position), "The school stays in open water");
+    require(run.school_center().y > start_y + 1500, "The school descends the canyon toward a target behind the rock");
+}
+
+void school_rests_on_wall() {
+    // The cursor far inside the side rock: the school gathers along the wall and settles in open
+    // water instead of pinning fish flat against the rock.
+    World shaped{{20000, 16000}, {}};
+    shaped.basin = true;
+    const float y = 16000 * .45F;
+    const auto span = basin_span(shaped, y);
+    for (AgentId id = 1; id <= 30; ++id) {
+        shaped.agents.push_back(fish(id, {span.left + 400 + static_cast<float>(id % 6) * 25, y + static_cast<float>(id / 6) * 25}));
+    }
+    Simulation run(shaped);
+    const PlayerInput into_rock{Vec2{span.left - 3000, y}};
+    advance(run, 600, into_rock);
+    unsigned pinned = 0, samples = 0;
+    for (int tick = 0; tick < 120; ++tick) {
+        run.step(into_rock);
+        for (const auto& fish : run.world().agents) {
+            const auto edge = basin_span(run.world(), fish.position.y);
+            pinned += fish.position.x - edge.left < 2.0F;
+            ++samples;
+        }
+    }
+    // Before formation spots were kept in open water about a third of the school sat pinned on the wall line.
+    require(pinned * 20 < samples, "A school led into the rock settles off the wall instead of pinning against it");
+}
+
 void hotspot_layout() {
     const Simulation first(73), repeat(73), different(74);
     const auto& world = first.world();
@@ -1302,7 +1347,7 @@ constexpr std::array tests{
     Test{"school_spacing", school_spacing},
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
-    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"hotspot_layout", hotspot_layout},
+    Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"school_follows_canyon", school_follows_canyon}, Test{"school_rests_on_wall", school_rests_on_wall}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},

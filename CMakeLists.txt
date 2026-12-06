@@ -46,7 +46,7 @@ if(BUILD_TESTING)
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap school_capacity_scaling school_capacity_growth_beyond_thirty large_school_moves growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
-                                ocean_basin hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
+                                ocean_basin school_follows_canyon school_rests_on_wall hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
                                 feeding_stamina frenzy_lifecycle frenzy_defense burst_trait)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)

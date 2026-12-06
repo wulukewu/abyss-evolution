@@ -80,29 +80,75 @@ struct Face {
     Vec2 into_rock;
 };
 
-/// Sample the visible rock faces that can touch a world rectangle.
+/// Depth where a side wall meets the abyss floor: the first sampled depth whose wall point lies
+/// below the floor under it (the wall continues inside the rock from there).
+float junction_depth(const World& world, bool left) {
+    for (float y = world.size.y * .85F; y < world.size.y; y += 10.0F) {
+        const auto span = basin_span(world, y);
+        const float x = left ? span.left : span.right;
+        if (y >= basin_floor(world, x)) return y;
+    }
+    return world.size.y;
+}
+
+/// Sample the visible rock boundary that can touch a world rectangle as three faces (left wall,
+/// abyss floor, right wall) joined into one continuous outline. The visible edge wobbles along
+/// the outline's normal by an arc-length noise, so bends and the wall-floor seams stay smooth.
 std::array<Face, 3> faces(const World& world, Rectangle region, float step, std::uint32_t seed, float amp) {
-    std::array<Face, 3> out{Face{{}, {-1, 0}}, Face{{}, {1, 0}}, Face{{}, {0, 1}}};
+    std::array<Face, 3> out{Face{{}, {-1, 0}}, Face{{}, {0, 1}}, Face{{}, {1, 0}}};
+    const float left_join = junction_depth(world, true), right_join = junction_depth(world, false);
+    const auto left_end = basin_span(world, left_join).left, right_end = basin_span(world, right_join).right;
     // Walls continue above the surface line so no layer shows a horizontal cut there.
-    const float y0 = region.y - step, y1 = std::min(world.size.y, region.y + region.height + step);
-    const float right = region.x + region.width;
-    if (y1 > y0) {
-        for (float y = std::floor(y0 / step) * step; y <= y1 + step; y += step) {
-            const float clamped = std::min(y, world.size.y);
-            const auto span = basin_span(world, clamped);
-            if (span.left > region.x - 80 * amp) out[0].edge.push_back({span.left + rough(clamped / amp, seed) * .6F * amp, clamped});
-            if (span.right < right + 80 * amp) out[1].edge.push_back({span.right + rough(clamped / amp, seed + 31) * .6F * amp, clamped});
-            if (clamped >= world.size.y) break;
-        }
+    const float top = std::min(region.y - step, -step);
+    std::vector<Vec2> chain;
+    std::array<std::size_t, 2> joins{};
+    for (float y = std::floor(top / step) * step; y < left_join; y += step) chain.push_back({basin_span(world, y).left, y});
+    chain.push_back({left_end, left_join});
+    joins[0] = chain.size() - 1;
+    for (float x = std::floor(left_end / step) * step + step; x < right_end; x += step) {
+        chain.push_back({x, basin_floor(world, x)});
     }
-    const auto bottom = basin_span(world, world.size.y);
-    const float x0 = std::max(region.x - step, bottom.left - 400), x1 = std::min(right + step, bottom.right + 400);
-    if (region.y + region.height > world.size.y * .9F && x1 > x0) {
-        for (float x = std::floor(x0 / step) * step; x <= x1 + step; x += step) {
-            out[2].edge.push_back({x, basin_floor(world, x) + rough(x / amp, seed + 59) * .8F * amp});
-        }
+    chain.push_back({right_end, right_join});
+    joins[1] = chain.size() - 1;
+    for (float y = std::floor(right_join / step) * step; y >= top; y -= step) {
+        if (y < right_join) chain.push_back({basin_span(world, y).right, y});
     }
-    // Tiny wall pieces whose whole run lies off-screen are dropped by the caller's range test.
+    // Arc-length noise along the outline's normal: one continuous wobble across all three faces.
+    std::vector<Vec2> edge(chain.size());
+    float travelled = 0;
+    for (std::size_t i = 0; i < chain.size(); ++i) {
+        if (i > 0) travelled += std::sqrt(static_cast<float>(length_squared(chain[i] - chain[i - 1])));
+        const auto before = chain[i == 0 ? 0 : i - 1], after = chain[i + 1 < chain.size() ? i + 1 : i];
+        Vec2 tangent = after - before;
+        const float length = std::sqrt(static_cast<float>(length_squared(tangent)));
+        tangent = length > 0 ? tangent * (1 / length) : Vec2{0, 1};
+        const Vec2 normal{-tangent.y, tangent.x};
+        edge[i] = chain[i] + normal * (rough(travelled / amp, seed) * .6F * amp);
+    }
+    const float margin = 120 * amp;
+    const Rectangle grown{region.x - margin, region.y - margin, region.width + 2 * margin, region.height + 2 * margin};
+    const auto visible = [&](Vec2 a, Vec2 b) {
+        return std::max(a.x, b.x) >= grown.x && std::min(a.x, b.x) <= grown.x + grown.width &&
+               std::max(a.y, b.y) >= grown.y && std::min(a.y, b.y) <= grown.y + grown.height;
+    };
+    const auto take = [&](std::size_t first, std::size_t last, Face& face) {
+        for (std::size_t i = first; i <= last; ++i) {
+            const bool near = (i > first && visible(edge[i - 1], edge[i])) || (i < last && visible(edge[i], edge[i + 1]));
+            if (near) face.edge.push_back(edge[i]);
+            else if (!face.edge.empty() && face.edge.back().x != -1e30F) face.edge.push_back({-1e30F, 0});  // break
+        }
+    };
+    take(0, joins[0], out[0]);
+    take(joins[0], joins[1], out[1]);
+    take(joins[1], edge.size() - 1, out[2]);
+    // Below each junction the side wall runs straight down inside the rock, closing the corner.
+    const auto same = [](Vec2 a, Vec2 b) { return a.x == b.x && a.y == b.y; };
+    if (!out[0].edge.empty() && same(out[0].edge.back(), edge[joins[0]])) {
+        out[0].edge.push_back({edge[joins[0]].x, world.size.y + 9000});
+    }
+    if (!out[2].edge.empty() && same(out[2].edge.front(), edge[joins[1]])) {
+        out[2].edge.insert(out[2].edge.begin(), {edge[joins[1]].x, world.size.y + 9000});
+    }
     return out;
 }
 
@@ -121,6 +167,7 @@ void draw_face(const Face& face, const Projection& project, const RockPaint& pai
     rlBegin(RL_TRIANGLES);
     for (std::size_t i = 1; i < face.edge.size(); ++i) {
         const auto a = face.edge[i - 1], b = face.edge[i];
+        if (a.x == -1e30F || b.x == -1e30F) continue;
         const Vec2 band = face.into_rock * (paint.depth_fade / project.scale);
         const Vec2 deep = face.into_rock * far;
         const auto pa = project(a), pb = project(b);
@@ -135,6 +182,8 @@ void draw_face(const Face& face, const Projection& project, const RockPaint& pai
     if (paint.rim.a == 0) return;
     for (std::size_t i = 1; i < face.edge.size(); ++i) {
         const auto a = face.edge[i - 1], b = face.edge[i];
+        if (a.x == -1e30F || b.x == -1e30F) continue;
+        if (std::abs(b.y - a.y) > 5000) continue;  // closing segment buried in the rock: no rim
         Vec2 d = b - a;
         const float length = std::sqrt(static_cast<float>(length_squared(d)));
         if (length <= 0) continue;

@@ -62,6 +62,21 @@ struct BasinSpan {
 [[nodiscard]] Vec2 confine_to_basin(const World& world, Vec2 position, float margin = 0.0F) noexcept;
 
 /**
+ * @brief Where a school heading from one point to another should aim inside the basin.
+ *
+ * Returns `to` when it lies in the rock (the caller confines it, so the school gathers along the
+ * wall) or when the straight path stays in open water; otherwise a waypoint midway between
+ * the walls up to 900 units nearer the target's depth (at least 600 when the depths are close),
+ * so a school led toward a point behind the rock follows the canyon instead of pressing on it.
+ *
+ * @param world World whose basin is used; without a basin `to` is returned unchanged.
+ * @param from Current position (the school centre).
+ * @param to Desired destination (the cursor target).
+ * @return The destination or an intermediate waypoint in open water.
+ */
+[[nodiscard]] Vec2 basin_waypoint(const World& world, Vec2 from, Vec2 to) noexcept;
+
+/**
  * @brief Centre of open water at a depth: the Leviathan's lair at its preferred depth.
  * @param world World whose basin is used; without a basin this is the horizontal middle.
  * @param depth Depth fraction of the lair.

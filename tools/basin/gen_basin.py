@@ -22,7 +22,7 @@ def fractal(n,amps,cells):
         idx=np.minimum((t*(c+1)).astype(int),c); f=t*(c+1)-idx; s=f*f*(3-2*f)
         out+=a*(pts[idx]+(pts[idx+1]-pts[idx])*s)
     return out
-n=161
+n=641
 d=np.linspace(0,1,n)
 canyon=d>=.76
 def eased(t,keys,vals):
@@ -40,7 +40,7 @@ lw[0]=0; rw[0]=1
 lw=np.clip(lw,0,None); rw=np.clip(rw,None,1)
 lw[d<.04]=np.minimum(lw[d<.04],.004); rw[d<.04]=np.maximum(rw[d<.04],.996)
 assert (rw-lw).min()>.18, (rw-lw).min()
-m=41; x=np.linspace(.30,.62,m)
+m=161; x=np.linspace(.30,.62,m)
 # Arena floor: deepest near the lair, rising toward the canyon walls.
 fl=.982+.010*np.cos((x-.45)/.17*np.pi/2)**2-.03*((x-.45)/.17)**2+fractal(m,[.005,.002],[6,15]); fl=np.minimum(fl,.995)
 def fmt(name,keys,vals):
