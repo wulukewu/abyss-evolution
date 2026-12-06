@@ -25,7 +25,8 @@ Traditional Chinese.
   draws the attention of hunting packs. The status row at the top never captures the mouse. The first run of
 each session fades in short hints at the bottom of the screen, one at a time (moving, eating, sprinting,
 growing, new zones and finally the way to the Leviathan); `--no-hints` turns them off, and `--demo-mode`
-hides them unless `--hints` is given. From level 6, an arrow with the distance appears at the screen edge
+hides them unless `--hints` is given. `--vector-art` draws the traced flat-colour art instead of the textured
+images (a low-end fallback and the baseline for art comparisons). From level 6, an arrow with the distance appears at the screen edge
 while the Leviathan is off screen.
 - A predator about to lunge shrinks and brightens, and a red dashed line shows where it will strike. Move off
   the line or sprint away; large predators can swallow several fish at once. Kelp forests hide the school but

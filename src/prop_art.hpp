@@ -8,14 +8,22 @@
  * vertical centre in widths). Drawing places the prop by its bottom-centre,
  * optionally mirrors it, sways its upper part (kelp) and fades or flattens its
  * colours for distance. Presentation only; gameplay areas are unaffected.
+ *
+ * Props are drawn as textured quads cut from the original generated images
+ * (assets/art/textures/<prop>.png, the same normalized space as the vectors): a single quad, or a stack of
+ * horizontal strips when the prop sways so the top bends. Tint and silhouette use the white mask texture.
+ * The traced polygons remain the fallback and the look selected by set_textured_art(false).
  */
 
 #pragma once
+
+#include "art_texture.hpp"
 
 #include <raylib.h>
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -72,7 +80,11 @@ private:
         std::vector<Vector2> vertices;
         std::vector<std::uint16_t> indices;
     };
+    void ensure_textures() const;
+    void draw_textured(const ArtTexture& texture, float aspect, Vector2 base, float width, const PropStyle& style) const;
     std::array<Piece, static_cast<std::size_t>(Prop::count)> pieces_{};
+    mutable bool textures_tried_ = false;  ///< Texture upload runs lazily at the first draw (presentation cache only).
+    mutable std::array<std::optional<ArtTexture>, static_cast<std::size_t>(Prop::count)> textures_{};
 };
 
 /**

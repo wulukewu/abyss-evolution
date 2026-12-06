@@ -1,5 +1,6 @@
 #include "creature_art.hpp"
 
+#include "art_texture.hpp"
 #include "creature_rig.hpp"
 #include "embedded_assets.hpp"
 
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <utility>
 
 namespace abyss {
 namespace {
@@ -37,6 +39,19 @@ constexpr std::array<Fit, static_cast<std::size_t>(Species::count)> fits{{
     {-1.25F, 1.25F, true, -.18F},    // octopus: head above the position, arms spread below
     {-2.07F, 1.02F, false, .03F},    // leviathan
 }};
+
+using Bytes = std::span<const unsigned char>;
+// Embedded texture of each species, in Species order (assets/art/textures/<species>.png).
+constexpr std::array<Bytes (*)(), static_cast<std::size_t>(Species::count)> texture_bytes{
+    &assets::abyss_tex_player, &assets::abyss_tex_shoal, &assets::abyss_tex_shrimp, &assets::abyss_tex_puffer,
+    &assets::abyss_tex_shallow_hunter, &assets::abyss_tex_lanternfish, &assets::abyss_tex_jellyfish,
+    &assets::abyss_tex_squid, &assets::abyss_tex_barracuda, &assets::abyss_tex_angler, &assets::abyss_tex_gulper,
+    &assets::abyss_tex_octopus, &assets::abyss_tex_leviathan};
+
+// Grid columns of the coarse / medium / fine mesh. Rows follow the aspect ratio so cells stay near square.
+constexpr std::array<int, 3> grid_columns{14, 28, 48};
+// A creature shorter than these many physical pixels uses the coarse / medium mesh.
+constexpr float coarse_below_pixels = 110, medium_below_pixels = 320;
 
 class Reader {
 public:
@@ -175,21 +190,149 @@ std::optional<Vector2> CreatureArt::lure(const Agent& fish, float time) const {
     return pose.place_sprite(*bulb);
 }
 
+CreatureArt::GridMesh CreatureArt::build_grid(int columns, int width, int height, std::span<const std::uint8_t> alpha,
+                                              std::optional<float> split_y) {
+    const float aspect = static_cast<float>(height) / static_cast<float>(width);
+    const float cell = 1.0F / static_cast<float>(columns);
+    // Row boundaries as texture v in [0, 1]: uniform, or uniform on each side of the split row.
+    std::vector<float> row_v;
+    const float split_v = split_y ? *split_y / aspect + .5F : -1.0F;
+    if (split_y && split_v > 2 * cell / aspect && split_v < 1 - 2 * cell / aspect) {
+        const int above = std::max(1, static_cast<int>(std::lround(split_v * aspect / cell)));
+        const int below = std::max(1, static_cast<int>(std::lround((1 - split_v) * aspect / cell)));
+        for (int j = 0; j <= above; ++j) row_v.push_back(split_v * static_cast<float>(j) / static_cast<float>(above));
+        for (int j = 1; j <= below; ++j) row_v.push_back(split_v + (1 - split_v) * static_cast<float>(j) / static_cast<float>(below));
+    } else {
+        const int rows = std::max(1, static_cast<int>(std::ceil(aspect * static_cast<float>(columns))));
+        for (int j = 0; j <= rows; ++j) row_v.push_back(static_cast<float>(j) / static_cast<float>(rows));
+    }
+    const int rows = static_cast<int>(row_v.size()) - 1;
+    const int stride = columns + 1;
+    // A cell is kept when any texel under it (one texel of margin for filtering) is not fully transparent.
+    std::vector<std::uint8_t> kept(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), 0);
+    for (int j = 0; j < rows; ++j) {
+        const int y0 = std::max(0, static_cast<int>(std::floor(row_v[static_cast<std::size_t>(j)] * static_cast<float>(height))) - 1);
+        const int y1 = std::min(height, static_cast<int>(std::ceil(row_v[static_cast<std::size_t>(j) + 1] * static_cast<float>(height))) + 1);
+        for (int i = 0; i < columns; ++i) {
+            const int x0 = std::max(0, i * width / columns - 1), x1 = std::min(width, (i + 1) * width / columns + 1);
+            bool any = false;
+            for (int y = y0; y < y1 && !any; ++y) {
+                for (int x = x0; x < x1; ++x) {
+                    if (alpha[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)] > 3) {
+                        any = true;
+                        break;
+                    }
+                }
+            }
+            kept[static_cast<std::size_t>(j) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(i)] = any;
+        }
+    }
+    GridMesh mesh;
+    std::vector<std::int32_t> remap(static_cast<std::size_t>(stride) * static_cast<std::size_t>(rows + 1), -1);
+    const auto vertex = [&](int i, int j) {
+        auto& slot = remap[static_cast<std::size_t>(j) * static_cast<std::size_t>(stride) + static_cast<std::size_t>(i)];
+        if (slot < 0) {
+            slot = static_cast<std::int32_t>(mesh.sprite.size());
+            const float u = static_cast<float>(i) / static_cast<float>(columns);
+            const float v = row_v[static_cast<std::size_t>(j)];
+            mesh.uv.push_back({u, v});
+            mesh.sprite.push_back({u, (v - .5F) * aspect});  // sprite y is centred and measured in widths
+        }
+        return static_cast<std::uint16_t>(slot);
+    };
+    for (int j = 0; j < rows; ++j) {
+        for (int i = 0; i < columns; ++i) {
+            if (!kept[static_cast<std::size_t>(j) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(i)]) continue;
+            const auto a = vertex(i, j), b = vertex(i + 1, j), c = vertex(i, j + 1), d = vertex(i + 1, j + 1);
+            // Alternate the diagonal so the triangulation has no preferred direction.
+            if (((i + j) & 1) == 0) {
+                mesh.indices.insert(mesh.indices.end(), {a, b, d, a, d, c});
+            } else {
+                mesh.indices.insert(mesh.indices.end(), {a, b, c, b, d, c});
+            }
+        }
+    }
+    return mesh;
+}
+
+float CreatureArt::sprite_width(Species species) {
+    const auto index = static_cast<std::size_t>(species);
+    return index < fits.size() ? fits[index].right - fits[index].left : 1.0F;
+}
+
+std::size_t CreatureArt::triangle_count(Species species, bool textured, std::size_t lite) const {
+    const auto index = static_cast<std::size_t>(species);
+    if (index >= sprites_.size() || !sprites_[index].present) return 0;
+    if (textured) {
+        ensure_textures();
+        return lite < mesh_levels && has_texture_[index] ? textures_[index].meshes[lite].indices.size() / 3 : 0;
+    }
+    std::size_t count = 0;
+    for (const auto& polygon : sprites_[index].levels[lite != 0 ? CreatureArt::lite : CreatureArt::full].polygons) {
+        if (!polygon.outline) count += polygon.index_count / 3;
+    }
+    return count;
+}
+
+Vector2 CreatureArt::body_point(Species species, Vector2 sprite) {
+    const auto index = static_cast<std::size_t>(species);
+    if (index >= fits.size()) return sprite;
+    const auto& fit = fits[index];
+    const float width = fit.right - fit.left;
+    return {fit.left + sprite.x * width, (sprite.y - fit.center_y) * width};
+}
+
+void CreatureArt::ensure_textures() const {
+    if (textures_tried_ || !IsWindowReady()) return;
+    textures_tried_ = true;
+    for (std::size_t s = 0; s < sprites_.size(); ++s) {
+        if (!sprites_[s].present) continue;
+        std::vector<std::uint8_t> alpha;
+        auto loaded = load_art_texture(texture_bytes[s](), &alpha);
+        if (!loaded) {
+            TraceLog(LOG_WARNING, "ART: texture %d could not be loaded, using the traced vector art", static_cast<int>(s));
+            continue;
+        }
+        auto& slot = textures_[s];
+        // The mouth line gets its own grid row so the jaw opens along a line of vertices.
+        std::optional<float> split;
+        if (const auto line = CreatureRig::regions(static_cast<Species>(s)).mouth_line) split = ((*line)[1] + (*line)[3]) * .5F;
+        for (std::size_t level = 0; level < mesh_levels; ++level) {
+            slot.meshes[level] = build_grid(grid_columns[level], loaded->width, loaded->height, alpha, split);
+        }
+        slot.texture = std::move(*loaded);
+        has_texture_[s] = true;
+    }
+}
+
 void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) const {
     const auto& entry = sprites_[static_cast<std::size_t>(fish.species)];
     if (!entry.present || style.opacity <= 0) return;
     const auto pose = pose_of(fish, style.scale);
     // Level of detail: physical pixels covered by the body length (unknown scale = full).
-    const bool small = pixels_per_unit_ > 0 && pose.size * pose.width * pixels_per_unit_ < lite_below_pixels;
+    const float body_pixels = pixels_per_unit_ > 0 ? pose.size * pose.width * pixels_per_unit_ : 0;
+    const bool small = pixels_per_unit_ > 0 && body_pixels < lite_below_pixels;
     const Level& sprite = entry.levels[small ? lite : full];
     const CreatureRig rig(fish, time, pose.fit.upright, pose.width);
 
-    // Transform every vertex once; polygons then index into this scratch list.
+    const Textured* textured = nullptr;
+    if (style.paint == Paint::natural && textured_art()) {
+        ensure_textures();
+        if (has_texture_[static_cast<std::size_t>(fish.species)]) textured = &textures_[static_cast<std::size_t>(fish.species)];
+    }
+    // Traced emissive organs are laid over the picture when the body is darkened or recoloured, so eyes and
+    // lights keep their colour in deep water as before.
+    const bool organ_overlay = textured != nullptr && (style.shade > .05F || style.recolor > 0);
+    const bool vector_pass = textured == nullptr || organ_overlay;
+
+    // Transform every traced vertex once; polygons then index into this scratch list.
     thread_local std::vector<Vector2> placed;
-    placed.resize(sprite.vertices.size());
-    for (std::size_t v = 0; v < sprite.vertices.size(); ++v) {
-        const auto posed = rig.deform(sprite.vertices[v]);
-        placed[v] = pose.place_sprite(posed);
+    if (vector_pass) {
+        placed.resize(sprite.vertices.size());
+        for (std::size_t v = 0; v < sprite.vertices.size(); ++v) {
+            const auto posed = rig.deform(sprite.vertices[v]);
+            placed[v] = pose.place_sprite(posed);
+        }
     }
 
     const Color dark{12, 24, 36, 255};
@@ -216,9 +359,76 @@ void CreatureArt::draw(const Agent& fish, float time, const ArtStyle& style) con
             rlEnd();
         }
     }
+
+    if (textured != nullptr) {
+        const auto& mesh = textured->meshes[body_pixels > 0 && body_pixels < coarse_below_pixels ? 0
+                                            : body_pixels > 0 && body_pixels < medium_below_pixels ? 1 : 2];
+        thread_local std::vector<Vector2> grid;
+        grid.resize(mesh.sprite.size());
+        for (std::size_t v = 0; v < mesh.sprite.size(); ++v) grid[v] = pose.place_sprite(rig.deform(mesh.sprite[v]));
+        // One textured submission with the given vertex colour. Triangles keep a single winding (see the
+        // vector path below), so face culling never drops mirrored creatures.
+        // Cells go out as quads (raylib's native primitive, indexed as two triangles) with a single winding.
+        const auto submit = [&](unsigned int texture, Color color) {
+            const std::size_t cells = mesh.indices.size() / 6;
+            rlCheckRenderBatchLimit(static_cast<int>(cells * 4));
+            // rlBegin first: starting a draw of another mode resets that draw call to the default texture.
+            rlBegin(RL_QUADS);
+            rlSetTexture(texture);
+            rlColor4ub(color.r, color.g, color.b, color.a);
+            for (std::size_t cell = 0; cell < cells; ++cell) {
+                // Corners in order top-left, top-right, bottom-right, bottom-left taken from the cell's triangles.
+                const std::uint16_t* t = &mesh.indices[cell * 6];
+                std::size_t corner[4];
+                if (t[3] == t[0]) {  // (a,b,d),(a,d,c)
+                    corner[0] = t[0]; corner[1] = t[1]; corner[2] = t[2]; corner[3] = t[5];
+                } else {             // (a,b,c),(b,d,c)
+                    corner[0] = t[0]; corner[1] = t[1]; corner[2] = t[4]; corner[3] = t[2];
+                }
+                const auto& a = grid[corner[0]];
+                const auto& b = grid[corner[1]];
+                const auto& c = grid[corner[2]];
+                const auto& d = grid[corner[3]];
+                // Signed area (shoelace): raylib emits textured quads with a negative signed area on screen; give every quad that winding.
+                const float area = (a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y);
+                if (area > 0) std::swap(corner[1], corner[3]);
+                for (const std::size_t k : corner) {
+                    rlTexCoord2f(mesh.uv[k].x, mesh.uv[k].y);
+                    rlVertex2f(grid[k].x, grid[k].y);
+                }
+            }
+            rlEnd();
+            // Back to the default (white) texture: rlSetTexture(0) leaves the current draw call on this texture and
+            // the untextured triangles drawn next would inherit it.
+            rlSetTexture(rlGetTextureIdDefault());
+        };
+        // Colour of the body = lerp(lerp(texel, tint, recolor), dark, d) faded toward the water colour.
+        // Pass 1 is the picture; when anything must be mixed in, pass 2 lays the white mask over it in the
+        // single colour C with alpha A so that texel * (1 - A) + C * A equals the full mix exactly.
+        const float d = .82F * std::clamp(style.shade, 0.0F, 1.0F);
+        const float r = std::clamp(style.recolor, 0.0F, 1.0F);
+        const float f = 1 - opacity;
+        if (r > 0 || f > .004F) {
+            submit(textured->texture.color.id(), WHITE);
+            const float keep = (1 - d) * (1 - r) * (1 - f);
+            const float cover = 1 - keep;
+            const auto mix = [&](unsigned char t, unsigned char k, unsigned char w) {
+                const float sum = t * r * (1 - d) * (1 - f) + k * d * (1 - f) + w * f;
+                return static_cast<unsigned char>(std::clamp(sum / cover, 0.0F, 255.0F));
+            };
+            submit(textured->texture.mask.id(), {mix(style.color.r, dark.r, style.fade.r), mix(style.color.g, dark.g, style.fade.g),
+                                                 mix(style.color.b, dark.b, style.fade.b), static_cast<unsigned char>(cover * 255)});
+        } else {
+            const auto grey = static_cast<unsigned char>(255 * (1 - d));
+            submit(textured->texture.color.id(), {grey, grey, grey, 255});
+        }
+        if (!organ_overlay) return;
+    }
+
     const bool has_outline = std::ranges::any_of(sprite.polygons, &Polygon::outline);
     // Which polygons this paint mode draws.
     const auto drawn = [&](const Polygon& polygon) {
+        if (organ_overlay) return polygon.emissive && !polygon.outline;
         if (style.paint == Paint::emissive && !polygon.emissive) return false;
         if (style.paint == Paint::flat && has_outline && !polygon.outline) return false;
         return style.paint == Paint::flat || !polygon.outline;

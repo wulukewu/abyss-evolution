@@ -5,6 +5,7 @@
 #include "guide.hpp"
 #include "pause_menu.hpp"
 #include "settings.hpp"
+#include "art_texture.hpp"
 #include "embedded_assets.hpp"
 
 #include <algorithm>
@@ -553,7 +554,7 @@ int main(int argc, char** argv) try {
         const std::string_view arg(argv[i]);
         if (arg == "--help") {
             std::cout << "Usage: abyss [--quick-start] [--demo-mode] [--seed=N] [--trace] [--dev-info] [--no-audio]\n"
-                         "             [--no-hints] [--hints]\n"
+                         "             [--no-hints] [--hints] [--vector-art]\n"
                          "             [--backend=brute|grid|parallel] [--workers=1..64 (parallel only)]\n"
                          "       abyss --font-license\n";
             return 0;
@@ -571,6 +572,7 @@ int main(int argc, char** argv) try {
         else if (arg == "--no-audio") options.audio = false;
         else if (arg == "--no-hints") options.no_hints = true;
         else if (arg == "--hints") options.force_hints = true;
+        else if (arg == "--vector-art") set_textured_art(false);  // draw the traced flat-colour art instead of textures
         else if (arg.starts_with("--seed=")) options.seed = number(arg.substr(7), "seed");
         else if (arg.starts_with("--workers=")) {
             options.execution.workers = number(arg.substr(10), "workers");

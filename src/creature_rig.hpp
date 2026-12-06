@@ -20,6 +20,7 @@
 
 #include <array>
 #include <optional>
+#include <vector>
 
 namespace abyss {
 
@@ -74,6 +75,21 @@ public:
      * @return Bulb centre in deformed normalized sprite coordinates, or nothing for other species.
      */
     [[nodiscard]] std::optional<Vector2> lure_bulb() const;
+
+    /// The measured regions of one species in normalized sprite coordinates, for mesh layout and alignment checks.
+    struct Regions {
+        struct Capsule { float ax, ay, tx, ty, radius; };            ///< Free fin, tentacle or leg: base, tip, radius.
+        std::vector<Capsule> fins;                                   ///< Free capsule regions of the species.
+        std::optional<std::array<float, 4>> mouth_line;              ///< Jaw hinge (x, y) then mouth tip (x, y).
+        std::optional<Vector2> lure_pivot;                           ///< Angler stalk root.
+        std::optional<Vector2> lure_bulb;                            ///< Angler lure bulb at rest.
+    };
+    /**
+     * @brief Rig data of a species.
+     * @param species Species to look up.
+     * @return Its regions (empty for species without a rig entry or for upright forms).
+     */
+    [[nodiscard]] static Regions regions(Species species);
 
     /** @brief Number of samples of the travelling wave lookup table (including both ends). */
     static constexpr int wave_samples = 17;
