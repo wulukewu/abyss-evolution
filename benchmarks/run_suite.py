@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Phase 4 matrix serially, checking equal workload digests before analysis."""
+"""Run the Phase 4 matrix (adapted for the Phase 7 re-measurement) serially, checking equal workload digests before analysis."""
 import argparse
 import csv
 import json
@@ -18,8 +18,10 @@ def workloads():
     yield "normal", 0, 128, 30, 180
     for count in (25, 50, 100):
         yield "normal", count, 128, 30, 180
-        for distribution in ("uniform", "clustered", "dense", "carcasses"):
-            yield distribution, count, 128, 0 if distribution == "carcasses" else 20, 90
+        # Phase 7 re-measurement: the Phase 4 "carcasses" fixture no longer exists in
+        # benchmarks/benchmark.cpp (the tool rejects it), so it is not run here.
+        for distribution in ("uniform", "clustered", "dense"):
+            yield distribution, count, 128, 20, 90
     for count in (500, 1000, 2000, 5000):
         yield "uniform", count, 128, 5, 16 if count <= 2000 else 10
         if count <= 2000:
@@ -60,9 +62,9 @@ def report(rows, path):
 
 
 def chart(grouped, path):
-    labels = ("Normal", "Uniform 100", "Clustered 100", "Dense 100", "Carcasses 100", "Uniform 5000")
+    labels = ("Official world", "Uniform 100", "Clustered 100", "Dense 100", "Uniform 500", "Uniform 5000")
     cases = (("normal", 0, 128), ("uniform", 100, 128), ("clustered", 100, 128), ("dense", 100, 128),
-             ("carcasses", 100, 128), ("uniform", 5000, 128))
+             ("uniform", 500, 128), ("uniform", 5000, 128))
     engines = [("grid", 0), ("parallel", 1), ("parallel", 2), ("parallel", 4), ("parallel", 8)]
     palette = ("#187c8b", "#c86632", "#9b5dc1", "#31805b", "#3b61cb")
     ratios = []

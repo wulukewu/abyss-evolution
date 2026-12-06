@@ -11,8 +11,9 @@ Application* (程式語言及其應用), Fall 2026 (academic year 115-1), Nation
 native playtest and the extra difficulty tuning are still pending.** The [Phase 7 specification and
 validation record](docs/PHASE_7.md) covers the rules, the headless regressions and the screenshots. The
 desktop game defaults to the sequential uniform grid; brute force and the thread pool can also be selected.
-The [Phase 4 performance experiment](docs/PERFORMANCE.md) and the [Phase 6 delivery material](docs/delivery/README.md)
-are kept as the history of the prototype.
+The [performance document](docs/PERFORMANCE.md) has the current Phase 7 re-measurement (2026-12-06; see its section
+"目前版本重測") above the historical Phase 4 record, and the [Phase 6 delivery material](docs/delivery/README.md)
+is kept as the history of the prototype.
 
 Most project documents under `docs/` (design notes, stage records and test evidence) are written in
 Traditional Chinese.
@@ -231,7 +232,7 @@ process is kept in the [Phase 6 record](docs/delivery/RELEASE_CANDIDATE.md).
   `tests/linux_gui.sh`: real mouse feeding, pause, quit, predator encounters and UI pass-through on Linux;
   `tests/linux_demo.sh`: demo-mode scenes, shortcuts and backend switching.
 - `benchmarks/`: the [Phase 7B official-start stress test](docs/PHASE_7.md#7b-驗證紀錄); the
-  [Phase 4 performance record](docs/PERFORMANCE.md) keeps the workloads and data of the older rules.
+  [performance document](docs/PERFORMANCE.md) holds the current re-measurement (Phase 7, 2026-12-06) and, separately, the historical Phase 4 record of the older rules.
 - [Submitted proposal](docs/proposal.pdf) · [Gameplay improvements](docs/PHASE_5.md) · [Design](docs/DESIGN.md) ·
   [Roadmap](docs/ROADMAP.md) · [Development workflow](docs/DEVELOPMENT.md) ·
   [Dependencies and references](docs/REFERENCES.md) · [Art direction](docs/ART_DIRECTION.md) · [AGENTS.md](AGENTS.md)
