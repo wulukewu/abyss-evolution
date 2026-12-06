@@ -51,12 +51,12 @@ sequential brute-force reference, tick by tick.
 
 ## About the project
 
-Abyss: Evolution is the final project for the Fall 2026 course *Programming Languages and Their
-Applications* at National Central University, Taiwan, by Chun-Chen Wu (Department of Mathematics). The
+Abyss: Evolution is the final project for the Fall 2026 course *Computer Programming and
+Application* at National Central University, Taiwan, by Chun-Chen Wu (Department of Mathematics). The
 [submitted proposal](https://github.com/wulukewu/abyss-evolution/blob/main/docs/proposal.pdf) defines the
 scope. Development happens in reviewed stages; the current status of each stage is tracked in the
 [roadmap on GitHub](https://github.com/wulukewu/abyss-evolution/blob/main/docs/ROADMAP.md).
 
-The project documents in the repository (design notes, stage records and test evidence) are written in
-Traditional Chinese. This site is the English entry point; the API reference is generated from the English
-comments in the source.
+The [README](https://github.com/wulukewu/abyss-evolution#readme) and this site are in English; most
+detailed project documents under `docs/` (design notes, stage records and test evidence) are written in
+Traditional Chinese. The API reference is generated from the English comments in the source.
