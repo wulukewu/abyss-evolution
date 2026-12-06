@@ -1,5 +1,6 @@
 #include "prop_art.hpp"
 
+#include "art_texture.hpp"
 #include "embedded_assets.hpp"
 
 #include <rlgl.h>
@@ -10,6 +11,14 @@
 
 namespace abyss {
 namespace {
+
+using Bytes = std::span<const unsigned char>;
+// Embedded texture of each prop, in Prop order (assets/art/textures/<prop>.png).
+constexpr std::array<Bytes (*)(), static_cast<std::size_t>(Prop::count)> texture_bytes{
+    &assets::abyss_tex_coral_a, &assets::abyss_tex_coral_b, &assets::abyss_tex_kelp, &assets::abyss_tex_vent,
+    &assets::abyss_tex_pillar_a, &assets::abyss_tex_pillar_b, &assets::abyss_tex_pillar_c, &assets::abyss_tex_seabed,
+    &assets::abyss_tex_far_ridge};
+constexpr int sway_strips = 16;  // horizontal strips of a swaying prop
 
 class Reader {
 public:
@@ -86,9 +95,26 @@ float PropArt::aspect(Prop prop) const {
     return piece.present ? piece.aspect : 1.0F;
 }
 
+void PropArt::ensure_textures() const {
+    if (textures_tried_ || !IsWindowReady()) return;
+    textures_tried_ = true;
+    for (std::size_t p = 0; p < pieces_.size(); ++p) {
+        if (!pieces_[p].present) continue;
+        textures_[p] = load_art_texture(texture_bytes[p]());
+        if (!textures_[p]) TraceLog(LOG_WARNING, "ART: prop texture %d could not be loaded, using the traced vector art", static_cast<int>(p));
+    }
+}
+
 void PropArt::draw(Prop prop, Vector2 base, float width, const PropStyle& style) const {
     const auto& piece = pieces_[static_cast<std::size_t>(prop)];
     if (!piece.present || style.alpha <= 0 || width <= 0) return;
+    if (textured_art()) {
+        ensure_textures();
+        if (const auto& texture = textures_[static_cast<std::size_t>(prop)]) {
+            draw_textured(*texture, piece.aspect, base, width, style);
+            return;
+        }
+    }
     thread_local std::vector<Vector2> placed;
     placed.resize(piece.vertices.size());
     const float half_height = piece.aspect * .5F;
@@ -125,6 +151,58 @@ void PropArt::draw(Prop prop, Vector2 base, float width, const PropStyle& style)
         }
     }
     rlEnd();
+}
+
+void PropArt::draw_textured(const ArtTexture& texture, float aspect, Vector2 base, float width, const PropStyle& style) const {
+    // Strips from the top (v = 0) to the base (v = 1); a still prop is one quad.
+    const int strips = style.sway != 0 ? sway_strips : 1;
+    const float half_height = aspect * .5F;
+    const auto place = [&](float u, float v) {
+        const float local_y = (v - .5F) * aspect;
+        const float up = std::clamp((half_height - local_y) / aspect, 0.0F, 1.0F);
+        float x = (u - .5F) * width * (style.mirror ? -1.0F : 1.0F);
+        if (style.sway != 0) x += style.sway * up * up * std::sin(style.time * .7F + up * 3.1F + base.x * .013F);
+        return Vector2{base.x + x, base.y + (local_y - half_height) * width};
+    };
+    const float alpha = std::clamp(style.alpha, 0.0F, 1.0F);
+    // Strips go out as quads: raylib's native primitive. Indexed triangle lists in RL_TRIANGLES mode lose vertices
+    // when the texture changes between draw calls (batch alignment), quads do not.
+    const auto submit = [&](unsigned int id, Color color) {
+        rlCheckRenderBatchLimit(4 * strips);
+        // rlBegin first: starting a draw of another mode resets that draw call to the default texture.
+        rlBegin(RL_QUADS);
+        rlSetTexture(id);
+        rlColor4ub(color.r, color.g, color.b, color.a);
+        for (int s = 0; s < strips; ++s) {
+            const float v0 = static_cast<float>(s) / static_cast<float>(strips);
+            const float v1 = static_cast<float>(s + 1) / static_cast<float>(strips);
+            Vector2 corner[4] = {place(0, v0), place(1, v0), place(1, v1), place(0, v1)};
+            Vector2 uv[4] = {{0, v0}, {1, v0}, {1, v1}, {0, v1}};
+            // One fixed winding (the one DrawTexturePro emits), so face culling never drops mirrored strips.
+            const auto cross = (corner[1].x - corner[0].x) * (corner[3].y - corner[0].y) -
+                               (corner[1].y - corner[0].y) * (corner[3].x - corner[0].x);
+            if (cross > 0) {
+                std::swap(corner[1], corner[3]);
+                std::swap(uv[1], uv[3]);
+            }
+            for (int k = 0; k < 4; ++k) {
+                rlTexCoord2f(uv[k].x, uv[k].y);
+                rlVertex2f(corner[k].x, corner[k].y);
+            }
+        }
+        rlEnd();
+        // Back to the default (white) texture; rlSetTexture(0) would leave this one bound for the next draw.
+        rlSetTexture(rlGetTextureIdDefault());
+    };
+    const auto byte = [](float value) { return static_cast<unsigned char>(std::clamp(value, 0.0F, 1.0F) * 255 + .5F); };
+    if (style.silhouette) {
+        // Far layers: the outline of the picture in one colour.
+        submit(texture.mask.id(), {style.tint.r, style.tint.g, style.tint.b, byte(alpha)});
+        return;
+    }
+    const float tint = std::clamp(style.tint_amount, 0.0F, 1.0F);
+    if (tint < .995F) submit(texture.color.id(), {255, 255, 255, byte(alpha)});
+    if (tint > 0) submit(texture.mask.id(), {style.tint.r, style.tint.g, style.tint.b, byte(tint * alpha)});
 }
 
 const PropArt& prop_art() {

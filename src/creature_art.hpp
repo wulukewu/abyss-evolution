@@ -11,6 +11,13 @@
  * darken, recolour, flatten or keep only emissive parts. Simulation geometry
  * is unaffected: art is presentation only.
  *
+ * Natural-paint creatures are drawn as textured grid meshes: the original generated image
+ * (assets/art/textures/<species>.png, same normalized sprite space as the vectors) is
+ * mapped on a regular grid over the sprite whose vertices go through the same CreatureRig
+ * deformation as the traced polygons, so swimming, fins, jaws and squash all apply. The traced vector
+ * data still provides the flat paint (rim light, outlines), the emissive organ polygons and the fallback
+ * when textures are unavailable or switched off (set_textured_art()).
+ *
  * Each species carries two levels of detail: the full trace and a lite level (bold
  * silhouette, few flat tones, light organs and eye kept). CreatureArt::draw() picks
  * lite when the creature covers fewer than CreatureArt::lite_below_pixels physical
@@ -31,6 +38,7 @@
 #pragma once
 
 #include "abyss/simulation.hpp"
+#include "art_texture.hpp"
 
 #include <raylib.h>
 
@@ -105,6 +113,27 @@ public:
      * @param pixels Physical pixels per world unit (camera zoom times framebuffer scale).
      */
     static void set_pixels_per_unit(float pixels);
+    /**
+     * @brief Sprite width in body-size units: how long (nose to tail, antennae included) a creature of body size 1 is drawn.
+     * @param species Species to query.
+     * @return Width in body units (1 for unknown species).
+     */
+    [[nodiscard]] static float sprite_width(Species species);
+    /**
+     * @brief Where a normalized sprite coordinate sits on the body, in body-size units.
+     * @param species Species to query.
+     * @param sprite  Normalized sprite coordinate (x 0..1 tail to nose, y centred, in sprite widths).
+     * @return Body coordinate (x forward, y down) for a creature of body size 1 facing right.
+     */
+    [[nodiscard]] static Vector2 body_point(Species species, Vector2 sprite);
+    /**
+     * @brief Number of triangles a draw submits (for budgets and benchmarks).
+     * @param species  Species to query.
+     * @param textured True for the textured grid mesh, false for the traced polygons of the full level.
+     * @param lite     Textured: index of the grid (0 coarse, 1 medium, 2 fine); vector: 1 for the lite level.
+     * @return Triangle count (0 when the species has no such data or textures are not loaded yet).
+     */
+    [[nodiscard]] std::size_t triangle_count(Species species, bool textured, std::size_t lite) const;
     /// Creatures shorter than this many physical pixels use the lite level.
     static constexpr float lite_below_pixels = 80;
 
@@ -128,8 +157,28 @@ private:
         std::optional<Vector2> eye;       ///< Normalized eye centre.
         std::array<Level, 2> levels;      ///< Indexed by LevelIndex.
     };
+    /// Regular grid over the sprite bounds, reduced to the cells that contain any texture alpha.
+    struct GridMesh {
+        std::vector<Vector2> sprite;        ///< Vertex positions in normalized sprite space (rest pose).
+        std::vector<Vector2> uv;            ///< Texture coordinates of the same vertices.
+        std::vector<std::uint16_t> indices; ///< Two triangles per kept cell, shared vertices share indices.
+    };
+    static constexpr std::size_t mesh_levels = 3;  ///< Coarse, medium and fine grid.
+    struct Textured {
+        ArtTexture texture;
+        std::array<GridMesh, mesh_levels> meshes;  ///< Indexed from coarse (small on screen) to fine.
+    };
+    /// Grid with `columns` columns over a width x height alpha image; `split_y` puts a grid row on that sprite y
+    /// (the mouth line), so the lower jaw can swing away from the upper one along a row of vertices.
+    [[nodiscard]] static GridMesh build_grid(int columns, int width, int height, std::span<const std::uint8_t> alpha,
+                                             std::optional<float> split_y);
+    /// Load the textures of every species once a GL context exists (no-op afterwards or without one).
+    void ensure_textures() const;
     static inline float pixels_per_unit_ = 0;
     std::array<Sprite, static_cast<std::size_t>(Species::count)> sprites_{};
+    mutable bool textures_tried_ = false;  ///< Texture upload runs lazily at the first draw (presentation cache only).
+    mutable std::array<Textured, static_cast<std::size_t>(Species::count)> textures_{};
+    mutable std::array<bool, static_cast<std::size_t>(Species::count)> has_texture_{};
 };
 
 /**

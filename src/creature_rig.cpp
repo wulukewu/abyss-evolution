@@ -369,6 +369,22 @@ std::optional<CreatureRig::Mouth> CreatureRig::mouth() const {
     return m;
 }
 
+CreatureRig::Regions CreatureRig::regions(Species species) {
+    const auto& spec = specs[index_of(species)];
+    Regions result;
+    if (spec.upright != UprightKind::generic) return result;
+    for (int i = 0; i < spec.fin_count; ++i) {
+        const auto& fin = spec.fins[static_cast<std::size_t>(i)];
+        result.fins.push_back({fin.ax, fin.ay, fin.tx, fin.ty, fin.half_width});
+    }
+    if (spec.has_jaw) result.mouth_line = {spec.jaw.hx, spec.jaw.hy, spec.jaw.mx, spec.jaw.my};
+    if (spec.has_lure) {
+        result.lure_pivot = Vector2{spec.lure.px, spec.lure.py};
+        result.lure_bulb = Vector2{spec.lure.bulb_x, spec.lure.bulb_y};
+    }
+    return result;
+}
+
 std::optional<Vector2> CreatureRig::lure_bulb() const {
     if (upright_ || !spec_->has_lure) return std::nullopt;
     const auto& lure = spec_->lure;
