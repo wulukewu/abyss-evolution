@@ -67,7 +67,7 @@ tools use vtracer (MIT or Apache-2.0), mapbox-earcut (ISC), svgelements (MIT), N
 and Pillow (MIT-CMU); none of them ships with the game.
 
 The app icon (`assets/icon/abyss-icon.svg`) was drawn for this project as a hand-written SVG and is rendered
-to its sizes with resvg-py (MPL-2.0) and Pillow by `tools/icon/render_icon.py`.
+to its sizes with resvg-py (MIT) and Pillow by `tools/icon/render_icon.py`.
 
 ## Build and documentation tools
 
