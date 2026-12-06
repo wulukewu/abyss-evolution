@@ -35,6 +35,7 @@ no graphics dependency.
 | `boids.hpp` | Same-species neighbor search and Reynolds flocking forces | abyss::BoidsForces |
 | `geometry.hpp` | Fish body shapes and mouth-contact tests shared by combat, foraging and drawing | abyss::Pose, abyss::FishGeometry |
 | `ocean.hpp` | Depth zones and their gameplay parameters | abyss::Zone, abyss::ZoneParameters |
+| `basin.hpp` | Ocean basin: rock walls, the canyon to the Leviathan and open-water routing | abyss::BasinSpan |
 | `portable_math.hpp` | Deterministic replacements for library trigonometry | abyss::portable_math::SinCos |
 | `vec2.hpp` | Two-component vector type | abyss::Vec2 |
 
@@ -49,6 +50,7 @@ These headers in `src/` belong to the raylib game and are documented for readers
 |---|---|---|
 | `renderer.hpp` | Frame drawing: world, HUD, menus and cues | |
 | `creature_art.hpp`, `creature_rig.hpp` | Traced vector art for every species and its swimming animation | abyss::CreatureArt, abyss::CreatureRig |
+| `terrain.hpp` | Drawing of the basin's rock walls, seafloor and sea surface | abyss::TerrainLight |
 | `prop_art.hpp`, `landmarks.hpp` | Reefs, kelp, vents and background terrain | |
 | `postfx.hpp` | Post-processing: color grading, bloom, light rays, vignette | abyss::GradeParams |
 | `feedback.hpp`, `hit_particles.hpp`, `hit_feel.hpp` | Combat and meal feedback, hit particles, camera punch and hit flashes | abyss::CombatFeedback, abyss::HitParticles |

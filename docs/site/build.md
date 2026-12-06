@@ -112,14 +112,15 @@ Get-Content help.txt
 
 ## What the tests cover
 
-CTest runs 61 tests:
+CTest runs 67 tests:
 
-- 49 functional cases (controls, schooling, feeding competition, life cycle, evolution, combat, resources,
+- 55 functional cases (controls, schooling, feeding competition, life cycle, evolution, combat, resources,
   invariants and the synthesized sound clips) and 1 same-platform replay;
 - 4 optimization cases: grid candidates, sequential and parallel tick-by-tick equivalence, and the thread pool;
 - 2 official playthroughs, each run on all three backends, where Grid and Parallel are compared with Brute on
   every tick;
-- 4 naive-player survival cases (5 seeds each) and 1 dodge regression.
+- 4 naive-player survival cases (5 seeds each; the patrol case also checks its total losses over 30 more
+  seeds against a floor derived from `main`) and 1 dodge regression.
 
 Continuous integration runs these on Linux, Windows and macOS, and compares tick-by-tick traces from four
 toolchains (Ubuntu glibc, Alpine musl, macOS and Windows). Matching traces on these toolchains are test
