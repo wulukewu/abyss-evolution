@@ -7,9 +7,12 @@ Application* (程式語言及其應用), Fall 2026 (academic year 115-1), Nation
 
 **Project website:** https://wulukewu.github.io/abyss-evolution/ (guide pages and API reference)
 
-**Current status: Phase 7F adds stamina from feeding, Frenzy mode and the reworked status cues; the author's
-native playtest and the extra difficulty tuning are still pending.** The [Phase 7 specification and
-validation record](docs/PHASE_7.md) covers the rules, the headless regressions and the screenshots. The
+**Current status (2026-12-06): Phase 7 is accepted. 7A–7G are merged, followed by the pause, victory and
+settings cards (#23), the app icon (#25) and textured art from the full-size originals (#26); the author played
+the integrated version on Mac and found it acceptable. A Windows 11 playtest and a current-version performance
+re-measurement remain open; see [Current status in the roadmap](docs/ROADMAP.md#目前狀態2026-12-06).**
+The [Phase 7 specification and validation record](docs/PHASE_7.md) covers the rules, the headless regressions
+and the screenshots. The
 desktop game defaults to the sequential uniform grid; brute force and the thread pool can also be selected.
 The [performance document](docs/PERFORMANCE.md) has the current Phase 7 re-measurement (2026-12-06; see its section
 "目前版本重測") above the historical Phase 4 record, and the [Phase 6 delivery material](docs/delivery/README.md)
@@ -41,17 +44,22 @@ while the Leviathan is off screen.
   dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
   that come close when their size allows. After eating a fish a predator backs off for about three seconds,
   and for the first 12 seconds of a run predators avoid the spawn area.
-- Feeding fills the **Next fish** breeding bar. When it is full a new fish is born and the bar empties. At the
-  30-fish cap the bar stays full, and a fish is born as soon as a predator opens a slot. The school never
+- Feeding fills the **Next fish** breeding bar. When it is full a new fish is born and the bar empties. The
+  school holds 30 fish at level 1 and 10 more per level (90 at level 7); at the cap the bar stays full, and a
+  fish is born as soon as a predator opens a slot. The school never
   starves; small food still fills the breeding bar but gives less level growth.
 - Eating again within two seconds keeps a **Combo** going; the combo raises growth (up to `1.5` times) and the
   stamina restored by each bite. Fifteen meals in a row trigger **Frenzy**: sprinting is free, bites hit
   harder, and yellow-ring predators avoid you and cannot kill your fish; red-ring predators are still deadly.
+  Frenzy lasts five seconds and every fish you swallow adds one more (up to eight seconds left), so steady
+  hunting keeps it going; plankton builds the combo but does not extend Frenzy.
   Faint markers at the screen edge point to coral reefs, kelp forests and thermal vents.
 - Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
   silhouettes of the newly edible species and those still too big; **click a card or press 1 / 2 / 3** to pick
-  a stackable trait. **Goal:** dive to the bottom of the Midnight Zone in the `20000 × 16000` ocean and defeat
-  the Leviathan together. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
+  a stackable trait. **Goal:** the `20000 × 16000` ocean is a basin whose rock walls close in through the
+  Twilight Zone; below the Midnight Zone a winding canyon leads to the Leviathan's abyss. Follow it down and
+  defeat the Leviathan together; when you point behind the rock, the school follows open water and slides
+  along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
   lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
   kills and chosen traits; press **Continue** or **Enter** to keep exploring. The run ends when the whole
   school is gone.
@@ -141,9 +149,10 @@ ctest --preset headless-debug --output-on-failure
 ```
 
 `headless-debug` sets `ABYSS_BUILD_GAME=OFF`: it neither looks for nor downloads raylib, and needs no
-display server, audio or network. CTest runs **61 tests**: 49 functional cases, 1 same-platform replay, 4
+display server, audio or network. CTest runs **67 tests**: 55 functional cases, 1 same-platform replay, 4
 optimization cases, 2 official playthroughs (each on all three backends), 4 naive-player survival cases (5
-seeds each) and 1 dodge regression. The Grid and Parallel playthroughs are compared tick by tick with a Brute
+seeds each; the patrol case also checks its total losses over 30 more seeds against a floor derived from `main`) and 1 dodge
+regression. The Grid and Parallel playthroughs are compared tick by tick with a Brute
 run of the same seed, so the full large-world regressions take a while.
 
 ```sh
@@ -169,7 +178,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-Expect CTest 61/61. The author has played 7B, 7C and the Fun pass. The HiDPI changes still need a check on a
+Expect CTest 67/67. The author has played 7B, 7C, the Fun pass and the 7G terrain. The HiDPI changes still need a check on a
 Retina display: text and fish outlines, window resizing and switching to and from full screen. Please also
 click the menus and move the mouse over the top status row to confirm the school keeps steering.
 
@@ -185,7 +194,7 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-Expect CTest 61/61. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
+Expect CTest 67/67. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
 it and redirect it in PowerShell, for example:
 
 ```powershell
@@ -218,14 +227,14 @@ process is kept in the [Phase 6 record](docs/delivery/RELEASE_CANDIDATE.md).
 
 ## Project layout and documents
 
-- `include/abyss/` and `src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`:
+- `include/abyss/` and `src/{simulation,steering,boids,ocean,basin,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`:
   the standalone simulation core `abyss_core`.
-- `src/{main,renderer,creatures,landmarks,ui,feedback,audio,guide}.cpp` (hit feel comes from the header
+- `src/{main,renderer,creatures,landmarks,terrain,ui,feedback,audio,guide}.cpp` (hit feel comes from the header
   `hit_feel.hpp` and synthesized sound effects from `synth.hpp`): the desktop program `abyss`, which handles
   the raylib window, input, camera, time accumulation, event feedback, onboarding hints, procedural drawing
   and audio.
 - `docs/site/`: the English guide pages and theme of the project website.
-- `tests/simulation_test.cpp`: 48 functional cases and 1 same-platform replay. `tests/synth_test.cpp`: checks
+- `tests/simulation_test.cpp`: 54 functional cases and 1 same-platform replay. `tests/synth_test.cpp`: checks
   the synthesized sound clips. `tests/playthrough.cpp`: two
   official three-backend playthrough routes, four naive-player strategies and the dodge test.
   `tests/optimization_test.cpp`: grid, equivalence, worker-pool and mid-run backend-switch tests.
