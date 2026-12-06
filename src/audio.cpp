@@ -3,6 +3,8 @@
 #include "embedded_assets.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 
 namespace abyss {
 namespace {
@@ -24,6 +26,24 @@ constexpr Clip effects[]{
     {".ogg", abyss_burst, 0.37F}, {".wav", abyss_birth, 0.43F},
     {".ogg", abyss_win, 0.65F}, {".ogg", abyss_lose, 0.60F},
 };
+
+/// Minimum seconds between two plays of each cue, index-aligned with SoundCue (0 = unlimited).
+constexpr float cue_gap[]{.14F, 0, 0, 0, 0, 0, 0, 0, .09F, .12F, .30F, .30F, .30F, .35F, .50F};
+static_assert(std::size(cue_gap) == 15, "one gap per SoundCue");
+/// Playback volume of each synthesised cue, kept below the embedded clips so repeats stay comfortable.
+constexpr float synth_volume[]{.55F, .55F, .50F, .42F, .55F, .70F, .40F};
+
+/// Convert generated float samples into a 16-bit mono raylib sound; returns an invalid Sound on failure.
+Sound make_sound(const synth::Clip& clip, float volume) {
+    auto* pcm = static_cast<short*>(std::malloc(clip.size() * sizeof(short)));
+    if (!pcm) return {};
+    for (std::size_t i = 0; i < clip.size(); ++i) pcm[i] = static_cast<short>(std::clamp(clip[i], -1.0F, 1.0F) * 32767.0F);
+    const Wave wave{static_cast<unsigned>(clip.size()), static_cast<unsigned>(synth::sample_rate), 16, 1, pcm};
+    const Sound sound = LoadSoundFromWave(wave);  // copies the samples
+    std::free(pcm);
+    if (IsSoundValid(sound)) SetSoundVolume(sound, volume);
+    return sound;
+}
 
 }  // namespace
 
@@ -48,10 +68,18 @@ GameAudio::GameAudio(bool enabled) {
         UnloadWave(wave);
         if (IsSoundValid(sounds_[i])) SetSoundVolume(sounds_[i], asset.volume);
     }
+    const synth::Clip synthesised[]{synth::team_bite(), synth::predator_bite(), synth::frenzy_start(),
+                                    synth::frenzy_end(), synth::level_up(), synth::leviathan_hit(),
+                                    synth::leviathan_lunge()};
+    for (std::size_t i = 0; i < std::size(synthesised); ++i) {
+        sounds_[std::size(effects) + i] = make_sound(synthesised[i], synth_volume[i]);
+    }
+    for (unsigned step = 0; step < synth::combo_steps; ++step) combo_[step] = make_sound(synth::combo_tick(step), .45F);
 }
 
 GameAudio::~GameAudio() {
     if (!ready_) return;
+    for (const auto sound : combo_) if (IsSoundValid(sound)) UnloadSound(sound);
     for (const auto sound : sounds_) if (IsSoundValid(sound)) UnloadSound(sound);
     for (const auto music : music_) if (IsMusicValid(music)) UnloadMusicStream(music);
     CloseAudioDevice();
@@ -59,17 +87,24 @@ GameAudio::~GameAudio() {
 
 void GameAudio::play(SoundCue cue) {
     if (!ready_ || muted_) return;
-    if (cue == SoundCue::meal) {
-        if (meal_cooldown_ > 0) return;
-        meal_cooldown_ = 0.14F;
-    }
-    const auto sound = sounds_[static_cast<std::size_t>(cue)];
+    const auto index = static_cast<std::size_t>(cue);
+    if (cooldown_[index] > 0) return;
+    cooldown_[index] = cue_gap[index];
+    const auto sound = sounds_[index];
+    if (IsSoundValid(sound)) PlaySound(sound);
+}
+
+void GameAudio::play_combo(unsigned depth) {
+    if (!ready_ || muted_ || depth < 2 || combo_cooldown_ > 0) return;
+    combo_cooldown_ = .07F;
+    const auto sound = combo_[std::min<std::size_t>(depth - 2, combo_.size() - 1)];
     if (IsSoundValid(sound)) PlaySound(sound);
 }
 
 void GameAudio::update(const Simulation& run, float seconds) {
     if (!ready_) return;
-    meal_cooldown_ = std::max(0.0F, meal_cooldown_ - seconds);
+    for (auto& wait : cooldown_) wait = std::max(0.0F, wait - seconds);
+    combo_cooldown_ = std::max(0.0F, combo_cooldown_ - seconds);
     const auto center = run.school_center();
     auto active = static_cast<std::size_t>(zone_at(run.world().depth_at(center)));
     // A wider exit threshold avoids oscillating between battle and ambient music.

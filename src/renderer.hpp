@@ -5,11 +5,13 @@
 
 #pragma once
 
+#include "hit_feel.hpp"
 #include "hit_particles.hpp"
 #include "abyss/simulation.hpp"
 #include "ui.hpp"
 #include "feedback.hpp"
 #include "postfx.hpp"
+#include "guide.hpp"
 
 #include <raylib.h>
 
@@ -37,10 +39,13 @@ struct ViewState {
     float time = 0;                        ///< Wall-clock seconds since launch driving ambient animation.
     float evolution_time = 0;              ///< Seconds elapsed inside the evolving splash before cards appear.
     float shake = 0;                       ///< Screen-shake amplitude decaying over frames ([0, ~1]).
+    float punch = 0;                       ///< Short camera punch scalar from HitFeel (render-only offset/zoom).
+    std::span<const AgentFlash> flashes;   ///< Bodies drawn white-hot this frame (HitFeel), strength 0..1.
     float loss_flash = 0;                  ///< Red flash strength shown after a school member dies.
     float stamina_fill = 1;                ///< Displayed stamina fraction, eased upward for refill.
     bool hold_picture = false;             ///< Whether to replay the frozen impact frame instead of redrawing.
     bool capture_impact = false;           ///< Whether this frame must be captured into the offscreen texture.
+    GuideHint hint{};                      ///< Onboarding panel to show this frame (alpha zero hides it).
     const char* audio_status = "";         ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
 };
 

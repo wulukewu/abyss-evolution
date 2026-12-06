@@ -22,7 +22,11 @@ Traditional Chinese.
   steer the school; **hold left click or Space to sprint**. Once stamina runs out, release both and press
   again to sprint. Sprint bites against yellow-ring prey deal triple damage (four times during Frenzy).
   **Hold right click to spread out, or toggle spread/gather with Tab.** Spreading widens the foraging area but
-  draws the attention of hunting packs. The status row at the top never captures the mouse.
+  draws the attention of hunting packs. The status row at the top never captures the mouse. The first run of
+each session fades in short hints at the bottom of the screen, one at a time (moving, eating, sprinting,
+growing, new zones and finally the way to the Leviathan); `--no-hints` turns them off, and `--demo-mode`
+hides them unless `--hints` is given. From level 6, an arrow with the distance appears at the screen edge
+while the Leviathan is off screen.
 - A predator about to lunge shrinks and brightens, and a red dashed line shows where it will strike. Move off
   the line or sprint away; large predators can swallow several fish at once. Kelp forests hide the school but
   slow it down; jellyfish stings paralyze a fish for a moment. A pink-violet light may be an angler's lure,
@@ -47,8 +51,8 @@ Traditional Chinese.
   lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
   kills and chosen traits; press **Continue** or **Enter** to keep exploring. The run ends when the whole
   school is gone.
-- **M** toggles music and sound effects (kept across restarts). **Esc** pauses and resumes; the pause menu can
-  restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
+- **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
+  (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
   shows collision geometry and **F3** toggles developer information.
 
 The window can be resized, and the main menu can switch to full screen. The game draws at the native pixel
@@ -133,7 +137,7 @@ ctest --preset headless-debug --output-on-failure
 ```
 
 `headless-debug` sets `ABYSS_BUILD_GAME=OFF`: it neither looks for nor downloads raylib, and needs no
-display server, audio or network. CTest runs **60 tests**: 48 functional cases, 1 same-platform replay, 4
+display server, audio or network. CTest runs **61 tests**: 49 functional cases, 1 same-platform replay, 4
 optimization cases, 2 official playthroughs (each on all three backends), 4 naive-player survival cases (5
 seeds each) and 1 dodge regression. The Grid and Parallel playthroughs are compared tick by tick with a Brute
 run of the same seed, so the full large-world regressions take a while.
@@ -161,7 +165,7 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-Expect CTest 60/60. The author has played 7B, 7C and the Fun pass. The HiDPI changes still need a check on a
+Expect CTest 61/61. The author has played 7B, 7C and the Fun pass. The HiDPI changes still need a check on a
 Retina display: text and fish outlines, window resizing and switching to and from full screen. Please also
 click the menus and move the mouse over the top status row to confirm the school keeps steering.
 
@@ -177,7 +181,7 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-Expect CTest 60/60. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
+Expect CTest 61/61. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
 it and redirect it in PowerShell, for example:
 
 ```powershell
@@ -212,10 +216,13 @@ process is kept in the [Phase 6 record](docs/delivery/RELEASE_CANDIDATE.md).
 
 - `include/abyss/` and `src/{simulation,steering,boids,ocean,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`:
   the standalone simulation core `abyss_core`.
-- `src/{main,renderer,creatures,landmarks,ui,feedback,audio}.cpp`: the desktop program `abyss`, which handles
-  the raylib window, input, camera, time accumulation, event feedback, procedural drawing and audio.
+- `src/{main,renderer,creatures,landmarks,ui,feedback,audio,guide}.cpp` (hit feel comes from the header
+  `hit_feel.hpp` and synthesized sound effects from `synth.hpp`): the desktop program `abyss`, which handles
+  the raylib window, input, camera, time accumulation, event feedback, onboarding hints, procedural drawing
+  and audio.
 - `docs/site/`: the English guide pages and theme of the project website.
-- `tests/simulation_test.cpp`: 48 functional cases and 1 same-platform replay. `tests/playthrough.cpp`: two
+- `tests/simulation_test.cpp`: 48 functional cases and 1 same-platform replay. `tests/synth_test.cpp`: checks
+  the synthesized sound clips. `tests/playthrough.cpp`: two
   official three-backend playthrough routes, four naive-player strategies and the dodge test.
   `tests/optimization_test.cpp`: grid, equivalence, worker-pool and mid-run backend-switch tests.
   `tests/linux_gui.sh`: real mouse feeding, pause, quit, predator encounters and UI pass-through on Linux;

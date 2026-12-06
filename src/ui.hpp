@@ -34,6 +34,19 @@ enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choic
                       demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction,
                       demo_status };
 
+/// Simple vector pictograms shared by the HUD, the pause button and the evolution cards.
+enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, pause,
+                  speed, breed, eye, bite };
+
+/**
+ * @brief Draw a flat vector icon from raylib primitives.
+ * @param icon  Which pictogram to draw.
+ * @param center Icon centre in the current drawing space.
+ * @param radius Half-size in pixels (the icon fits roughly inside a square of side 2 x radius).
+ * @param color Single fill/stroke colour.
+ */
+void draw_icon(Icon icon, Vector2 center, float radius, Color color);
+
 /**
  * @brief Owner of the two embedded Inter atlases (body and display sizes).
  *
@@ -85,6 +98,8 @@ struct Button {
     UiAction action = UiAction::none; ///< Intent triggered when clicked.
     const char* title = "";     ///< Label drawn centred inside (or beside icons).
     std::optional<Upgrade> upgrade; ///< Present on evolution cards so icons/stats render specially.
+    std::array<char, 40> effect{};  ///< Evolution cards: the stat now and after picking, e.g. "Speed 112% -> 125%".
+    bool suggested = false;         ///< Evolution cards: the plainest fit for the school's current situation.
 };
 
 /**
