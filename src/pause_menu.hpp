@@ -57,8 +57,19 @@ PauseInput update_pause(PauseState& state, Settings& settings, Vector2 mouse);
  * @param settings  Current preferences.
  * @param mouse     Cursor in menu coordinates, for hover highlights.
  * @param fullscreen Whether the window is currently borderless fullscreen (display only).
+ * @param time      Session seconds animating the school picture on the Overview page.
  */
 void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState& state,
-                     const Settings& settings, Vector2 mouse, bool fullscreen);
+                     const Settings& settings, Vector2 mouse, bool fullscreen, float time);
+
+/**
+ * @brief Paint the victory or Game Over card: title and summary on the left (its buttons come from
+ *        UiLayout), the same school status panel as the pause Overview on the right.
+ * @param font    Font bundle.
+ * @param run     Run being summarised.
+ * @param victory True for the victory card, false for the extinction card.
+ * @param time    Session seconds animating the school picture.
+ */
+void draw_ending_card(const UiFont& font, const Simulation& run, bool victory, float time);
 
 }  // namespace abyss

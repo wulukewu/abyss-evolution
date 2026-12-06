@@ -36,7 +36,7 @@ enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choic
 
 /// Simple vector pictograms shared by the HUD, the pause button and the evolution cards.
 enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, pause,
-                  speed, breed, eye, bite };
+                  speed, breed, eye, bite, clock };
 
 /**
  * @brief Draw a flat vector icon from raylib primitives.

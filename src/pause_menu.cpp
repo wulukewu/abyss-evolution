@@ -6,8 +6,11 @@
 #include "pause_menu.hpp"
 
 #include <algorithm>
+#include "creatures.hpp"
+
 #include <array>
 #include <cmath>
+#include <cstdio>
 
 namespace abyss {
 namespace {
@@ -79,72 +82,118 @@ void stat(const UiFont& font, float x, float y, const char* label, const char* v
     font.text(value, x, y + 16, 24, tint);
 }
 
-void draw_overview(const UiFont& font, const Simulation& run) {
+/// Footer strip of the school panel: a gold label and one line of text.
+struct Footer { const char* label; const char* text; Color tint; };
+
+/**
+ * @brief The shared right-hand panel of the pause Overview, victory and Game Over cards.
+ *
+ * A picture of the school (the real player art in a small V formation at the current body size),
+ * eight numbers with icons, the chosen traits with their cumulative effect, and a footer line.
+ */
+void draw_school_panel(const UiFont& font, const Simulation& run, float time, float top, float picture_height,
+                       bool ghost, const Footer& footer) {
     const auto& statistics = run.statistics();
-    const auto center = run.school_center();
-    const float depth = run.world().depth_at(center);
-    const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
-    constexpr std::array<float, 3> columns{320, 505, 690};
+    const float left = content_x;
+    const auto picture = Rectangle{left, top, content_width, picture_height};
+    draw_panel(picture, ui_palette::inset);
+    {
+        // Formation: leader at the right, followers fan out behind it. Size follows the school's body size.
+        const float size = std::clamp(run.body_size() * 0.7F, 9.0F, 20.0F);
+        // As many fish as fit the picture's height, so a big school never spills out of the frame.
+        const float half = picture.height * .5F;
+        const auto fit = static_cast<std::size_t>(std::max(0.0F, std::floor((half - size) / (size * 1.05F))));
+        const std::size_t shown = std::clamp<std::size_t>(ghost ? statistics.peak_population : run.population(), 1,
+                                                          std::min<std::size_t>(9, 1 + 2 * fit));
+        const float cx = picture.x + picture.width * .5F + size * 2.2F;
+        const float cy = picture.y + picture.height * .5F;
+        BeginScissorMode(static_cast<int>(picture.x) + 1, static_cast<int>(picture.y) + 1,
+                         static_cast<int>(picture.width) - 2, static_cast<int>(picture.height) - 2);
+        for (std::size_t i = shown; i-- > 0;) {
+            const float row = static_cast<float>((i + 1) / 2);
+            const float side = i == 0 ? 0.0F : (i % 2 ? -1.0F : 1.0F);
+            const float bob = 2.5F * std::sin(time * 1.3F + static_cast<float>(i) * 1.7F);
+            const Agent sample{static_cast<AgentId>(900 + i), Species::player,
+                               {cx - row * size * 1.9F, cy + side * row * size * 1.05F + bob}, {72, 0}, size};
+            draw_creature(sample, time, mint, ghost ? .30F : 1.0F);
+        }
+        EndScissorMode();
+    }
 
-    stat(font, columns[0], 110, "LEVEL", TextFormat("%u / %u", run.level(), Simulation::max_level), ui_palette::accent);
+    const float grid = top + picture_height + 14;
+    const auto zone = zone_at(run.world().depth_at(run.school_center()));
+    const unsigned long long seconds = run.tick() / 60;
     const bool maxed = run.level() >= Simulation::max_level;
-    draw_meter({columns[0], 150, 160, 5}, maxed ? 1.0F : run.growth() / std::max(1.0F, run.growth_needed()), ui_palette::accent);
-    font.text(maxed ? "Fully grown" : TextFormat("Growth %.0f%%", 100 * run.growth() / std::max(1.0F, run.growth_needed())),
-              columns[0], 160, 12, muted);
+    struct Cell { Icon icon; const char* label; std::array<char, 40> value; float size; Color tint; float meter; };
+    const auto text = [](const char* format, auto... args) {
+        std::array<char, 40> out{};
+        std::snprintf(out.data(), out.size(), format, args...);
+        return out;
+    };
+    const float capacity = static_cast<float>(std::max<std::size_t>(1, run.school_capacity()));
+    const std::array<Cell, 8> cells{{
+        {Icon::fish, "SCHOOL", text("%zu / %zu", run.population(), run.school_capacity()), 20, mint,
+         static_cast<float>(run.population()) / capacity},
+        {Icon::level, "LEVEL", text("%u / %u", run.level(), Simulation::max_level), 20, ui_palette::accent,
+         maxed ? 1.0F : run.growth() / std::max(1.0F, run.growth_needed())},
+        {Icon::spread, "BODY SIZE", text("%.0f", run.body_size()), 20, interface_text, -1},
+        {zone == Zone::sunlight ? Icon::sun : zone == Zone::twilight ? Icon::twilight : Icon::moon, "ZONE",
+         text("%s", zone_parameters(zone).name), 15, interface_text, -1},
+        {Icon::bite, "FISH EATEN", text("%llu", static_cast<unsigned long long>(statistics.kills)), 20, interface_text, -1},
+        {Icon::flame, "FISH LOST", text("%llu", static_cast<unsigned long long>(statistics.losses)), 20,
+         statistics.losses ? ui_palette::ember : interface_text, -1},
+        {Icon::breed, "PEAK SCHOOL", text("%zu", statistics.peak_population), 20, interface_text, -1},
+        {Icon::clock, "PLAY TIME", text("%llu:%02llu", seconds / 60, seconds % 60), 20, interface_text, -1},
+    }};
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        const auto& cell = cells[i];
+        const float x = left + static_cast<float>(i % 4) * 139;
+        const float y = grid + static_cast<float>(i / 4) * 52;
+        draw_icon(cell.icon, {x + 9, y + 8}, 8, ui_palette::muted);
+        eyebrow(font, cell.label, x + 26, y + 1);
+        font.text(cell.value.data(), x + 26, y + 17 + (cell.size < 20 ? 3 : 0), cell.size, cell.tint);
+        if (cell.meter >= 0) draw_meter({x + 26, y + 43, 100, 4}, cell.meter, cell.tint);
+    }
 
-    stat(font, columns[1], 110, "SCHOOL", TextFormat("%zu / %zu", run.population(), run.school_capacity()), mint);
-    draw_meter({columns[1], 150, 160, 5},
-               static_cast<float>(run.population()) / static_cast<float>(std::max<std::size_t>(1, run.school_capacity())), mint);
-    font.text(TextFormat("Fish alive / room at level %u", run.level()), columns[1], 160, 12, muted);
-
-    const auto zone = zone_at(depth);
-    stat(font, columns[2], 110, "ZONE", zone_parameters(zone).name);
-    font.text(TextFormat("Depth %.0f%% of the way down", std::clamp(depth, 0.0F, 1.0F) * 100), columns[2], 150, 12, muted);
-
-    stat(font, columns[0], 192, "PLAY TIME", TextFormat("%llu:%02llu", seconds / 60, seconds % 60));
-    stat(font, columns[1], 192, "FISH EATEN", TextFormat("%llu", static_cast<unsigned long long>(statistics.kills)));
-    stat(font, columns[2], 192, "FISH LOST", TextFormat("%llu", static_cast<unsigned long long>(statistics.losses)),
-         statistics.losses ? ui_palette::ember : interface_text);
-
-    DrawLineEx({content_x, 250}, {content_x + content_width, 250}, 1, Fade(muted, .28F));
-    eyebrow(font, "TRAITS", content_x, 262, ui_palette::accent);
+    const float traits = grid + 112;
+    DrawLineEx({left, traits - 6}, {left + content_width, traits - 6}, 1, Fade(muted, .28F));
+    eyebrow(font, "TRAITS", left, traits, ui_palette::accent);
     std::array<unsigned, 5> counts{};
     for (const auto upgrade : statistics.upgrades) ++counts[static_cast<std::size_t>(upgrade)];
-    float y = 282;
+    float y = traits + 20;
     bool any = false;
     for (std::size_t i = 0; i < counts.size(); ++i) {
         if (!counts[i]) continue;
         any = true;
         const auto trait = static_cast<Upgrade>(i);
-        DrawCircleV({content_x + 13, y + 11}, 13, Fade(ui_palette::accent, .13F));
-        draw_icon(trait_pictogram(trait), {content_x + 13, y + 11}, 8, ui_palette::accent);
-        font.text(trait_name(trait), content_x + 36, y + 2, 16);
+        DrawCircleV({left + 11, y + 10}, 11, Fade(ui_palette::accent, .13F));
+        draw_icon(trait_pictogram(trait), {left + 11, y + 10}, 7, ui_palette::accent);
+        font.text(trait_name(trait), left + 32, y + 2, 15);
         if (counts[i] > 1) {
-            font.text(TextFormat("x%u", counts[i]), content_x + 36 + font.width(trait_name(trait), 16) + 8, y + 4, 13, muted);
+            font.text(TextFormat("x%u", counts[i]), left + 32 + font.width(trait_name(trait), 15) + 8, y + 4, 12, muted);
         }
-        font.text(trait_total(trait, run.effects()).data(), content_x + 230, y + 3, 15, mint);
-        y += 27;
+        font.text(trait_total(trait, run.effects()).data(), left + 230, y + 3, 14, mint);
+        y += 23;
     }
-    if (!any) font.text("None yet. Every new level lets you choose a trait.", content_x, 284, 15, muted);
+    if (!any) font.text("None yet. Every new level lets you choose a trait.", left, traits + 22, 14, muted);
 
-    draw_panel({content_x, 426, content_width, 40}, ui_palette::inset);
-    eyebrow(font, "NEXT GOAL", content_x + 14, 440, ui_palette::gold);
-    const char* goal = run.won() ? "Leviathan defeated. Explore freely, or restart for a new run."
-        : run.level() < Simulation::max_level ? TextFormat("Eat to reach level %u, then find the Leviathan below.", Simulation::max_level)
-        : "Find the Leviathan in the Midnight Zone and defeat it together.";
-    font.text(goal, content_x + 100, 438, 14);
+    draw_panel({left, 494, content_width, 40}, ui_palette::inset);
+    eyebrow(font, footer.label, left + 14, 508, footer.tint);
+    font.text(footer.text, left + 108, 506, 14);
+}
 
-    eyebrow(font, "CONTROLS", content_x, 480, ui_palette::accent);
-    constexpr std::array<std::array<const char*, 2>, 6> keys{{
-        {"Mouse", "lead the school"}, {"Right click / Tab", "spread out"},
-        {"Left click / Space", "sprint"}, {"M", "mute"},
-        {"Esc", "pause / resume"}, {"F3", "developer info"},
-    }};
-    for (std::size_t i = 0; i < keys.size(); ++i) {
-        const float x = content_x + static_cast<float>(i % 2) * 280;
-        const float row = 498 + static_cast<float>(i / 2) * 18;
-        font.text(keys[i][0], x, row, 13, interface_text);
-        font.text(keys[i][1], x + 134, row, 13, muted);
+/// Left-column header shared by the pause, victory and Game Over cards.
+void draw_card_frame(const UiFont& font, const char* label, const char* title, Color tint, Color rim) {
+    draw_panel(panel_bounds, interface_panel, rim);
+    eyebrow(font, label, 84, 56, tint);
+    font.text(title, 82, 72, 38);
+    DrawLineEx({300, 56}, {300, 544}, 1, Fade(muted, .28F));
+}
+
+void draw_summary_lines(const UiFont& font, float y, const std::array<std::array<const char*, 2>, 3>& lines) {
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        font.text(lines[i][0], 84, y + static_cast<float>(i) * 22, 13, muted);
+        font.text(lines[i][1], 168, y - 2 + static_cast<float>(i) * 22, 16);
     }
 }
 
@@ -269,19 +318,26 @@ PauseInput update_pause(PauseState& state, Settings& settings, Vector2 mouse) {
 }
 
 void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState& state, const Settings& settings,
-                     Vector2 mouse, bool fullscreen) {
-    draw_panel(panel_bounds);
-    eyebrow(font, "PAUSED", 84, 56, mint);
-    font.text("Paused", 82, 72, 38);
-    DrawLineEx({300, 56}, {300, 544}, 1, Fade(muted, .28F));
-    eyebrow(font, "SHORTCUTS", 84, 292, ui_palette::accent);
+                     Vector2 mouse, bool fullscreen, float time) {
+    draw_card_frame(font, "PAUSED", "Paused", mint, ui_palette::edge);
     constexpr std::array<std::array<const char*, 2>, 4> keys{{
         {"Esc", "resume"}, {"R", "restart"}, {"Q", "quit"}, {"Tab", "switch page"},
     }};
+    eyebrow(font, "SHORTCUTS", 84, 292, ui_palette::accent);
     for (std::size_t i = 0; i < keys.size(); ++i) {
-        const float y = 312 + static_cast<float>(i) * 22;
+        const float y = 312 + static_cast<float>(i) * 20;
         font.text(keys[i][0], 84, y, 14);
         font.text(keys[i][1], 134, y, 14, muted);
+    }
+    constexpr std::array<std::array<const char*, 2>, 4> controls{{
+        {"Mouse", "lead the school"}, {"Left click / Space", "sprint"},
+        {"Right click / Tab", "spread out"}, {"M", "mute"},
+    }};
+    eyebrow(font, "CONTROLS", 84, 410, ui_palette::accent);
+    for (std::size_t i = 0; i < controls.size(); ++i) {
+        const float y = 430 + static_cast<float>(i) * 20;
+        font.text(controls[i][0], 84, y, 13);
+        font.text(controls[i][1], 84 + 106, y, 13, muted);
     }
 
     constexpr std::array<std::pair<const char*, PauseTab>, 2> tabs{{{"Overview", PauseTab::overview}, {"Settings", PauseTab::settings}}};
@@ -294,8 +350,37 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
         if (active) DrawRectangleRec({r.x + 8, r.y + 30, r.width - 16, 2.5F}, mint);
     }
     DrawLineEx({content_x, 92}, {content_x + content_width, 92}, 1, Fade(muted, .28F));
-    if (state.tab == PauseTab::overview) draw_overview(font, run);
-    else draw_settings(font, state, settings, mouse, fullscreen);
+    if (state.tab == PauseTab::overview) {
+        std::array<char, 96> goal{};  // TextFormat's rotating buffers would be reused by the panel's own text
+        if (run.won()) std::snprintf(goal.data(), goal.size(), "Leviathan defeated. Explore freely, or restart for a new run.");
+        else if (run.level() < Simulation::max_level) {
+            std::snprintf(goal.data(), goal.size(), "Eat to reach level %u, then find the Leviathan below.", Simulation::max_level);
+        } else std::snprintf(goal.data(), goal.size(), "Find the Leviathan in the Midnight Zone and defeat it together.");
+        draw_school_panel(font, run, time, 104, 118, false, {"NEXT GOAL", goal.data(), ui_palette::gold});
+    } else {
+        draw_settings(font, state, settings, mouse, fullscreen);
+    }
+}
+
+void draw_ending_card(const UiFont& font, const Simulation& run, bool victory, float time) {
+    const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
+    const auto& statistics = run.statistics();
+    const Color tint = victory ? mint : ui_palette::ember;
+    draw_card_frame(font, victory ? "VICTORY" : "GAME OVER", victory ? "Victory" : "Game Over", tint,
+                    victory ? mint : Fade(ui_palette::ember, .8F));
+    font.text(victory ? "The Leviathan has fallen." : "Your school has gone extinct.", 84, 118, 16, muted);
+    if (victory) {
+        draw_summary_lines(font, 152, {{{"Time taken", TextFormat("%llu:%02llu", seconds / 60, seconds % 60)},
+                                        {"Final level", TextFormat("%u", run.level())},
+                                        {"Survivors", TextFormat("%zu", run.population())}}});
+    } else {
+        draw_summary_lines(font, 152, {{{"Survived", TextFormat("%llu:%02llu", seconds / 60, seconds % 60)},
+                                        {"Reached level", TextFormat("%u", run.level())},
+                                        {"Peak school", TextFormat("%zu", statistics.peak_population)}}});
+    }
+    const char* note = victory ? "Continue to keep exploring the deep, or start a new run."
+                               : "The deep keeps its secrets. Dive again and take a new route.";
+    draw_school_panel(font, run, time, 60, 150, !victory, {victory ? "WELL DONE" : "NEXT TIME", note, victory ? mint : ui_palette::gold});
 }
 
 }  // namespace abyss

@@ -327,6 +327,11 @@ void draw_icon(Icon icon, Vector2 c, float r, Color color) {
         line(-.4F, .55F, .4F, .55F);
         line(.4F, .55F, 1, 0);
         break;
+    case Icon::clock:
+        DrawRing(c, r * .86F, r * .86F + w, 0, 360, 28, color);
+        line(0, 0, 0, -.55F);
+        line(0, 0, .42F, .2F);
+        break;
     case Icon::bite:  // jaw teeth
         for (const float x : {-.75F, -.25F, .25F, .75F}) {
             triangle(at(x - .25F, -.8F), at(x + .25F, -.8F), at(x, -.1F), color);
@@ -440,17 +445,17 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
         add({446, 56, 118, 34}, UiAction::tab_settings, "Settings");
         break;
     case Menu::victory:
-        add({218, 437, 164, 39}, UiAction::resume, "Continue");
-        add({398, 437, 164, 39}, UiAction::restart, "Restart");
-        add({578, 437, 164, 39}, UiAction::quit, "Quit");
+        add({84, 240, 190, 42}, UiAction::resume, "Continue");
+        add({84, 292, 190, 38}, UiAction::restart, "Restart");
+        add({84, 340, 190, 38}, UiAction::quit, "Quit");
         break;
     case Menu::restart:
         add({244, 328, 190, 38}, UiAction::confirm, "Restart run");
         add({450, 328, 145, 38}, UiAction::cancel, "Cancel");
         break;
     case Menu::extinct:
-        add({244, 328, 145, 38}, UiAction::confirm, "Restart");
-        add({402, 328, 145, 38}, UiAction::quit, "Quit");
+        add({84, 240, 190, 42}, UiAction::confirm, "Restart");
+        add({84, 292, 190, 38}, UiAction::quit, "Quit");
         break;
     case Menu::demo:
         for (std::size_t i = 0; i < demo_scene_names.size(); ++i) {
