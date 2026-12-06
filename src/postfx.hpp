@@ -24,6 +24,7 @@ struct GradeParams {
     Rectangle view{};  ///< World rectangle covered by the frame, so caustics stay attached to the world.
     float time = 0;    ///< Wall-clock seconds driving caustic motion.
     float depth = 0;   ///< Depth fraction of the school (0 at the surface, 1 at the floor).
+    float brightness = 1;  ///< User exposure factor applied to the graded world (1 = shipped look).
 };
 
 /**

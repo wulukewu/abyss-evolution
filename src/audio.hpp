@@ -62,6 +62,14 @@ public:
     void update(const Simulation& run, float seconds);
     /** @brief Flip mute state, also silencing the master bus when active. */
     void toggle_mute();
+    /**
+     * @brief Set the three user volumes and the mute flag; applied immediately.
+     * @param master Whole-bus volume 0..1.
+     * @param music  Music volume 0..1, multiplied onto each track's own mix gain.
+     * @param sfx    Effect volume 0..1, multiplied onto each cue's own volume.
+     * @param muted  Mute flag (the master bus is silenced while set).
+     */
+    void set_levels(float master, float music, float sfx, bool muted);
     /** @brief Current software mute flag (device availability independent). */
     [[nodiscard]] bool muted() const noexcept { return muted_; }
     /** @brief Whether a functioning audio device with loaded assets exists. */
@@ -72,10 +80,14 @@ private:
     std::array<float, 4> gains_{}; ///< Per-track crossfade gains maintained by update().
     std::array<Sound, 15> sounds_{}; ///< Loaded one-shots index-aligned with SoundCue.
     std::array<Sound, synth::combo_steps> combo_{}; ///< Synthesised combo ticks, one pitch per step.
+    std::array<float, 15> base_{};    ///< Per-cue volume before the user sfx volume is applied.
     std::array<float, 15> cooldown_{}; ///< Remaining seconds gating repeats of each cue (rate limiting).
     float combo_cooldown_ = 0;        ///< Remaining seconds before another combo tick may play.
     bool ready_ = false;      ///< True after successful device init and asset loads.
     bool muted_ = false;      ///< User mute selection persisted across restarts within a process run.
+    float master_ = 1.0F;     ///< User master volume.
+    float music_volume_ = 1.0F; ///< User music volume multiplied onto each track gain.
+    float sfx_volume_ = 1.0F; ///< User effect volume multiplied onto each cue volume.
     bool near_boss_ = false;  ///< Latched boss-proximity state selecting the battle track.
 };
 

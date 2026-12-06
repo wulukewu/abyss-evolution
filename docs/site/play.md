@@ -26,8 +26,22 @@ abyss. Dive from the Sunlight Zone through the Twilight Zone, follow the canyon 
 water toward it and slides along walls instead of pressing on them. When it glows, roars and
 shakes the screen, sprint out of its lunge path; when a lunge misses, it is open to a counterattack.
 
-Winning shows a summary (time, peak school size, losses, final level, kills and chosen traits). Press
+Winning shows a two-column card: the result and buttons on the left, and your school with its numbers
+(size, level, body size, kills, losses, peak school, time and chosen traits) on the right. Press
 **Continue** or **Enter** to keep exploring. The run ends only when the whole school is gone.
+
+## Settings
+
+The pause menu has a **Settings** page: master, music and sound-effect volume, mute, brightness (70–130%),
+screen shake, onboarding hints and fullscreen. Changes are saved automatically and loaded at the next start;
+a missing or damaged file falls back to the defaults. Command-line flags such as `--no-audio` or `--no-hints`
+only override the current run.
+
+| System | Settings file |
+|---|---|
+| macOS | `~/Library/Application Support/AbyssEvolution/settings.ini` |
+| Linux | `$XDG_CONFIG_HOME/abyss-evolution/settings.ini` (or `~/.config/abyss-evolution/settings.ini`) |
+| Windows | `%APPDATA%\AbyssEvolution\settings.ini` |
 
 ## Controls
 
@@ -37,7 +51,7 @@ Winning shows a summary (time, peak school size, losses, final level, kills and 
 | Hold **left click** or **Space** | Sprint. Once stamina runs out, release both and press again to sprint. |
 | Hold **right click**, or toggle with **Tab** | Spread out. A wider school finds more food but draws the attention of hunting packs. |
 | Click a card or press **1** / **2** / **3** | Choose a trait when you level up. |
-| **Esc** or the pause button (top left) | Pause or resume. The pause menu can restart the run. |
+| **Esc** or the pause button (top left) | Pause or resume. The pause menu shows the run (school, stats, traits, next goal) and the settings; **Tab** switches page. |
 | **R** | Restart after extinction. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
 | **Q** or the window close button | Quit. |

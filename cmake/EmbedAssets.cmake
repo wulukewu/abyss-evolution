@@ -46,6 +46,19 @@ embed_asset(win audio/win.ogg)
 embed_asset(lose audio/lose.ogg)
 embed_asset(creature_art art/creatures.bin)
 embed_asset(prop_art art/props.bin)
+# Artwork textures cut from the original images by tools/art/texture.py (names match creatures.bin / props.bin).
+foreach(texture player shoal shrimp puffer shallow_hunter lanternfish jellyfish squid barracuda angler gulper octopus
+        leviathan coral_a coral_b kelp vent pillar_a pillar_b pillar_c seabed far_ridge)
+    embed_asset(tex_${texture} art/textures/${texture}.png)
+endforeach()
+embed_asset(window_icon icon/abyss-256.png)
+
+if(WIN32)
+    # Executable icon shown by Explorer and the taskbar (the window icon is set at run time).
+    set(app_icon "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon/abyss.ico")
+    list(APPEND embedded_inputs "${app_icon}")
+    string(APPEND embedded_resources "1 ICON \"${app_icon}\"\n")
+endif()
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${embedded_inputs})
 if(WIN32)

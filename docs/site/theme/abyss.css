@@ -213,6 +213,7 @@ a.el { font-weight: 500; }
 }
 
 .ae-brand, .ae-brand:visited, .ae-brand:hover { display: flex; align-items: baseline; gap: 12px; text-decoration: none; }
+.ae-brand-logo { align-self: center; width: 30px; height: 30px; border-radius: 7px; }
 .ae-brand-main { color: var(--ae-text); font-size: 22px; font-weight: 400; letter-spacing: 0.02em; }
 .ae-brand-sub { color: var(--ae-violet); font-size: 11px; letter-spacing: 0.42em; }
 

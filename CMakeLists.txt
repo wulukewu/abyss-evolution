@@ -37,6 +37,11 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_synth_tests PRIVATE abyss_core)
     add_test(NAME synth_clips COMMAND abyss_synth_tests)
     set_tests_properties(synth_clips PROPERTIES LABELS functional)
+    add_executable(abyss_settings_tests tests/settings_test.cpp src/settings.cpp)
+    target_include_directories(abyss_settings_tests PRIVATE src)
+    target_compile_features(abyss_settings_tests PRIVATE cxx_std_20)
+    add_test(NAME settings_file COMMAND abyss_settings_tests)
+    set_tests_properties(settings_file PROPERTIES LABELS functional)
     add_executable(abyss_playthrough tests/playthrough.cpp)
     target_link_libraries(abyss_playthrough PRIVATE abyss_core Threads::Threads)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
@@ -104,8 +109,8 @@ if(ABYSS_BUILD_GAME)
         enable_language(ASM)
     endif()
     include(cmake/EmbedAssets.cmake)
-    add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/creature_art.cpp src/prop_art.cpp src/terrain.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
-        src/feedback.cpp src/audio.cpp src/demo.cpp src/guide.cpp "${embedded_source}")
+    add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/art_texture.cpp src/creature_art.cpp src/prop_art.cpp src/terrain.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
+        src/feedback.cpp src/audio.cpp src/demo.cpp src/guide.cpp src/settings.cpp src/pause_menu.cpp "${embedded_source}")
     if(WIN32)
         target_sources(abyss PRIVATE cmake/abyss.manifest src/embedded_resource.cpp)
         if(MSVC)
@@ -116,6 +121,11 @@ if(ABYSS_BUILD_GAME)
     endif()
     target_include_directories(abyss PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(abyss PRIVATE abyss_core raylib)
+    # Developer tool: offline contact sheets of the artwork through the real drawing code (not part of the game or CTest).
+    add_executable(abyss_art_sheet EXCLUDE_FROM_ALL tools/art/art_sheet.cpp src/art_texture.cpp src/creature_art.cpp
+        src/prop_art.cpp src/creature_rig.cpp "${embedded_source}")
+    target_include_directories(abyss_art_sheet PRIVATE "${CMAKE_CURRENT_BINARY_DIR}" src)
+    target_link_libraries(abyss_art_sheet PRIVATE abyss_core raylib)
 endif()
 
 # ---------------------------------------------------------------------------

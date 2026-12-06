@@ -12,6 +12,8 @@
 #include "feedback.hpp"
 #include "postfx.hpp"
 #include "guide.hpp"
+#include "pause_menu.hpp"
+#include "settings.hpp"
 
 #include <raylib.h>
 
@@ -46,6 +48,9 @@ struct ViewState {
     bool hold_picture = false;             ///< Whether to replay the frozen impact frame instead of redrawing.
     bool capture_impact = false;           ///< Whether this frame must be captured into the offscreen texture.
     GuideHint hint{};                      ///< Onboarding panel to show this frame (alpha zero hides it).
+    Settings settings;                     ///< User preferences: brightness and screen shake are applied while drawing.
+    PauseState pause;                      ///< Pause-menu page, focus and drag state.
+    bool fullscreen = false;               ///< Window is in borderless fullscreen (shown on the Settings page).
     const char* audio_status = "";         ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
 };
 
