@@ -162,16 +162,19 @@ private:
         std::vector<Vector2> sprite;        ///< Vertex positions in normalized sprite space (rest pose).
         std::vector<Vector2> uv;            ///< Texture coordinates of the same vertices.
         std::vector<std::uint16_t> indices; ///< Two triangles per kept cell, shared vertices share indices.
+        std::vector<std::int8_t> jaw_side;  ///< Per vertex: 0 no jaw, -1 upper jaw, +1 lower jaw (see CreatureRig::deform).
     };
     static constexpr std::size_t mesh_levels = 3;  ///< Coarse, medium and fine grid.
     struct Textured {
         ArtTexture texture;
         std::array<GridMesh, mesh_levels> meshes;  ///< Indexed from coarse (small on screen) to fine.
     };
-    /// Grid with `columns` columns over a width x height alpha image; `split_y` puts a grid row on that sprite y
-    /// (the mouth line), so the lower jaw can swing away from the upper one along a row of vertices.
+    /// Grid with `columns` columns over a width x height alpha image. With a `mouth_line` (hinge x, y, tip x, y)
+    /// a grid row is placed at the line's mean height, and every cell behind the hinge's reach is assigned to
+    /// the upper or lower jaw by its centre; vertices shared by both sides are duplicated, so opening the jaw
+    /// reveals the mouth interior instead of stretching the image.
     [[nodiscard]] static GridMesh build_grid(int columns, int width, int height, std::span<const std::uint8_t> alpha,
-                                             std::optional<float> split_y);
+                                             std::optional<std::array<float, 4>> mouth_line);
     /// Load the textures of every species once a GL context exists (no-op afterwards or without one).
     void ensure_textures() const;
     static inline float pixels_per_unit_ = 0;

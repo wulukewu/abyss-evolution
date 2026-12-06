@@ -49,9 +49,12 @@ public:
     /**
      * @brief Displace one normalized sprite vertex.
      * @param p Rest-pose normalized sprite coordinate (x tail 0 to nose 1, y in sprite widths).
+     * @param jaw_side 0 blends the lower jaw in over a soft band below the mouth line (vector art);
+     *        -1 keeps the vertex with the upper jaw; +1 moves it rigidly with the lower jaw. Textured
+     *        meshes split their cells along the mouth line, so the jaw opens without stretching the image.
      * @return Deformed coordinate in the same space.
      */
-    [[nodiscard]] Vector2 deform(Vector2 p) const;
+    [[nodiscard]] Vector2 deform(Vector2 p, int jaw_side = 0) const;
 
     /** @brief Jaw opening currently applied, as a rotation of the lower jaw in radians (0 = art rest pose). */
     [[nodiscard]] float jaw_angle() const noexcept { return jaw_angle_; }

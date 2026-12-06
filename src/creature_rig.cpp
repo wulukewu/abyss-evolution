@@ -227,7 +227,7 @@ CreatureRig::CreatureRig(const Agent& fish, float time, bool upright, float widt
     }
 }
 
-Vector2 CreatureRig::deform(Vector2 p) const {
+Vector2 CreatureRig::deform(Vector2 p, int jaw_side) const {
     if (upright_) {
         switch (spec_->upright) {
         case UprightKind::jelly: {
@@ -285,9 +285,9 @@ Vector2 CreatureRig::deform(Vector2 p) const {
         const float qx = x - jaw.hx, qy = y - jaw.hy;
         const float along = qx * ux + qy * uy;
         const float below = ux * qy - uy * qx;
-        const float weight = smoothstep(-jaw.softness * .25F, jaw.softness, below) *
-                             smoothstep(-.03F, .35F * length, along) *
-                             (1 - smoothstep(.55F * jaw.depth, jaw.depth, below));
+        const float band = jaw_side < 0 ? 0.0F : jaw_side > 0 ? 1.0F : smoothstep(-jaw.softness * .25F, jaw.softness, below);
+        const float weight = band * smoothstep(-.03F, .35F * length, along) *
+                             (1 - smoothstep(.55F * jaw.depth, jaw.depth, std::max(below, 0.0F)));
         if (weight > 0) {
             const float c = weight >= 1 ? jaw_cos_ : std::cos(jaw_angle_ * weight);
             const float s = weight >= 1 ? jaw_sin_ : std::sin(jaw_angle_ * weight);
