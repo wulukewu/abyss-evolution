@@ -152,6 +152,16 @@ void draw_credits(const UiFont& font) {
     font.text("Source links and full asset references: docs/REFERENCES.md", 56, 549, ui_type::small, muted);
 }
 
+/// How far each atlas portrait reaches above and below its centre, in units of the draw size
+/// (measured on screen; species order from shoal to leviathan).
+struct Extent { float top, bottom; };
+constexpr std::array atlas_extents{
+    Extent{.45F, .36F}, Extent{.68F, .51F}, Extent{.98F, .94F}, Extent{.96F, .92F},
+    Extent{.41F, .41F}, Extent{.84F, 1.98F}, Extent{.59F, .55F}, Extent{.48F, .48F},
+    Extent{.91F, .36F}, Extent{.51F, .46F}, Extent{.83F, 1.69F}, Extent{1.07F, .85F},
+};
+static_assert(atlas_extents.size() == static_cast<std::size_t>(Species::count) - 1, "One extent per wild species");
+
 void draw_atlas(const UiFont& font, float time) {
     field_header(font, "FIELD GUIDE", "Species atlas");
     for (int row = 0; row < 3; ++row) {
@@ -162,7 +172,12 @@ void draw_atlas(const UiFont& font, float time) {
             const float x = 56 + col * 214;
             const auto kind = static_cast<Species>(1 + col + row * 4);
             draw_panel({x, y + 20, 205, 103}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
-            specimen(kind, x + 105, y + 56, 22 + col * 1.7F, time, tint);
+            // Every tile keeps the same picture box above the name; only a taller portrait is shrunk.
+            constexpr float box_top = 24, box_height = 65;
+            const auto extent = atlas_extents[static_cast<std::size_t>(col + row * 4)];
+            const float size = std::min(22 + col * 1.7F, box_height / (extent.top + extent.bottom));
+            const float centre = y + box_top + box_height * .5F + (extent.top - extent.bottom) * .5F * size;
+            specimen(kind, x + 105, centre, size, time, tint);
             font.text(species_parameters(kind).name, x + 12, y + 95, ui_type::body);
         }
     }
