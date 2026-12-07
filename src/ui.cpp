@@ -16,8 +16,8 @@ namespace {
 constexpr Color green = ui_palette::mint;
 constexpr Color violet = ui_palette::accent;
 constexpr Color muted = interface_muted;
-constexpr Rectangle back_button{760, 32, 144, 37};
-constexpr Rectangle pause_button{12, 8, 36, 32};
+constexpr Rectangle back_button{760, 32, 144, ui_metrics::secondary_height};
+constexpr Rectangle pause_button{ui_metrics::margin, ui_metrics::top_row_y, 36, ui_metrics::top_row_height};
 constexpr std::array zone_colors{Color{112, 200, 196, 255}, Color{128, 164, 214, 255}, violet};
 
 }  // namespace
@@ -83,7 +83,7 @@ void draw_guide(const UiFont& font, float time) {
     };
     for (std::size_t i = 0; i < cards.size(); ++i) {
         const auto card = cards[i];
-        draw_panel(card);
+        draw_panel(card, interface_panel, ui_palette::edge, ui_metrics::radius_card);
         eyebrow(font, TextFormat("0%zu", i + 1), card.x + 18, card.y + 15, violet);
         font.text(titles[i], card.x + 18, card.y + 92, 24);
         font.text(notes[i], card.x + 18, card.y + 128, 16, muted);
@@ -126,7 +126,8 @@ constexpr std::array effect_credits{
 void draw_credits(const UiFont& font) {
     field_header(font, "PRODUCTION NOTES", "Credits");
     const auto column = [&](const auto& items, const char* name, float x, bool music) {
-        draw_panel({x, 124, 414, music ? 182.0F : 312.0F});
+        draw_panel({x, 124, 414, music ? 182.0F : 312.0F}, interface_panel, ui_palette::edge,
+                   ui_metrics::radius_card);
         eyebrow(font, name, x + 17, 137, violet);
         for (std::size_t i = 0; i < items.size(); ++i) {
             const float y = 164 + 32 * i;
@@ -140,12 +141,12 @@ void draw_credits(const UiFont& font) {
     };
     column(music_credits, "MUSIC", 56, true);
     column(effect_credits, "SOUND EFFECTS", 490, false);
-    draw_panel({56, 320, 414, 116});
+    draw_panel({56, 320, 414, 116}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
     eyebrow(font, "TYPEFACE", 73, 336, violet);
     font.text("Inter", 73, 361, 24);
     font.text("The Inter Project Authors  /  SIL OFL 1.1", 73, 391, 15, muted);
     font.text("Google Fonts", 73, 410, 11, muted);
-    draw_panel({56, 450, 848, 79});
+    draw_panel({56, 450, 848, 79}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
     font.text("\"Dark Fog\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons:", 73, 464, 16);
     font.text("By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/", 73, 489, 16, muted);
     font.text("Source links and full asset references: docs/REFERENCES.md", 56, 549, 14, muted);
@@ -160,7 +161,7 @@ void draw_atlas(const UiFont& font, float time) {
         for (int col = 0; col < 4; ++col) {
             const float x = 56 + col * 214;
             const auto kind = static_cast<Species>(1 + col + row * 4);
-            draw_panel({x, y + 20, 205, 103});
+            draw_panel({x, y + 20, 205, 103}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
             specimen(kind, x + 105, y + 56, 22 + col * 1.7F, time, tint);
             font.text(species_parameters(kind).name, x + 12, y + 95, 17);
         }
@@ -377,17 +378,30 @@ UiLayout layout(Menu menu, const Simulation&) {
     const auto add = [&](Rectangle rect, UiAction action, const char* label) {
         result.buttons[result.count++] = {rect, action, label};
     };
+    using namespace ui_metrics;
+    // Buttons stacked in one column share a width and are separated by button_gap.
+    float top = 0, left = 0, width = 0;
+    const auto column = [&](float x, float y, float w) { left = x, top = y, width = w; };
+    const auto stack = [&](UiAction action, const char* label, bool primary = false) {
+        const float height = primary ? primary_height : secondary_height;
+        add({left, top, width, height}, action, label);
+        top += height + button_gap;
+    };
     switch (menu) {
-    case Menu::title:
-        add({56, 350, 344, 48}, UiAction::start, "Start game");
-        add({56, 410, 166, 37}, UiAction::guide, "How to play");
-        add({234, 410, 166, 37}, UiAction::credits, "Credits");
-        add({56, 458, 166, 35}, UiAction::fullscreen,
+    case Menu::title: {
+        column(56, 350, 344);
+        stack(UiAction::start, "Start game", true);
+        const float half = (width - button_gap) * .5F;
+        const float second = left + half + button_gap, row = top + secondary_height + button_gap;
+        add({left, top, half, secondary_height}, UiAction::guide, "How to play");
+        add({second, top, half, secondary_height}, UiAction::credits, "Credits");
+        add({left, row, half, secondary_height}, UiAction::fullscreen,
             IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE) ? "Windowed" : "Fullscreen");
-        add({234, 458, 166, 35}, UiAction::quit, "Quit");
+        add({second, row, half, secondary_height}, UiAction::quit, "Quit");
         break;
+    }
     case Menu::guide:
-        add({56, 535, 169, 36}, UiAction::atlas, "Species atlas");
+        add({56, 534, 169, secondary_height}, UiAction::atlas, "Species atlas");
         [[fallthrough]];
     case Menu::credits:
     case Menu::atlas:
@@ -397,38 +411,43 @@ UiLayout layout(Menu menu, const Simulation&) {
         add(pause_button, UiAction::pause, "Pause");
         break;
     case Menu::paused:
-        add({84, 132, 190, 42}, UiAction::resume, "Resume");
-        add({84, 184, 190, 38}, UiAction::restart, "Restart");
-        add({84, 232, 190, 38}, UiAction::quit, "Quit");
-        add({320, 56, 118, 34}, UiAction::tab_overview, "Overview");
-        add({446, 56, 118, 34}, UiAction::tab_settings, "Settings");
+        column(side_x, 128, side_width);
+        stack(UiAction::resume, "Resume", true);
+        stack(UiAction::restart, "Restart");
+        stack(UiAction::quit, "Quit");
+        add({content_x, 56, 118, 34}, UiAction::tab_overview, "Overview");
+        add({content_x + 126, 56, 118, 34}, UiAction::tab_settings, "Settings");
         break;
     case Menu::victory:
-        add({84, 240, 190, 42}, UiAction::resume, "Continue");
-        add({84, 292, 190, 38}, UiAction::restart, "Restart");
-        add({84, 340, 190, 38}, UiAction::quit, "Quit");
+        column(side_x, 240, side_width);
+        stack(UiAction::resume, "Continue", true);
+        stack(UiAction::restart, "Restart");
+        stack(UiAction::quit, "Quit");
         break;
     case Menu::restart:
-        add({244, 328, 190, 38}, UiAction::confirm, "Restart run");
-        add({450, 328, 145, 38}, UiAction::cancel, "Cancel");
+        column(324, 304, 312);
+        stack(UiAction::confirm, "Restart run", true);
+        stack(UiAction::cancel, "Cancel");
         break;
     case Menu::extinct:
-        add({84, 240, 190, 42}, UiAction::confirm, "Restart");
-        add({84, 292, 190, 38}, UiAction::quit, "Quit");
+        column(side_x, 240, side_width);
+        stack(UiAction::confirm, "Restart", true);
+        stack(UiAction::quit, "Quit");
         break;
     case Menu::demo:
+        column(277, 208, 406);
         for (std::size_t i = 0; i < demo_scene_names.size(); ++i) {
-            add({277, 202 + static_cast<float>(i) * 48, 406, 39},
-                static_cast<UiAction>(static_cast<unsigned>(UiAction::demo_opening) + i), demo_scene_names[i]);
+            stack(static_cast<UiAction>(static_cast<unsigned>(UiAction::demo_opening) + i), demo_scene_names[i]);
         }
         break;
     }
     return result;
 }
 
-void draw_panel(Rectangle bounds, Color fill, Color rim) {
-    DrawRectangleRounded(bounds, .13F, 6, fill);
-    DrawRectangleRoundedLinesEx(bounds, .13F, 6, 1, rim);
+void draw_panel(Rectangle bounds, Color fill, Color rim, float radius) {
+    const float round = ui_metrics::roundness(bounds, radius);
+    DrawRectangleRounded(bounds, round, 8, fill);
+    DrawRectangleRoundedLinesEx(bounds, round, 8, 1, rim);
 }
 
 void draw_meter(Rectangle bounds, float amount, Color color) {
@@ -443,23 +462,27 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
         const auto& button = controls.buttons[i];
         const bool highlight = &button == hovered;
         if (button.action == UiAction::tab_overview || button.action == UiAction::tab_settings) continue;
-        const bool primary = button.action == UiAction::start;
+        // The one action a screen is about: start, resume/continue, or (confirm) restart.
+        const bool primary = button.action == UiAction::start || button.action == UiAction::resume ||
+                             button.action == UiAction::confirm;
         const auto r = button.bounds;
         if (button.action == UiAction::pause) {
             // In-game corner button: same effect as Esc, with an "Esc" hint on hover.
-            draw_panel(r, highlight ? ui_palette::hover : interface_panel, highlight ? green : ui_palette::edge);
+            draw_panel(r, highlight ? ui_palette::hover : interface_panel, highlight ? green : ui_palette::edge,
+                       ui_metrics::radius_control);
             draw_icon(Icon::pause, {r.x + r.width * .5F, r.y + r.height * .5F}, 9,
                       highlight ? interface_text : muted);
             if (highlight) {
                 const float tip = font.width("Esc", 13) + 14;
-                draw_panel({r.x + r.width + 6, r.y + 5, tip, 22});
+                draw_panel({r.x + r.width + 6, r.y + 5, tip, 22}, interface_panel, ui_palette::edge,
+                           ui_metrics::radius_control);
                 font.text("Esc", r.x + r.width + 13, r.y + 8, 13, muted);
             }
             continue;
         }
         const Color fill = primary ? ColorLerp(green, ui_palette::text, highlight ? .25F : 0.0F)
             : highlight ? ui_palette::hover : interface_panel;
-        draw_panel(r, fill, highlight || primary ? green : ui_palette::edge);
+        draw_panel(r, fill, highlight || primary ? green : ui_palette::edge, ui_metrics::radius_control);
         const float size = primary ? 19.0F : 16.0F;
         font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,
                   r.y + (r.height - size) * .48F - 1, size, primary ? interface_ink : interface_text);
@@ -507,22 +530,36 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
         if (before != after) changes[count++] = {species, before, after};
     }
 
-    constexpr float cell_width = 158, cell_height = 40, pad = 14, header = 46;
+    constexpr float cell_height = 40, cell_gap = 18, text_left = 44, chip = 37;
+    constexpr float pad = ui_metrics::panel_padding, header = 46;
+    const auto word = [](FoodRelation relation) {
+        return relation == FoodRelation::swallow ? "now edible" : relation == FoodRelation::swarm ? "gang up" : "danger";
+    };
+    // One cell width for every changed species, so rows of cells can be centred like the header.
+    float cell_width = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const float text = std::max(font.width(species_parameters(changes[i].species).name, 12),
+                                    chip + font.width(word(changes[i].after), 12));
+        cell_width = std::max(cell_width, text_left + text);
+    }
     const std::size_t columns = std::clamp<std::size_t>(count, 1, 4);
     const std::size_t rows = (count + columns - 1) / columns;
+    const auto row_width = [&](std::size_t cells) {
+        return cells ? cell_width * static_cast<float>(cells) + cell_gap * static_cast<float>(cells - 1) : 0.0F;
+    };
     const char* level = TextFormat("LEVEL %u", banner.to);
     const float level_width = font.width(level, 22);
     const auto trait = trait_for_level(banner.to);
     const float trait_width = trait
         ? 32 + std::max(font.width(trait_name(*trait), 16), font.width(trait_summary(*trait), 12)) : 0.0F;
-    const float panel_width = std::max(2 * pad + level_width + 22 + trait_width,
-                                       2 * pad + cell_width * static_cast<float>(columns));
+    const float head_width = level_width + 22 + trait_width;
+    const float panel_width = 2 * pad + std::max(head_width, row_width(std::min(count, columns)));
     const float height = header + cell_height * static_cast<float>(rows) + 8;
     const float x = (width - panel_width) * .5F;
     const float y = bottom - height + (1 - alpha) * 8;
     draw_panel({x, y, panel_width, height}, Fade(interface_panel, alpha), Fade(violet, .55F * alpha));
 
-    const float head_x = x + (panel_width - (level_width + 22 + trait_width)) * .5F;
+    const float head_x = x + (panel_width - head_width) * .5F;
     font.text(TextFormat("LEVEL %u", banner.to), head_x, y + 12, 22, Fade(violet, alpha));
     if (trait) {
         const float icon_x = head_x + level_width + 22;
@@ -533,24 +570,23 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
     }
     DrawLineEx({x + pad, y + header - 2}, {x + panel_width - pad, y + header - 2}, 1, Fade(muted, .25F * alpha));
 
-    const float left = x + (panel_width - cell_width * static_cast<float>(columns)) * .5F;
     for (std::size_t i = 0; i < count; ++i) {
         const auto& change = changes[i];
-        const float cx = left + cell_width * static_cast<float>(i % columns);
-        const float cy = y + header + cell_height * static_cast<float>(i / columns);
+        const std::size_t row = i / columns;
+        const float left = x + (panel_width - row_width(std::min(columns, count - row * columns))) * .5F;
+        const float cx = left + (cell_width + cell_gap) * static_cast<float>(i % columns);
+        const float cy = y + header + cell_height * static_cast<float>(row);
         const Color now = relation_color(change.after);
-        DrawCircleV({cx + 24, cy + 20}, 18, Fade(now, .13F * alpha));
-        specimen(change.species, cx + 24, cy + 20, 10, time, now, FoodRelation::swallow, alpha);
-        font.text(species_parameters(change.species).name, cx + 50, cy + 5, 12, Fade(interface_text, alpha));
+        DrawCircleV({cx + 18, cy + 20}, 18, Fade(now, .13F * alpha));
+        specimen(change.species, cx + 18, cy + 20, 10, time, now, FoodRelation::swallow, alpha);
+        font.text(species_parameters(change.species).name, cx + text_left, cy + 5, 12, Fade(interface_text, alpha));
         // Chip: old colour -> new colour, then the new rule in words.
-        DrawCircleV({cx + 54, cy + 28}, 4, Fade(relation_color(change.before), alpha));
-        DrawLineEx({cx + 61, cy + 28}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
-        DrawLineEx({cx + 67, cy + 25}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
-        DrawLineEx({cx + 67, cy + 31}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
-        DrawCircleV({cx + 78, cy + 28}, 5, Fade(now, alpha));
-        const char* word = change.after == FoodRelation::swallow ? "now edible"
-            : change.after == FoodRelation::swarm ? "gang up" : "danger";
-        font.text(word, cx + 87, cy + 22, 12, Fade(now, alpha));
+        DrawCircleV({cx + 48, cy + 28}, 4, Fade(relation_color(change.before), alpha));
+        DrawLineEx({cx + 55, cy + 28}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawLineEx({cx + 61, cy + 25}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawLineEx({cx + 61, cy + 31}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawCircleV({cx + 72, cy + 28}, 5, Fade(now, alpha));
+        font.text(word(change.after), cx + text_left + chip, cy + 22, 12, Fade(now, alpha));
     }
 }
 

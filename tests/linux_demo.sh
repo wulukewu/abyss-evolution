@@ -110,7 +110,7 @@ await '^state=victory'
 xdotool mouseup 1
 sleep 0.35
 capture victory
-mouse 290 455
+mouse 180 246
 xdotool mousedown 1
 await '^state=resumed'
 xdotool mouseup 1
