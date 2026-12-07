@@ -341,12 +341,25 @@ void draw_boundaries(const World& world, Rectangle view, const WaterLight& light
     }
 }
 
+/// Food is value layer 3 (docs/ART_DIRECTION.md section 2): below the sunlight it shrinks to a small warm
+/// point, because the same bright diamond on dark water outshines every creature.
+struct FoodLook {
+    Color color;
+    float size;  ///< Fraction of the food radius drawn.
+    float halo;  ///< Halo strength in the colour layer.
+    float glow;  ///< Strength in the light layer (1 = sunlight).
+};
+
+FoodLook food_look(Zone zone) {
+    if (zone == Zone::midnight) return {{190, 128, 208, 255}, .78F, .20F, .45F};
+    if (zone == Zone::twilight) return {{212, 144, 100, 255}, .78F, .20F, .45F};
+    return {plankton, 1.0F, .38F, 1.0F};
+}
+
 void draw_food(const World& world, Rectangle view, const WaterLight& light) {
     for (const auto& food : world.food) {
         if (!food.active() || !CheckCollisionCircleRec(point(food.position), 9, view)) continue;
-        const auto zone = zone_at(world.depth_at(food.position));
-        const Color color = zone == Zone::midnight ? Color{226, 155, 246, 255}
-                          : zone == Zone::twilight ? Color{249, 178, 137, 255} : plankton;
+        const auto look = food_look(zone_at(world.depth_at(food.position)));
         const float intensity = std::max(.38F, light.visibility(food.position));
         if (food.scraps) {
             for (unsigned i = 0; i < food.portions; ++i) {
@@ -359,8 +372,8 @@ void draw_food(const World& world, Rectangle view, const WaterLight& light) {
             continue;
         }
         DrawCircleGradient(static_cast<int>(food.position.x), static_cast<int>(food.position.y), 9,
-                           Fade(color, .38F * intensity), Fade(color, 0));
-        DrawPoly(point(food.position), 4, Food::radius, 0, Fade(color, intensity));
+                           Fade(look.color, look.halo * intensity), Fade(look.color, 0));
+        DrawPoly(point(food.position), 4, Food::radius * look.size, 0, Fade(look.color, intensity));
     }
 }
 
@@ -1019,12 +1032,12 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
     draw_landmark_glow(world, pass.view, state.time);
     for (const auto& food : world.food) {
         if (!food.active() || !CheckCollisionCircleRec(point(food.position), 12, pass.view)) continue;
-        const auto zone = zone_at(world.depth_at(food.position));
-        const Color color = zone == Zone::midnight ? Color{226, 155, 246, 255}
-                          : zone == Zone::twilight ? Color{249, 178, 137, 255} : plankton;
-        const float intensity = std::max(.38F, pass.light.visibility(food.position)) * (food.scraps ? .55F : 1.0F);
-        DrawCircleGradient(food.position.x, food.position.y, 10, Fade(color, .21F * intensity), Fade(color, 0));
-        DrawPoly(point(food.position), 4, Food::radius * .7F, 0, Fade(color, .32F * intensity));
+        const auto look = food_look(zone_at(world.depth_at(food.position)));
+        // Scraps are a short-lived reward cue and keep their full light.
+        const float intensity = std::max(.38F, pass.light.visibility(food.position)) *
+                                (food.scraps ? .55F : look.glow);
+        DrawCircleGradient(food.position.x, food.position.y, 10, Fade(look.color, .21F * intensity), Fade(look.color, 0));
+        DrawPoly(point(food.position), 4, Food::radius * .7F * look.size, 0, Fade(look.color, .32F * intensity));
     }
     const float body_scale = state.menu == Menu::evolving
         ? 1 + .38F * std::sin(PI * state.evolution_time / evolution_duration) : 1.0F;
