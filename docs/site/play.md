@@ -53,7 +53,8 @@ only override the current run.
 | **Esc** or the pause button (top left) | Pause or resume. The pause menu shows the run (school, stats, traits, food chain, next goal) and the settings; **Tab** switches page. |
 | **R** | Restart after extinction. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
-| **Q** or the window close button | Quit. |
+| **Q** | Quit. During a run (playing, paused or after victory) it asks first: **Q** or **Enter** leaves, **Esc** goes back. |
+| Window close button | Quit at once. |
 | **F** | Switch between full screen and a window (also in the main menu and the pause settings). |
 | **H** / **F3** | Show collision geometry / toggle developer information. |
 

@@ -1288,7 +1288,7 @@ void draw_leviathan_marker(const UiFont& font, const Simulation& run, const View
 /// Whether a menu is a dimmed card over the world; the HUD is hidden behind it.
 bool is_modal(Menu menu) noexcept {
     return menu == Menu::paused || menu == Menu::restart || menu == Menu::victory || menu == Menu::extinct ||
-           menu == Menu::demo;
+           menu == Menu::demo || menu == Menu::quit;
 }
 
 /// Screen-space interface over the world: alert rims and HUD; the HUD reserves its space in `zones`.
@@ -1398,6 +1398,9 @@ void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& 
     case Menu::paused: draw_pause_menu(font, run, state.pause, state.settings, state.mouse, state.fullscreen, state.time); break;
     case Menu::restart:
         draw_dialog(font, {300, 180, 360, 240}, "NEW RUN", "Restart?", "Your current school will be lost.");
+        break;
+    case Menu::quit:
+        draw_dialog(font, {300, 180, 360, 240}, "LEAVE", "Quit game?", "Your current run will be lost.");
         break;
     case Menu::victory: draw_ending_card(font, run, true, state.time); break;
     case Menu::extinct: draw_ending_card(font, run, false, state.time); break;

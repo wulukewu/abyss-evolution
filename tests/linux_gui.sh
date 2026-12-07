@@ -25,6 +25,16 @@ await() {
     exit 1
 }
 
+# Q during a run opens the "Quit game?" confirmation; Enter confirms it.
+quit_game() {
+    xdotool keydown q
+    await '^state=quit_confirm '
+    xdotool keyup q
+    xdotool keydown Return
+    wait "$app_pid"
+    xdotool keyup Return
+}
+
 await '^state=title tick=0 '
 xdotool mousemove --window "$window" 480 300
 sleep 0.5
@@ -66,8 +76,7 @@ if [[ $mode == roam ]]; then
     xdotool mousemove --window "$window" 250 14
     await "^state=playing tick=$reached "
     await "^state=playing tick=$((reached + 60)) "
-    xdotool keydown q
-    wait "$app_pid"
+    quit_game
     trap - EXIT
     awk -v start="$reached" -v end="$((reached + 60))" '
         /^player_eaten / { split($2,loss,"="); if (loss[2] + 0 <= 3600) ++eaten; print }
@@ -107,8 +116,7 @@ if [[ $mode == hunter ]]; then
     [[ $encounter -gt 0 ]]
     target=$((encounter + 72))
     await "^hunter tick=$target "
-    xdotool keydown q
-    wait "$app_pid"
+    quit_game
     trap - EXIT
     awk -v start="$encounter" -v end="$target" -v id="$hunter" '
         /^hunter / {
@@ -138,8 +146,7 @@ if command -v xwd >/dev/null; then
     xwd -silent -id "$window" -out "$output/normal-paused.xwd"
 fi
 sleep 0.5
-xdotool keydown q
-wait "$app_pid"
+quit_game
 trap - EXIT
 
 awk '

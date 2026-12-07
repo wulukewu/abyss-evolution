@@ -66,7 +66,7 @@ while the Leviathan is off screen.
   kills and traits gained; press **Continue** or **Enter** to keep exploring. The run ends when the whole
   school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
-  (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
+  (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
   switches full screen, **H** shows collision geometry and **F3** toggles developer information.
 
 The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game draws at the native pixel

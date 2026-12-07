@@ -72,7 +72,8 @@ capture leviathan 0.5
 scene 6 'Status effects'
 capture status
 
-xdotool keydown q
+press_until q '^state=quit_confirm '  # a run is in progress: confirm with Enter
+xdotool keydown Return
 wait "$app" || true
-xdotool keyup q
+xdotool keyup Return
 trap - EXIT
