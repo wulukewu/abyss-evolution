@@ -809,8 +809,9 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 const float dense = smooth(6, 16, static_cast<float>(run.population()));
                 body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .04F * (.5F + .5F * dense),
                                         0.0F, 1.0F);
-                // Frenzy and kelp already recolour the school; their tint wins.
-                if (recolor <= 0) {
+                // Frenzy and kelp already recolour the school; their tint wins. Without traced art the tint is the
+                // body colour itself, so it is left alone there.
+                if (recolor <= 0 && creature_art().has(Species::player)) {
                     constexpr Color behind{6, 104, 66, 255};
                     tint = behind;
                     body_recolor = .36F * school_cover(school, fish);
