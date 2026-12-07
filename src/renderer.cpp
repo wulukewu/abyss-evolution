@@ -56,7 +56,9 @@ struct WaterLight {
     }
 };
 
-void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
+/// Soft slanted beams from the surface. `sunlit` (0..1) strengthens them in the shallows and adds a
+/// thinner second beam between the wide ones.
+void draw_light_shafts(float surface, float sunlit, float world_x, float time, Vector2 size) {
     constexpr float spacing = 470;
     const float drift = std::fmod(world_x * .27F, spacing);
     const auto vertex = [](float x, float y, unsigned char alpha) {
@@ -68,8 +70,17 @@ void draw_light_shafts(float surface, float world_x, float time, Vector2 size) {
         const float x = i * spacing - drift + 12 * std::sin(time * .28F + i * .3F);
         const float y = size.y * (.72F + .09F * (i & 3));
         const float width = 70 + 14 * (i & 3);
-        const auto alpha = static_cast<unsigned char>(64 * surface);
+        const auto alpha = static_cast<unsigned char>(std::min(255.0F, 64 * surface * (1 + .40F * sunlit)));
         const float end = x + y * .40F;
+        if (sunlit > 0) {
+            const float thin = x + spacing * (.42F + .06F * (i & 1)), narrow = width * .30F;
+            const float reach = y * .82F, foot = thin + reach * .40F;
+            const auto faint = static_cast<unsigned char>(alpha * .55F * sunlit);
+            vertex(thin - narrow, 0, 0); vertex(foot - narrow * 1.3F, reach, 0); vertex(thin, 0, faint);
+            vertex(thin, 0, faint); vertex(foot - narrow * 1.3F, reach, 0); vertex(foot, reach, 0);
+            vertex(thin, 0, faint); vertex(foot, reach, 0); vertex(thin + narrow, 0, 0);
+            vertex(thin + narrow, 0, 0); vertex(foot, reach, 0); vertex(foot + narrow * 1.3F, reach, 0);
+        }
         vertex(x - width, 0, 0);
         vertex(end - width * 1.3F, y, 0);
         vertex(x, 0, alpha);
@@ -231,7 +242,7 @@ void draw_water(const World& world, Rectangle view, Camera2D camera, const Water
     const float shafts = std::max(surface * .8F, .42F * smooth(.52F, .66F, depth));
     if (!draw_terrain_backdrop(world, view, size)) draw_backdrop(view, depth, size);
     // Drawn over the far rock layers so the beams stay visible in front of the distant scenery.
-    if (shafts > 0) draw_light_shafts(shafts, view.x, time, size);
+    if (shafts > 0) draw_light_shafts(shafts, 1 - smooth(.12F, .30F, depth), view.x, time, size);
     if (light.darkness > 0) {
         const auto center = GetWorldToScreen2D(point(light.center), camera);
         constexpr Color halo{53, 123, 138, 255};

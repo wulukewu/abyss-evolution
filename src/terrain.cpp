@@ -240,6 +240,35 @@ void draw_layer_props(const World& world, const Projection& project, Rectangle r
 
 }  // namespace
 
+/// Distant reef mounds for the sunlit shallows: rounded knobby crests, only slightly darker than the
+/// water, so the opening has depth while food and the school stay the brightest things.
+static void draw_distant_reefs(Vector2 size, Vec2 centre, float zoom, float depth, const Color& water) {
+    const float presence = 1 - smooth01(.12F, .30F, depth);
+    if (presence <= 0) return;
+    struct Reef { float parallax, base, height, sink; std::uint32_t seed; };
+    constexpr std::array reefs{Reef{.14F, .76F, .34F, .30F, 61}, Reef{.27F, .91F, .33F, .50F, 83}};
+    for (const auto& reef : reefs) {
+        const float scale = zoom * reef.parallax;
+        const Color colour = mix(water, Color{9, 52, 70, 255}, reef.sink);
+        constexpr float step = 8;
+        const auto top_at = [&](float sx) {
+            const float wx = centre.x + (sx - size.x * .5F) / scale;
+            const float broad = noise(wx / 620, reef.seed);
+            const float mound = std::sqrt(std::max(0.0F, noise(wx / 210, reef.seed + 5)));
+            const float knob = std::abs(noise(wx / 58, reef.seed + 9));
+            return size.y * (reef.base - reef.height * (.35F + .30F * broad + .42F * mound + .13F * knob * mound));
+        };
+        rlBegin(RL_TRIANGLES);
+        for (float x = 0; x < size.x; x += step) {
+            const float ya = top_at(x), yb = top_at(x + step);
+            const Color top = Fade(colour, presence * .78F), bottom = Fade(colour, presence * .95F);
+            triangle({x, ya}, top, {x + step, yb}, top, {x + step, size.y}, bottom);
+            triangle({x, ya}, top, {x + step, size.y}, bottom, {x, size.y}, bottom);
+        }
+        rlEnd();
+    }
+}
+
 /// Fog-distant ridge and pillar silhouettes for the zones above midnight, which otherwise show only
 /// flat water. Brightness sits a few percent above the water so they read as far away.
 static void draw_distant_ridges(Vector2 size, Vec2 centre, float zoom, float depth, const Color& water) {
@@ -275,8 +304,8 @@ bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
     const Vec2 centre{view.x + view.width * .5F, view.y + view.height * .5F};
     const float depth = centre.y / world.size.y;
     // Water colour as drawn by the renderer (sea_light to sea_twilight), used to key the ridges.
-    draw_distant_ridges(size, centre, zoom, depth,
-                        mix(Color{24, 86, 101, 255}, Color{18, 39, 72, 255}, smooth01(.04F, .31F, depth)));
+    const Color water = mix(Color{24, 86, 101, 255}, Color{18, 39, 72, 255}, smooth01(.04F, .31F, depth));
+    draw_distant_ridges(size, centre, zoom, depth, water);
     struct Layer { float parallax; Color sun, dusk, night; std::uint32_t seed; };
     // Far to near; colours stay close to the water so distance reads as fog.
     constexpr std::array layers{
@@ -297,6 +326,8 @@ bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
         }
         draw_layer_props(world, project, region, layer.parallax, edge);
     }
+    // After the far canyon walls, whose flat fill would otherwise cover most of the reef.
+    draw_distant_reefs(size, centre, zoom, depth, water);
     return true;
 }
 
