@@ -785,7 +785,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             if (player) {
                 // A soft contact shadow below each member separates it from the fish underneath.
                 Agent shadow = fish;
-                shadow.position = fish.position + Vec2{fish.size() * .08F, fish.size() * .20F};
+                shadow.position = fish.position + Vec2{fish.size() * .05F, fish.size() * .12F};
                 draw_creature(shadow, state.time, Color{3, 9, 15, 255}, opacity * .22F, scale * 1.04F, false, 0,
                               Paint::flat);
                 // A dark rim keeps packed school members readable as individuals.
