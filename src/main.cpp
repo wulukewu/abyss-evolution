@@ -112,11 +112,6 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER)) return UiAction::resume;
         if (IsKeyPressed(KEY_R)) return UiAction::restart;
         break;
-    case Menu::evolution:
-        if (IsKeyPressed(KEY_ONE)) return UiAction::choice1;
-        if (IsKeyPressed(KEY_TWO)) return UiAction::choice2;
-        if (IsKeyPressed(KEY_THREE)) return UiAction::choice3;
-        break;
     case Menu::demo:
         if (IsKeyPressed(KEY_ONE)) return UiAction::demo_opening;
         if (IsKeyPressed(KEY_TWO)) return UiAction::demo_twilight;
@@ -125,7 +120,6 @@ UiAction keyboard_action(Menu menu) {
         if (IsKeyPressed(KEY_FIVE)) return UiAction::demo_extinction;
         if (IsKeyPressed(KEY_SIX)) return UiAction::demo_status;
         break;
-    case Menu::evolving: break;
     }
     return UiAction::none;
 }
@@ -231,7 +225,15 @@ void play(const Options& options) {
     double accumulator = 0;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
 
+    // A level-up only starts the banner (and the school's pulse); the simulation never stops for it.
+    const auto announce_level = [&](unsigned before) {
+        const bool chained = view.banner.active() && view.banner.age < LevelBanner::pulse_time;
+        view.banner = {chained ? view.banner.from : before, run.level(), 0};
+        if (options.trace) trace_state(run, "level_up", view.fps);
+    };
+
     const auto reset_view = [&] {
+        view.banner = {};
         guide.rebase();
         identify_leviathan();
         camera = initial_camera(run);
@@ -308,11 +310,6 @@ void play(const Options& options) {
         settings.fullscreen = view.fullscreen;
         view.audio_status = !audio.available() ? "Unavailable" : audio.muted() ? "Muted" : "On";
 
-        if (view.menu == Menu::evolving) {
-            view.evolution_time = std::min(evolution_duration, view.evolution_time + elapsed);
-            if (view.evolution_time >= evolution_duration) view.menu = Menu::evolution;
-        }
-
         auto action = toggle_scenes ? UiAction::none : keyboard_action(view.menu);
         if (!IsWindowFocused() && view.menu == Menu::playing) action = UiAction::pause;
         if (action == UiAction::none && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -339,7 +336,7 @@ void play(const Options& options) {
             if (options.trace) trace_state(run, "paused");
             break;
         case UiAction::resume:
-            view.menu = run.evolution_options().empty() ? Menu::playing : Menu::evolution;
+            view.menu = Menu::playing;
             if (options.trace) trace_state(run, "resumed");
             break;
         case UiAction::restart: restart_from = view.menu; view.menu = Menu::restart; break;
@@ -362,16 +359,6 @@ void play(const Options& options) {
             if (options.trace) {
                 trace_state(run, demo_scene_names[static_cast<std::size_t>(scene)]);
                 std::cout << "demo_digest=" << run.digest() << std::endl;
-            }
-            break;
-        }
-        case UiAction::choice1:
-        case UiAction::choice2:
-        case UiAction::choice3: {
-            const auto choices = run.evolution_options();
-            const auto index = static_cast<std::size_t>(action) - static_cast<std::size_t>(UiAction::choice1);
-            if (index < choices.size() && run.choose_upgrade(choices[index]) && run.evolution_options().empty()) {
-                view.menu = Menu::playing;
             }
             break;
         }
@@ -398,10 +385,10 @@ void play(const Options& options) {
                 if (options.trace) trace_state(run, "demo_depth");
             }
             if (IsKeyPressed(KEY_F5)) {
+                const auto level = run.level();
                 DemoRun::grant_growth(run);
-                if (!run.evolution_options().empty()) {
-                    view.menu = Menu::evolving;
-                    view.evolution_time = 0;
+                if (run.level() > level) {
+                    announce_level(level);
                     audio.play(SoundCue::evolved);
                     if (options.trace) trace_state(run, "demo_growth");
                 }
@@ -466,7 +453,10 @@ void play(const Options& options) {
                     return death.species == Species::player;
                 })) audio.play(SoundCue::lost);
                 if (run.last_birth()) audio.play(SoundCue::birth);
-                if (run.level() > level) audio.play(SoundCue::level_up);
+                if (run.level() > level) {
+                    announce_level(level);
+                    audio.play(SoundCue::level_up);
+                }
                 if (options.trace) {
                     for (const auto& meal : run.last_meals()) {
                         std::cout << "meal tick=" << run.tick() << " eater=" << meal.eater << " prey="
@@ -494,9 +484,6 @@ void play(const Options& options) {
                     view.menu = Menu::victory;
                     audio.play(SoundCue::victory);
                     if (options.trace) trace_state(run, "victory", view.fps);
-                } else if (!run.evolution_options().empty()) {
-                    view.menu = Menu::evolving;
-                    view.evolution_time = 0;
                 }
                 if (view.menu != Menu::playing) break;
             }
@@ -523,7 +510,8 @@ void play(const Options& options) {
             }
         }
         view.settings = settings;
-        guide.update(run, elapsed, view.menu == Menu::playing);
+        if (view.menu == Menu::playing) view.banner.age = std::min(LevelBanner::duration, view.banner.age + elapsed);
+        guide.update(run, elapsed, view.menu == Menu::playing && !view.banner.active());
         view.hint = guide.hint();
         audio.update(run, elapsed);
         if (view.menu != Menu::playing) hit_feel.clear();

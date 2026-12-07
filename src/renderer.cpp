@@ -734,7 +734,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         }
         draw_hunt_cue(run, fish, std::max(.48F, visibility), scale);
         if (player) {
-            const float pulse = state.menu == Menu::evolving ? std::sin(PI * state.evolution_time / evolution_duration) : 0;
+            const float pulse = state.banner.pulse();
             scale += .38F * pulse;
             if (run.frenzied()) {
                 tint = ColorLerp(tint, frenzy_light, .7F);
@@ -1105,8 +1105,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         DrawCircleGradient(food.position.x, food.position.y, 10, Fade(look.color, .21F * intensity), Fade(look.color, 0));
         DrawPoly(point(food.position), 4, Food::radius * .7F * look.size, 0, Fade(look.color, .32F * intensity));
     }
-    const float body_scale = state.menu == Menu::evolving
-        ? 1 + .38F * std::sin(PI * state.evolution_time / evolution_duration) : 1.0F;
+    const float body_scale = 1 + .38F * state.banner.pulse();
     // The school's light uses max blending: a packed school reads as one glow instead
     // of adding up to a white blob. Max ignores alpha, so colors are pre-scaled.
     const auto scaled = [](Color color, float amount) {
@@ -1262,7 +1261,8 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
         draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
         draw_threats(pass.threats, pass.camera, state.time, size);
         draw_leviathan_marker(font, run, state, pass, size);
-        if (state.menu == Menu::playing) draw_guide_hint(font, state.hint, size, state.demo);
+        // The level-up banner uses the same zone, so a hint waits until it is gone.
+        if (state.menu == Menu::playing && !state.banner.active()) draw_guide_hint(font, state.hint, size, state.demo);
         draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
     }
 }
@@ -1280,11 +1280,15 @@ void draw_execution_info(const UiFont& font, const Simulation& run, const ViewSt
               x, 61, 14, interface_muted);
 }
 
+/// Whether the bottom-centre Leviathan panel is on screen for this boss state.
+bool leviathan_warning_shown(const Agent& boss) {
+    return boss.attack.phase == AttackPhase::windup ||
+           (boss.attack.phase == AttackPhase::recovery && boss.attack.ticks > Simulation::lunge_recovery);
+}
+
 void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size) {
+    if (!leviathan_warning_shown(boss)) return;
     const bool charging = boss.attack.phase == AttackPhase::windup;
-    const bool recovering = boss.attack.phase == AttackPhase::recovery &&
-                            boss.attack.ticks > Simulation::lunge_recovery;
-    if (!charging && !recovering) return;
     const Color accent = charging ? ui_palette::ember : ui_palette::gold;
     const char* title = charging ? "LEVIATHAN CHARGING" : "LEVIATHAN MISSED";
     const char* detail = charging ? "Dash out of the attack path" : "Counterattack while it recovers";
@@ -1301,7 +1305,6 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size)
 
 void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& state) {
     switch (state.menu) {
-    case Menu::evolution: draw_evolution(font, run); break;
     case Menu::paused: draw_pause_menu(font, run, state.pause, state.settings, state.mouse, state.fullscreen, state.time); break;
     case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
     case Menu::victory: draw_ending_card(font, run, true, state.time); break;
@@ -1375,11 +1378,16 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         }
         draw_world_overlay(font, run, state, frame.size, *pass);
         if (scene->near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *scene->boss, frame.size);
+        if (state.menu == Menu::playing && !run.game_over()) {
+            // Stack above the demo shortcut bar and the Leviathan warning when either is shown.
+            float bottom = frame.size.y - (state.demo ? 51 : 10);
+            if (scene->near_boss && leviathan_warning_shown(*scene->boss)) bottom = frame.size.y - 123;
+            draw_level_banner(font, state.banner, frame.size.x, bottom, state.time);
+        }
         if (state.developer_info && !state.demo) draw_execution_info(font, run, state, frame.size);
         switch (state.menu) {
-        case Menu::evolution: case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct: case Menu::demo:
-            DrawRectangleRec({0, 0, frame.size.x, frame.size.y},
-                             Fade(interface_ink, state.menu == Menu::evolution ? .77F : .74F));
+        case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct: case Menu::demo:
+            DrawRectangleRec({0, 0, frame.size.x, frame.size.y}, Fade(interface_ink, .74F));
             break;
         default: break;
         }

@@ -89,7 +89,7 @@ struct Footer { const char* label; const char* text; Color tint; };
  * @brief The shared right-hand panel of the pause Overview, victory and Game Over cards.
  *
  * A picture of the school (the real player art in a small V formation at the current body size),
- * eight numbers with icons, the chosen traits with their cumulative effect, and a footer line.
+ * eight numbers with icons, the traits gained with their cumulative effect, and a footer line.
  */
 void draw_school_panel(const UiFont& font, const Simulation& run, float time, float top, float picture_height,
                        bool ghost, const Footer& footer) {
@@ -175,7 +175,7 @@ void draw_school_panel(const UiFont& font, const Simulation& run, float time, fl
         font.text(trait_total(trait, run.effects()).data(), left + 230, y + 3, 14, mint);
         y += 23;
     }
-    if (!any) font.text("None yet. Every new level lets you choose a trait.", left, traits + 22, 14, muted);
+    if (!any) font.text("None yet. Every new level adds one.", left, traits + 22, 14, muted);
 
     draw_panel({left, 494, content_width, 40}, ui_palette::inset);
     eyebrow(font, footer.label, left + 14, 508, footer.tint);

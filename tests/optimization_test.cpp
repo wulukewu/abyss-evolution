@@ -91,17 +91,9 @@ void full_equivalence(unsigned formal_ticks) {
             const Execution cfg{workers ? Backend::parallel : Backend::grid, cell, workers};
             Simulation brute(fight, 1729);
             Simulation other(fight, 1729, cfg);
-            bool swarmed = false, fed = false, evolved = false;
+            bool swarmed = false, fed = false;
             for (unsigned tick = 0; tick < 600 && !brute.game_over(); ++tick) {
                 compare(brute, other);
-                while (!brute.evolution_options().empty()) {
-                    const auto offer = brute.evolution_options().front();
-                    brute.step();
-                    other.step();
-                    compare(brute, other);
-                    require(brute.choose_upgrade(offer) && other.choose_upgrade(offer), "Fixture upgrade");
-                    evolved = true;
-                }
                 const PlayerInput input{Vec2{147.0F + static_cast<float>(tick % 89), 125}, tick % 59 == 2};
                 brute.step(input);
                 TickProfile detail;
@@ -110,7 +102,7 @@ void full_equivalence(unsigned formal_ticks) {
                 swarmed |= brute.progress().reached(Milestone::first_swarm);
                 fed |= !brute.last_meals().empty();
             }
-            require(swarmed && fed && evolved, "Fixture must exercise simultaneous damage, meals and evolution");
+            require(swarmed && fed && brute.level() > 1, "Fixture must exercise simultaneous damage, meals and evolution");
         }
     }
     // Exercise native seeded respawns and moving uniform, clustered and initially single-cell worlds.
@@ -137,10 +129,6 @@ void full_equivalence(unsigned formal_ticks) {
         auto pool = create({Backend::parallel, 128, 4});
         const unsigned ticks = fixture ? 650 : formal_ticks;
         for (unsigned tick = 0; tick < ticks && !brute.game_over(); ++tick) {
-            while (!brute.evolution_options().empty()) {
-                const auto offer = brute.evolution_options().front();
-                require(brute.choose_upgrade(offer) && grid.choose_upgrade(offer) && pool.choose_upgrade(offer), "Upgrade");
-            }
             const PlayerInput input{fixture ? Vec2{500 + static_cast<float>(tick % 32), 420}
                                             : Vec2{1240 + static_cast<float>(tick % 92), 440},
                                     tick % 99 < 5};
@@ -164,15 +152,15 @@ void switch_execution() {
     constexpr Execution backends[] = {{Backend::grid, 256}, {Backend::parallel, 64, 2},
         {Backend::parallel, 128, 4}, {Backend::brute}};
     bool evolved = false;
+    unsigned level = 1;
     for (unsigned tick = 0; tick < 300; ++tick) {
-        if (tick % 17 == 0 || !oracle.evolution_options().empty()) {
+        // Also switch right after a level-up, so freshly applied traits cross backends.
+        const bool leveled = oracle.level() != level;
+        level = oracle.level();
+        evolved |= leveled;
+        if (tick % 17 == 0 || leveled) {
             switched.set_execution(backends[(tick / 17) % std::size(backends)]);
             compare(oracle, switched);
-        }
-        if (!oracle.evolution_options().empty()) {
-            const auto choice = oracle.evolution_options().front();
-            require(oracle.choose_upgrade(choice) && switched.choose_upgrade(choice), "Retain pending evolution");
-            evolved = true;
         }
         const PlayerInput input{Vec2{140.0F + static_cast<float>(tick % 59), 125}, tick % 37 < 5, tick % 45 < 12};
         oracle.step(input);

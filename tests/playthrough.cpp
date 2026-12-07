@@ -58,9 +58,6 @@ std::size_t patrol_losses(std::uint32_t seed) {
     const auto start = run.school_center();
     std::size_t eaten = 0;
     for (unsigned tick = 0; tick < survival_ticks && !run.game_over(); ++tick) {
-        while (!run.evolution_options().empty()) {
-            if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
-        }
         run.step({novice_target("patrol", run, start, tick)});
         eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
             return death.species == Species::player;
@@ -104,9 +101,6 @@ void novice(std::string_view strategy) {
         std::size_t eaten = 0;
         std::uint64_t first_level_up = 0;
         for (unsigned tick = 0; tick < survival_ticks; ++tick) {
-            while (!run.evolution_options().empty()) {
-                if (!run.choose_upgrade(run.evolution_options().front())) throw std::runtime_error("Upgrade rejected");
-            }
             run.step({novice_target(strategy, run, start, tick)});
             if (first_level_up == 0 && run.level() >= 2) first_level_up = run.tick();
             eaten += std::ranges::count_if(run.last_deaths(), [](const DeathEvent& death) {
@@ -321,18 +315,6 @@ void play(std::uint32_t seed, std::optional<Backend> backend, std::size_t worker
     std::uint64_t victory = 0;
     std::size_t peak = run.population();
     while (run.tick() < deadline + continuation) {
-        while (!run.evolution_options().empty()) {
-            const auto options = run.evolution_options();
-            auto upgrade = options.front();
-            for (const auto preferred : {Upgrade::tight_school, Upgrade::swift_fins, Upgrade::fertile}) {
-                if (std::ranges::find(options, preferred) != options.end()) {
-                    upgrade = preferred;
-                    break;
-                }
-            }
-            for (auto& backend_run : runs) require(backend_run.choose_upgrade(upgrade), "Evolution rejected", backend_run);
-            compare();
-        }
         const auto input = controller.input(run);
         const auto previous_tick = run.tick();
         for (auto& backend_run : runs) backend_run.step(input);

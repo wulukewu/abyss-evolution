@@ -41,8 +41,7 @@ bool Simulation::same_state(const Simulation& other) const {
         feeding_combo_ == other.feeding_combo_ && last_meal_tick_ == other.last_meal_tick_ &&
         frenzy_ticks_ == other.frenzy_ticks_ &&
         level_ == other.level_ &&
-        effects_ == other.effects_ && offer_ == other.offer_ &&
-        choosing_ == other.choosing_ && progress_ == other.progress_ && statistics_ == other.statistics_ &&
+        effects_ == other.effects_ && progress_ == other.progress_ && statistics_ == other.statistics_ &&
         bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_ && birth_ == other.birth_;
 }
 
@@ -52,9 +51,8 @@ std::uint64_t Simulation::digest() const {
         world_.nursery.value_or(Vec2{}), execution_.population_limit,
         tick_, next_id_, population_, stamina_, sprint_active_, sprint_held_, spread_ticks_, school_in_kelp_, birth_.value_or(0),
         body_size_, growth_, feeding_combo_, last_meal_tick_, frenzy_ticks_,
-        level_, choosing_, progress_.milestones, progress_.latest.has_value(),
+        level_, progress_.milestones, progress_.latest.has_value(),
         progress_.latest.value_or(Milestone{}));
-    for (auto upgrade : offer_) out.add(upgrade);
     out.fields(statistics_.peak_population, statistics_.losses, statistics_.kills, statistics_.upgrades.size());
     for (auto upgrade : statistics_.upgrades) out.add(upgrade);
     out.fields(effects_.speed, effects_.breeding_gain, effects_.perception, effects_.counter_damage,

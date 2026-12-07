@@ -113,7 +113,7 @@ Vec2 Simulation::school_center() const noexcept {
 }
 
 void Simulation::step(const PlayerInput& input, TickProfile* profile) {
-    if (game_over() || choosing_) return;
+    if (game_over()) return;
     if (profile) *profile = {};
     ++tick_;
     if (frenzy_ticks_ != 0) {

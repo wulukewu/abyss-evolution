@@ -37,21 +37,21 @@ enum class FoodRelation { swallow, swarm, danger };
 enum class Motion { cruise, hunting_player, fleeing };
 /// Telegraphed attack lifecycle: windup telegraphs, lunge executes, recovery rests.
 enum class AttackPhase { idle, windup, lunge, recovery };
-/// The five stackable traits offered at level-up; exactly three are dealt per offer.
+/// The five stackable traits; each level above the first grants one fixed trait (trait_for_level()).
 enum class Upgrade { swift_fins, fertile, glow_eyes, tight_school, burst };
 
 /**
- * @brief Localized card text for one upgrade trait.
+ * @brief Static text for one upgrade trait.
  */
 struct UpgradeInfo {
-    const char* name;        ///< Short title shown on the evolution card.
+    const char* name;        ///< Short title of the trait.
     const char* description; ///< One-line effect summary shown under the title.
 };
 
 /**
- * @brief Multiplicative stat modifiers accumulated by chosen upgrades.
+ * @brief Multiplicative stat modifiers accumulated by the traits gained so far.
  *
- * Starts at identity values and stacks on every selection; breeding_goal and
+ * Starts at identity values and stacks on every level-up; breeding_goal and
  * other absolute scales are never touched here.
  */
 struct EvolutionEffects {
@@ -87,11 +87,28 @@ struct SpeciesParameters {
 };
 
 /**
- * @brief Static card text of an upgrade.
+ * @brief Static text of an upgrade.
  * @param upgrade Which trait to look up.
  * @return Reference into an internal constant table; never null.
  */
 [[nodiscard]] const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept;
+
+/**
+ * @brief Body size every school member has at a given level.
+ * @param level Level starting at 1; values outside [1, Simulation::max_level] are clamped.
+ * @return World-unit size compared against species sizes by food_relation().
+ */
+[[nodiscard]] float school_body_size(unsigned level) noexcept;
+
+/**
+ * @brief The fixed trait applied automatically on reaching a level.
+ *
+ * Order for levels 2 to 7: swift_fins, fertile, glow_eyes, tight_school, burst, tight_school.
+ *
+ * @param level Level being reached.
+ * @return The trait, or empty for level 1 and for levels above Simulation::max_level.
+ */
+[[nodiscard]] std::optional<Upgrade> trait_for_level(unsigned level) noexcept;
 
 /**
  * @brief Static balance row for a species.
@@ -423,7 +440,7 @@ struct RunStatistics {
     std::size_t peak_population = 0; ///< Largest school size reached during the run.
     std::uint64_t losses = 0;        ///< Player fish lost to predation over the run.
     std::uint64_t kills = 0;         ///< Prey killed or swallowed by the player school.
-    std::vector<Upgrade> upgrades;   ///< Traits chosen, in the order they were picked.
+    std::vector<Upgrade> upgrades;   ///< Traits gained, in level order (repeats included).
     bool operator==(const RunStatistics&) const = default;
 };
 
@@ -539,8 +556,9 @@ public:
      *
      * The whole tick reads a single committed snapshot: steering, combat,
      * feeding and population updates are resolved centrally before new state
-     * is published. Calls while game_over() or awaiting an upgrade choice are
-     * ignored without consuming time. Events (bites/meals/deaths/birth) are
+     * is published. Calls while game_over() are ignored without consuming time.
+     * Enough growth raises at most one level per tick and applies that level's
+     * trait_for_level() at once; level-ups never pause the simulation. Events (bites/meals/deaths/birth) are
      * cleared at entry and refilled; `profile` accumulates per-phase timings
      * when requested.
      *
@@ -673,22 +691,7 @@ public:
      * @return True when it became swallowable at this level but was not edible one level earlier.
      */
     [[nodiscard]] bool newly_edible(Species species) const noexcept;
-    /**
-     * @brief Traits offered while the level-up card screen is open.
-     * @return Span of three options, or empty outside the choosing window.
-     */
-    [[nodiscard]] std::span<const Upgrade> evolution_options() const noexcept;
-    /**
-     * @brief Commit one trait from the current offer if eligible.
-     *
-     * Applies the stacked effect, closes the choosing window and may queue the
-     * next level-up immediately.
-     *
-     * @param upgrade Trait selected by the player.
-     * @return True when accepted and applied; false outside offers or unknown pick.
-     */
-    [[nodiscard]] bool choose_upgrade(Upgrade upgrade);
-    /** @brief Stacked stat multipliers accumulated through chosen traits. */
+    /** @brief Stacked stat multipliers accumulated through the traits gained. */
     [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
     /** @brief Achievement journal for HUD display. */
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
@@ -787,8 +790,6 @@ private:
     unsigned frenzy_ticks_ = 0;
     unsigned level_ = 1;
     EvolutionEffects effects_;
-    std::array<Upgrade, 3> offer_{};
-    bool choosing_ = false;
     Progress progress_;
     RunStatistics statistics_;
     std::uint64_t tick_ = 0;
