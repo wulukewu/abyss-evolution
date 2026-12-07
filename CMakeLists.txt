@@ -2,6 +2,10 @@ cmake_minimum_required(VERSION 3.22)
 project(AbyssEvolution LANGUAGES CXX)
 
 option(ABYSS_BUILD_GAME "Build the raylib desktop application" OFF)
+if(APPLE AND ABYSS_BUILD_GAME)
+    # Objective-C++ for the macOS Dock icon (src/macos_dock_icon.mm); enabled at top level so its rules apply.
+    enable_language(OBJCXX)
+endif()
 option(ABYSS_SANITIZER_PREFIX "Use a fixed prefix for the full-ocean sanitizer playthrough checks" OFF)
 if(ABYSS_SANITIZER_PREFIX AND (CMAKE_BUILD_TYPE STREQUAL "Release" OR NOT CMAKE_CXX_FLAGS MATCHES "-fsanitize="))
     message(FATAL_ERROR "ABYSS_SANITIZER_PREFIX is for sanitizer builds only")
@@ -111,6 +115,12 @@ if(ABYSS_BUILD_GAME)
     include(cmake/EmbedAssets.cmake)
     add_executable(abyss src/main.cpp src/renderer.cpp src/postfx.cpp src/art_texture.cpp src/creature_art.cpp src/prop_art.cpp src/terrain.cpp src/creature_rig.cpp src/creatures.cpp src/landmarks.cpp src/ui.cpp
         src/feedback.cpp src/audio.cpp src/demo.cpp src/guide.cpp src/settings.cpp src/pause_menu.cpp "${embedded_source}")
+    if(APPLE)
+        # The Dock ignores window icons of a plain executable; a small Objective-C++ file sets it at run time.
+        target_sources(abyss PRIVATE src/macos_dock_icon.mm)
+        set_target_properties(abyss PROPERTIES OBJCXX_STANDARD 20 OBJCXX_STANDARD_REQUIRED ON)
+        target_link_libraries(abyss PRIVATE "-framework AppKit")
+    endif()
     if(WIN32)
         target_sources(abyss PRIVATE cmake/abyss.manifest src/embedded_resource.cpp)
         if(MSVC)
