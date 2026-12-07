@@ -252,3 +252,4 @@
 
 - 午夜區大型掠食者可讀性（2026-12-07，fix/art-midnight-predators）：深水（deep_style>.5）且體型 >=34、與玩家關係不是可吞食的魚（angler、gulper、octopus、barracuda、squid 與 Leviathan；Leviathan 對中型魚群是 swarm 而非 danger，原條件會漏掉它）多畫一層同尺寸、上移 2-3.5 px 的暗餘燼紅 #BE4230 頂緣，只露出受光的上緣（量測：邊緣亮度約為上方 8 px 背景的 1.5 倍）；Leviathan 保留深青側緣。眼睛光暈半徑 x1.15、強度 x1.15，swarm 關係者只取 45% 以免變成粉紅光團。全幀平均亮度差在 ±2% 內（畫面物件移動造成的雜訊同量級）。僅 Leviathan 場景能做乾淨對照，其他午夜大魚場景受 demo 不確定性影響，未能取得穩定畫面。
 - 關係色修正（2026-12-07，同分支）：頂緣顏色改依關係（danger 用暗餘燼 #BE4230、swarm 用暗金 #B89242），眼睛加強只給 danger，避免把可圍攻的目標（例如對中型魚群的 Leviathan）標成「快逃」；符合第 147 行「邊緣光顏色表達關係」的規則。#29 把 Leviathan 側緣改成深青時拿掉了它的圍攻金色提示，現在由頂緣補回。
+- macOS Dock 圖示（2026-12-07）：未打包的執行檔沒有 app bundle，GLFW 也不採用視窗圖示，Dock 原本顯示通用圖示。改在 macOS 上以一小段 Objective-C++（`src/macos_dock_icon.mm`）於啟動時設定 `NSApplication.applicationIconImage`，圖源為嵌入的 512 px 圖示；建置方式、執行路徑與打包都不變。其他平台沿用視窗圖示。實際 Dock 外觀待作者在 Mac 上確認（PENDING）。

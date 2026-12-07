@@ -7,6 +7,9 @@
 #include "settings.hpp"
 #include "art_texture.hpp"
 #include "embedded_assets.hpp"
+#ifdef __APPLE__
+#include "macos_dock_icon.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -22,14 +25,18 @@
 namespace {
 using namespace abyss;
 
-/// Title-bar and taskbar icon from the embedded app icon (ignored where the platform has no window
-/// icons, such as a plain macOS executable).
+/// Title-bar and taskbar icon from the embedded app icon. macOS has no window icons, so the plain
+/// executable sets its Dock icon instead.
 void set_window_icon() {
+#ifdef __APPLE__
+    set_macos_dock_icon(assets::abyss_dock_icon());
+#else
     const auto bytes = assets::abyss_window_icon();
     Image icon = LoadImageFromMemory(".png", bytes.data(), static_cast<int>(bytes.size()));
     if (icon.data == nullptr) return;
     SetWindowIcon(icon);
     UnloadImage(icon);
+#endif
 }
 
 class GameWindow {

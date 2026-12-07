@@ -52,6 +52,10 @@ foreach(texture player shoal shrimp puffer shallow_hunter lanternfish jellyfish 
     embed_asset(tex_${texture} art/textures/${texture}.png)
 endforeach()
 embed_asset(window_icon icon/abyss-256.png)
+if(APPLE)
+    # Dock icon for the unbundled macOS executable (set at run time, see src/macos_dock_icon.mm).
+    embed_asset(dock_icon icon/abyss-512.png)
+endif()
 
 if(WIN32)
     # Executable icon shown by Explorer and the taskbar (the window icon is set at run time).
