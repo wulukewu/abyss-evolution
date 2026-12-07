@@ -451,6 +451,10 @@ void draw_nursery_refuge(const Simulation& run, Rectangle view, float time) {
     const float level = left > 0 ? 1.0F : .35F * (1 + left / fade_out);
     const float rate = 1.3F + 5.0F * urgency;
     const float breath = .78F + .22F * std::sin(time * rate);
+    // Quiet while there is time (it must not dominate the opening); full strength from the last 5 s on,
+    // ramping up over the three quarters of a second before them.
+    const float alarm = 1 - smooth(warning, warning + 45, left);
+    const float dot = .70F + .30F * alarm, strength = .50F + .50F * alarm;
     constexpr Color moss{118, 214, 196, 255};
     constexpr int motes = 56;
     for (int i = 0; i < motes; ++i) {
@@ -462,8 +466,8 @@ void draw_nursery_refuge(const Simulation& run, Rectangle view, float time) {
         const float angle = 2 * PI * i / motes + time * .05F * (seed - .5F) + .06F * std::sin(time * .6F + i * 1.7F);
         const float wobble = 4.0F * std::sin(time * .8F + i * 2.3F);
         const auto p = *anchor + Vec2{std::cos(angle), std::sin(angle)} * (radius + wobble);
-        const float size = 2.2F + 1.8F * seed;
-        const float alpha = .62F * level * breath * flicker;
+        const float size = (2.2F + 1.8F * seed) * dot;
+        const float alpha = .62F * level * breath * flicker * strength;
         DrawCircleGradient(static_cast<int>(p.x), static_cast<int>(p.y), size * 5, Fade(moss, alpha * .42F), Fade(moss, 0));
         DrawCircleV(point(p), size, Fade(moss, alpha));
     }
@@ -473,7 +477,8 @@ void draw_nursery_refuge(const Simulation& run, Rectangle view, float time) {
         const float angle = 2 * PI * seed + time * .03F;
         const float reach = radius * (.25F + .6F * hash01(static_cast<unsigned>(i), 17));
         const auto p = *anchor + Vec2{std::cos(angle), std::sin(angle * 1.3F)} * reach;
-        DrawCircleV(point(p), 1.8F, Fade(moss, .30F * level * breath * (left > 0 ? 1 - .7F * urgency : 1.0F)));
+        DrawCircleV(point(p), 1.8F * dot,
+                    Fade(moss, .30F * strength * level * breath * (left > 0 ? 1 - .7F * urgency : 1.0F)));
     }
 }
 
