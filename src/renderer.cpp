@@ -365,26 +365,28 @@ void draw_boundaries(const World& world, Rectangle view, const WaterLight& light
     }
 }
 
-/// Food is value layer 3 (docs/ART_DIRECTION.md section 2): below the sunlight it shrinks to a small warm
-/// point, because the same bright diamond on dark water outshines every creature.
+/// Food is warm gold at every depth (docs/ART_DIRECTION.md section 3) and value layer 3 (section 2): below
+/// the sunlight it shrinks to a small point, because the same bright diamond on dark water outshines every
+/// creature. The deep golds are saturated enough that the depth grade does not wash them toward teal.
 struct FoodLook {
     Color color;
     float size;  ///< Fraction of the food radius drawn.
     float halo;  ///< Halo strength in the colour layer.
     float glow;  ///< Strength in the light layer (1 = sunlight).
+    float floor; ///< Least opacity outside the school's vision light.
 };
 
 FoodLook food_look(Zone zone) {
-    if (zone == Zone::midnight) return {{190, 128, 208, 255}, .78F, .20F, .45F};
-    if (zone == Zone::twilight) return {{212, 144, 100, 255}, .78F, .20F, .45F};
-    return {plankton, 1.0F, .38F, 1.0F};
+    if (zone == Zone::midnight) return {{236, 184, 90, 255}, .90F, .26F, .60F, .66F};
+    if (zone == Zone::twilight) return {{204, 156, 76, 255}, .78F, .20F, .45F, .38F};
+    return {plankton, 1.0F, .38F, 1.0F, .38F};
 }
 
 void draw_food(const World& world, Rectangle view, const WaterLight& light) {
     for (const auto& food : world.food) {
         if (!food.active() || !CheckCollisionCircleRec(point(food.position), 9, view)) continue;
         const auto look = food_look(zone_at(world.depth_at(food.position)));
-        const float intensity = std::max(.38F, light.visibility(food.position));
+        const float intensity = std::max(look.floor, light.visibility(food.position));
         if (food.scraps) {
             for (unsigned i = 0; i < food.portions; ++i) {
                 const float spread = 1 + .015F * (Food::scrap_duration - food.lifetime);
@@ -1089,7 +1091,7 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         if (!food.active() || !CheckCollisionCircleRec(point(food.position), 12, pass.view)) continue;
         const auto look = food_look(zone_at(world.depth_at(food.position)));
         // Scraps are a short-lived reward cue and keep their full light.
-        const float intensity = std::max(.38F, pass.light.visibility(food.position)) *
+        const float intensity = std::max(look.floor, pass.light.visibility(food.position)) *
                                 (food.scraps ? .55F : look.glow);
         DrawCircleGradient(food.position.x, food.position.y, 10, Fade(look.color, .21F * intensity), Fade(look.color, 0));
         DrawPoly(point(food.position), 4, Food::radius * .7F * look.size, 0, Fade(look.color, .32F * intensity));
