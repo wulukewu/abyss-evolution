@@ -41,10 +41,12 @@ launch() {
     mouse 480 300
     sleep 1
 }
+# Every call happens during a run, so Q asks first and Enter confirms.
 stop() {
-    xdotool keydown q
+    press_until q '^state=quit_confirm '
+    xdotool keydown Return
     wait "$app"
-    xdotool keyup q
+    xdotool keyup Return
     trap - EXIT
 }
 

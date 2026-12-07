@@ -118,9 +118,11 @@ private:
 };
 
 /// Which screen (or transitional state) the presentation layer currently shows.
-enum class Menu { playing, paused, extinct, restart, title, victory, guide, credits, atlas, demo };
+enum class Menu { playing, paused, extinct, restart, title, victory, guide, credits, atlas, demo,
+                  quit };  ///< quit is the "Quit game?" confirmation shown over a run in progress.
 /// Intents produced by keyboard/mouse handling; the play loop performs each action.
-enum class UiAction { none, pause, resume, restart, confirm, cancel, quit,
+/// quit asks to leave (confirmed first while a run is in progress); exit leaves without asking.
+enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, exit,
                       start, fullscreen, guide, credits, atlas, back,
                       demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction,
                       demo_status, tab_overview, tab_settings };
@@ -243,6 +245,12 @@ struct UiLayout {
  * @return True for title, guide, credits and atlas screens.
  */
 [[nodiscard]] bool is_front_page(Menu menu) noexcept;
+/**
+ * @brief Whether leaving from a screen would throw away a run, so quitting must be confirmed.
+ * @param menu Screen the quit request comes from.
+ * @return True while playing, paused, on the victory card and on the restart confirmation.
+ */
+[[nodiscard]] bool run_in_progress(Menu menu) noexcept;
 /**
  * @brief Rounded-rectangle panel used behind most UI content.
  * @param bounds Area to paint in canvas space.

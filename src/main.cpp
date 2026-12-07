@@ -83,7 +83,8 @@ void follow_school(Camera2D& camera, const Simulation& run, float elapsed) {
 }
 
 UiAction keyboard_action(Menu menu) {
-    if (IsKeyPressed(KEY_Q)) return UiAction::quit;
+    // On the confirmation itself a second Q means yes.
+    if (IsKeyPressed(KEY_Q)) return menu == Menu::quit ? UiAction::exit : UiAction::quit;
     switch (menu) {
     case Menu::title:
         if (IsKeyPressed(KEY_ENTER)) return UiAction::start;
@@ -111,6 +112,10 @@ UiAction keyboard_action(Menu menu) {
     case Menu::victory:
         if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER)) return UiAction::resume;
         if (IsKeyPressed(KEY_R)) return UiAction::restart;
+        break;
+    case Menu::quit:
+        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER)) return UiAction::exit;
+        if (IsKeyPressed(KEY_ESCAPE)) return UiAction::cancel;
         break;
     case Menu::demo:
         if (IsKeyPressed(KEY_ONE)) return UiAction::demo_opening;
@@ -221,6 +226,7 @@ void play(const Options& options) {
     bool right_used_by_menu = false;
     bool spread_latched = false;
     Menu restart_from = Menu::paused;
+    Menu quit_from = Menu::paused;
     Menu demo_from = Menu::title;
     double accumulator = 0;
     if (options.trace) trace_state(run, options.quick ? "start" : "title");
@@ -317,7 +323,7 @@ void play(const Options& options) {
             const auto controls = layout(view.menu, run);
             if (const auto* selected = controls.hovered(view.mouse)) action = selected->action;
         }
-        if (action == UiAction::quit) break;
+        if (action == UiAction::exit || (action == UiAction::quit && !run_in_progress(view.menu))) break;
         switch (action) {
         case UiAction::start:
             view.menu = Menu::playing;
@@ -341,7 +347,14 @@ void play(const Options& options) {
             if (options.trace) trace_state(run, "resumed");
             break;
         case UiAction::restart: restart_from = view.menu; view.menu = Menu::restart; break;
-        case UiAction::cancel: view.menu = restart_from; break;
+        case UiAction::cancel:
+            if (view.menu == Menu::quit) {
+                view.menu = quit_from;
+                if (options.trace) trace_state(run, "quit_cancel");
+            } else {
+                view.menu = restart_from;
+            }
+            break;
         case UiAction::confirm:
             run = Simulation(options.seed, run.execution());
             reset_view();
@@ -363,8 +376,13 @@ void play(const Options& options) {
             }
             break;
         }
+        case UiAction::quit:  // only reaches here with a run to lose: ask first
+            quit_from = view.menu;
+            view.menu = Menu::quit;
+            if (options.trace) trace_state(run, "quit_confirm");
+            break;
         case UiAction::none:
-        case UiAction::quit: break;
+        case UiAction::exit: break;
         }
 
         if (previous_menu == Menu::paused && view.menu == Menu::paused) {

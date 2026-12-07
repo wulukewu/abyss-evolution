@@ -62,7 +62,7 @@ xvfb-run -a -s '-screen 0 1200x800x24 -noreset' \
   bash tests/linux_gui.sh build/desktop-debug/abyss build/desktop-debug/gui normal
 ```
 
-腳本從主選單開局，移動滑鼠吃浮游生物，再按 Esc 暫停和 Q 退出。`normal.log` 記錄餐食及暫停前後的刻數；可追加 `--backend=parallel --workers=4` 驗證相同桌面入口。完整通關使用無圖形 `abyss_playthrough`，不需要 Xvfb。Phase 6 的展示與腳本應在原型提交重現。
+腳本從主選單開局，移動滑鼠吃浮游生物，再按 Esc 暫停，最後按 Q、在確認框按 Enter 退出。`normal.log` 記錄餐食及暫停前後的刻數；可追加 `--backend=parallel --workers=4` 驗證相同桌面入口。完整通關使用無圖形 `abyss_playthrough`，不需要 Xvfb。Phase 6 的展示與腳本應在原型提交重現。
 
 ## Linux 無圖形消毒器（Sanitizers）
 

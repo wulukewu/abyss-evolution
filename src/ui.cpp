@@ -407,6 +407,10 @@ bool is_front_page(Menu menu) noexcept {
     return menu == Menu::title || menu == Menu::guide || menu == Menu::credits || menu == Menu::atlas;
 }
 
+bool run_in_progress(Menu menu) noexcept {
+    return menu == Menu::playing || menu == Menu::paused || menu == Menu::victory || menu == Menu::restart;
+}
+
 UiLayout layout(Menu menu, const Simulation&) {
     UiLayout result;
     const auto add = [&](Rectangle rect, UiAction action, const char* label) {
@@ -463,6 +467,11 @@ UiLayout layout(Menu menu, const Simulation&) {
         stack(UiAction::confirm, "Restart run", true);
         stack(UiAction::cancel, "Cancel");
         break;
+    case Menu::quit:
+        column(324, 304, 312);
+        stack(UiAction::exit, "Quit game", true);
+        stack(UiAction::cancel, "Cancel");
+        break;
     case Menu::extinct:
         column(side_x, 240, side_width);
         stack(UiAction::confirm, "Restart", true);
@@ -496,9 +505,9 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
         const auto& button = controls.buttons[i];
         const bool highlight = &button == hovered;
         if (button.action == UiAction::tab_overview || button.action == UiAction::tab_settings) continue;
-        // The one action a screen is about: start, resume/continue, or (confirm) restart.
+        // The one action a screen is about: start, resume/continue, (confirm) restart or leave.
         const bool primary = button.action == UiAction::start || button.action == UiAction::resume ||
-                             button.action == UiAction::confirm;
+                             button.action == UiAction::confirm || button.action == UiAction::exit;
         const auto r = button.bounds;
         if (button.action == UiAction::pause) {
             // In-game corner button: same effect as Esc, with an "Esc" hint on hover.
