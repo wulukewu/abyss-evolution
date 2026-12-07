@@ -1449,7 +1449,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
     }
 
     rlPushMatrix();
-    const Vector2 origin = frame.menu_origin_for(state.menu, state.demo);
+    const Vector2 origin = frame.menu_origin_for(state.menu, state.demo, run);
     rlTranslatef(origin.x, origin.y, 0);
     if (front) {
         draw_front_page(font, state.menu, state.time, state.audio_status,
@@ -1481,13 +1481,15 @@ Vector2 FrameLayout::mouse_position(Vector2 point, Vector2 window_size) const {
     return {point.x * (size.x / window_size.x), point.y * (size.y / window_size.y)};
 }
 
-Vector2 FrameLayout::menu_origin_for(Menu menu, bool demo) const {
+Vector2 FrameLayout::menu_origin_for(Menu menu, bool demo, const Simulation& run) const {
     // The in-game pause button belongs to the HUD: anchored to the window, not to the centred canvas.
     if (menu == Menu::playing) return {};
     Vector2 origin = menu_origin;
-    if (demo && (menu == Menu::paused || menu == Menu::victory || menu == Menu::extinct)) {
-        const float bottom = origin.y + ui_metrics::card.y + ui_metrics::card.height;
-        origin.y -= std::max(0.0F, bottom - (size.y - ui_metrics::demo_bar_space));
+    if (menu == Menu::paused || menu == Menu::victory || menu == Menu::extinct) {
+        // Centre the content-sized card between the top margin and the margin or demo bar.
+        const float limit = size.y - (demo ? ui_metrics::demo_bar_space : ui_metrics::margin);
+        const float card_bottom = card_floor(menu, run) + ui_metrics::card_padding;
+        origin.y = (ui_metrics::margin + limit - ui_metrics::card_y - card_bottom) * .5F;
     }
     return origin;
 }

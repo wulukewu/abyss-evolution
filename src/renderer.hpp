@@ -74,14 +74,15 @@ struct FrameLayout {
      * @brief Where the 960x600 menu canvas is drawn for one screen.
      *
      * Equals menu_origin, except that during play it is the window origin (the pause button is part of
-     * the anchored HUD), and in demo mode the tall cards (pause, victory, Game Over) move up just
-     * enough to end above the demo shortcut bar.
+     * the anchored HUD), and the content-sized cards (pause, victory, Game Over) are centred in the
+     * height left over by the margins and, in demo mode, the shortcut bar.
      *
      * @param menu Screen being shown.
      * @param demo Whether the demo shortcut bar is on screen.
+     * @param run  Run shown on a card, which sets the card's height.
      * @return Canvas origin in virtual-viewport coordinates; use it for drawing and for the pointer.
      */
-    [[nodiscard]] Vector2 menu_origin_for(Menu menu, bool demo) const;
+    [[nodiscard]] Vector2 menu_origin_for(Menu menu, bool demo, const Simulation& run) const;
     /**
      * @brief Adapt the follow-camera so extra visible ocean stays bounded.
      *

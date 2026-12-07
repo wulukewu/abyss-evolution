@@ -47,13 +47,16 @@ inline constexpr float top_row_height = 32;  ///< Height of the HUD row and of t
 inline constexpr float below_top_row = top_row_y + top_row_height + stack_gap;
 /// Height taken at the bottom of the window by the demo shortcut bar, its margin and the gap above it.
 inline constexpr float demo_bar_space = margin + top_row_height + stack_gap;
-/// The pause, victory and Game Over card on the 960x600 canvas.
-inline constexpr Rectangle card{60, 36, 840, 528};
-inline constexpr float side_x = card.x + card_padding;    ///< Left column of the card.
+/// Left, top and width of the pause, victory and Game Over card; its height follows its content
+/// (card_floor() in pause_menu.hpp) and the whole card is centred when drawn.
+inline constexpr float card_x = 60;
+inline constexpr float card_y = 36;                       ///< Card top in card layout coordinates.
+inline constexpr float card_width = 840;                  ///< Card width.
+inline constexpr float preview_height = 94;               ///< School picture on all three cards.
+inline constexpr float side_x = card_x + card_padding;    ///< Left column of the card.
 inline constexpr float side_width = 192;                  ///< Width of the left column and its buttons.
 inline constexpr float content_x = 320;                   ///< Right column of the card.
-inline constexpr float content_width = card.x + card.width - card_padding - content_x; ///< Right column width.
-inline constexpr float card_floor = card.y + card.height - card_padding; ///< Lowest content y in the card.
+inline constexpr float content_width = card_x + card_width - card_padding - content_x; ///< Right column width.
 
 /**
  * @brief Convert a corner radius in pixels to raylib's relative roundness for one rectangle.

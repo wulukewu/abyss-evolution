@@ -27,7 +27,15 @@ constexpr float value_right = content_x + content_width - ui_metrics::panel_padd
 constexpr float track_left = 520;
 constexpr float track_width = control_right - track_left;
 constexpr float footer_height = 36;
-constexpr float footer_top = ui_metrics::card_floor - footer_height;
+/// Where the school picture starts: below the tabs on the pause card, at the padding on ending cards.
+constexpr float pause_picture_top = 104;
+constexpr float ending_picture_top = ui_metrics::card_y + ui_metrics::card_padding;
+constexpr float grid_height = 90;                 ///< Two rows of statistics.
+constexpr float food_height = 17 + 3 * 22 - 2;    ///< Food chain heading and three rows.
+/// SHORTCUTS and CONTROLS under the pause buttons: heading, key rows on one pitch, gap between them.
+constexpr float list_line = 20, list_heading = 20;
+constexpr float shortcuts_height = list_heading + list_line * 4;
+constexpr float controls_height = list_heading + list_line * 5 - 6;
 
 constexpr Color mint = ui_palette::mint;
 constexpr Color muted = interface_muted;
@@ -121,12 +129,29 @@ void draw_food_chain(const UiFont& font, const Simulation& run, float top, float
 struct Footer { const char* label; const char* text; Color tint; };
 
 /// Hairline half way up the gap above a section.
-void divider(float x, float section_top, float width) {
-    const float y = section_top - ui_metrics::section_gap * .5F;
+void divider(float x, float section_top, float width, float gap = ui_metrics::section_gap) {
+    const float y = section_top - gap * .5F;
     DrawLineEx({x, y}, {x + width, y}, 1, Fade(muted, .28F));
 }
 
-void footer_strip(const UiFont& font, const Footer& footer) {
+/// Height of the TRAITS section; the pause card lists them in two columns.
+float traits_height(const Simulation& run, bool food_chain) {
+    std::array<bool, 5> owned{};
+    for (const auto upgrade : run.statistics().upgrades) owned[static_cast<std::size_t>(upgrade)] = true;
+    const auto kinds = static_cast<int>(std::ranges::count(owned, true));
+    const int rows = std::max(1, food_chain ? (kinds + 1) / 2 : kinds);
+    return 20 + (food_chain ? 20.0F : 23.0F) * static_cast<float>(rows);
+}
+
+/// Lowest y of the school panel with every section gap at its minimum.
+float school_floor(const Simulation& run, float top, bool food_chain) {
+    return top + ui_metrics::preview_height + ui_metrics::panel_padding + grid_height + ui_metrics::section_gap +
+           traits_height(run, food_chain) + (food_chain ? ui_metrics::section_gap + food_height : 0.0F) +
+           ui_metrics::section_gap + footer_height;
+}
+
+void footer_strip(const UiFont& font, const Footer& footer, float floor) {
+    const float footer_top = floor - footer_height;
     draw_panel({content_x, footer_top, content_width, footer_height}, ui_palette::inset);
     eyebrow(font, footer.label, content_x + ui_metrics::panel_padding, footer_top + 12, footer.tint);
     font.text(footer.text, content_x + 108, footer_top + 10, 14);
@@ -138,31 +163,25 @@ void footer_strip(const UiFont& font, const Footer& footer) {
  * A picture of the school (the real player art in a small V formation at the current body size),
  * eight numbers with icons, the traits gained with their cumulative effect, and a footer line.
  * With `food_chain` the traits use two columns and the food chain rows sit above the footer.
- * Sections are laid out upwards from the footer; the school picture takes the remaining height.
+ * The picture has a fixed height and the footer ends on `floor`; when the other column makes the card
+ * taller than this one needs, the extra height is shared between the section gaps.
  */
-void draw_school_panel(const UiFont& font, const Simulation& run, float time, float top, bool ghost,
+void draw_school_panel(const UiFont& font, const Simulation& run, float time, float top, float floor, bool ghost,
                        const Footer& footer, bool food_chain = false) {
     const auto& statistics = run.statistics();
     const float left = content_x;
     std::array<unsigned, 5> counts{};
     for (const auto upgrade : statistics.upgrades) ++counts[static_cast<std::size_t>(upgrade)];
-    const auto kinds = static_cast<int>(std::ranges::count_if(counts, [](unsigned n) { return n > 0; }));
     const float trait_pitch = food_chain ? 20.0F : 23.0F;
-    const int trait_rows = std::max(1, food_chain ? (kinds + 1) / 2 : kinds);
-    constexpr float food_height = 17 + 3 * 22 - 2, grid_height = 90;
-    const float food_top = footer_top - ui_metrics::section_gap - food_height;
-    const float traits = (food_chain ? food_top : footer_top) - ui_metrics::section_gap -
-                         (20 + trait_pitch * static_cast<float>(trait_rows));
-    const float grid = traits - ui_metrics::section_gap - grid_height;
-    const float picture_height = grid - ui_metrics::panel_padding - top;
-    const auto picture = Rectangle{left, top, content_width, picture_height};
+    const float gap = ui_metrics::section_gap + (floor - school_floor(run, top, food_chain)) / (food_chain ? 3 : 2);
+    const float grid = top + ui_metrics::preview_height + ui_metrics::panel_padding;
+    const float traits = grid + grid_height + gap;
+    const float food_top = traits + traits_height(run, food_chain) + gap;
+    const auto picture = Rectangle{left, top, content_width, ui_metrics::preview_height};
     draw_panel(picture, ui_palette::inset);
     {
         // Formation: leader at the right, followers fan out behind it. Size follows the school's body size.
-        // A taller picture (ending cards) shows a larger formation instead of more empty water.
-        const float size = std::min(std::clamp(run.body_size() * 0.7F, 9.0F, 20.0F) *
-                                        std::clamp(picture.height / 110.0F, 1.0F, 1.8F),
-                                    picture.height * .22F);
+        const float size = std::min(std::clamp(run.body_size() * 0.7F, 9.0F, 20.0F), picture.height * .22F);
         // As many fish as fit the picture's height, so a big school never spills out of the frame.
         const float half = picture.height * .5F;
         const auto fit = static_cast<std::size_t>(std::max(0.0F, std::floor((half - size) / (size * 1.05F))));
@@ -216,7 +235,7 @@ void draw_school_panel(const UiFont& font, const Simulation& run, float time, fl
         if (cell.meter >= 0) draw_meter({x + 26, y + 43, 100, 4}, cell.meter, cell.tint);
     }
 
-    divider(left, traits, content_width);
+    divider(left, traits, content_width, gap);
     eyebrow(font, "TRAITS", left, traits, ui_palette::accent);
     float x = left, y = traits + 20;
     bool any = false;
@@ -244,18 +263,20 @@ void draw_school_panel(const UiFont& font, const Simulation& run, float time, fl
     if (!any) font.text("None yet. Every new level adds one.", left, traits + 22, 14, muted);
 
     if (food_chain) {
-        divider(left, food_top, content_width);
+        divider(left, food_top, content_width, gap);
         draw_food_chain(font, run, food_top, time);
     }
-    footer_strip(font, footer);
+    footer_strip(font, footer, floor);
 }
 
 /// Left-column header shared by the pause, victory and Game Over cards.
-void draw_card_frame(const UiFont& font, const char* label, const char* title, Color tint, Color rim) {
-    draw_panel(ui_metrics::card, interface_panel, rim, ui_metrics::radius_card);
+void draw_card_frame(const UiFont& font, const char* label, const char* title, Color tint, Color rim, float floor) {
+    const Rectangle card{ui_metrics::card_x, ui_metrics::card_y, ui_metrics::card_width,
+                         floor + ui_metrics::card_padding - ui_metrics::card_y};
+    draw_panel(card, interface_panel, rim, ui_metrics::radius_card);
     eyebrow(font, label, side_x, 60, tint);
     font.text(title, side_x - 2, 76, 38);
-    DrawLineEx({300, 60}, {300, ui_metrics::card_floor}, 1, Fade(muted, .28F));
+    DrawLineEx({300, 60}, {300, floor}, 1, Fade(muted, .28F));
 }
 
 void draw_summary_lines(const UiFont& font, float y, const std::array<std::array<const char*, 2>, 3>& lines) {
@@ -265,7 +286,8 @@ void draw_summary_lines(const UiFont& font, float y, const std::array<std::array
     }
 }
 
-void draw_settings(const UiFont& font, const PauseState& state, const Settings& settings, Vector2 mouse, bool fullscreen) {
+void draw_settings(const UiFont& font, const PauseState& state, const Settings& settings, Vector2 mouse, bool fullscreen,
+                   float floor) {
     struct Row { const char* label; const char* note; };
     constexpr std::array<Row, setting_row_count> rows{{
         {"Master volume", "Everything you hear"},
@@ -315,12 +337,28 @@ void draw_settings(const UiFont& font, const PauseState& state, const Settings& 
         }
     }
     (void)mouse;
+    const float footer_top = floor - footer_height;
     draw_panel({content_x, footer_top, content_width, footer_height}, ui_palette::inset);
     font.text("Changes are saved automatically.  Up / Down choose, Left / Right adjust.",
               content_x + ui_metrics::panel_padding, footer_top + 11, 13, muted);
 }
 
 }  // namespace
+
+float card_floor(Menu menu, const Simulation& run) {
+    float side = 0;
+    const auto buttons = layout(menu, run);
+    for (std::size_t i = 0; i < buttons.count; ++i) {
+        const auto& r = buttons.buttons[i].bounds;
+        if (r.x < content_x) side = std::max(side, r.y + r.height);
+    }
+    if (menu != Menu::paused) return std::max(side, school_floor(run, ending_picture_top, false));
+    // Both tabs share one height so the tab headers never move when switching.
+    side += ui_metrics::section_gap + shortcuts_height + ui_metrics::section_gap + controls_height;
+    const float settings = rows_top + row_pitch * (setting_row_count - 1) + row_height + ui_metrics::section_gap +
+                           footer_height;
+    return std::max({side, settings, school_floor(run, pause_picture_top, true)});
+}
 
 PauseInput update_pause(PauseState& state, Settings& settings, Vector2 mouse) {
     PauseInput result;
@@ -390,7 +428,8 @@ PauseInput update_pause(PauseState& state, Settings& settings, Vector2 mouse) {
 
 void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState& state, const Settings& settings,
                      Vector2 mouse, bool fullscreen, float time) {
-    draw_card_frame(font, "PAUSED", "Paused", mint, ui_palette::edge);
+    const float floor = card_floor(Menu::paused, run);
+    draw_card_frame(font, "PAUSED", "Paused", mint, ui_palette::edge, floor);
     constexpr std::array<std::array<const char*, 2>, 4> keys{{
         {"Esc", "resume"}, {"R", "restart"}, {"Q", "quit"}, {"Tab", "switch page"},
     }};
@@ -399,14 +438,14 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
         {"Right click / Tab", "spread out"}, {"M", "mute"}, {"F", "fullscreen"},
     }};
     // Two lists on one grid (same key column and row height), the last row ending on the card floor.
-    constexpr float key_column = 112, line = 20, heading = 20;
-    constexpr float controls_top = ui_metrics::card_floor - heading - line * 5 + 6;
-    constexpr float shortcuts_top = controls_top - ui_metrics::section_gap - heading - line * 4;
+    constexpr float key_column = 112;
+    const float controls_top = floor - controls_height;
+    const float shortcuts_top = controls_top - ui_metrics::section_gap - shortcuts_height;
     const auto list = [&](const char* name, const auto& items, float top) {
         divider(side_x, top, ui_metrics::side_width);
         eyebrow(font, name, side_x, top, ui_palette::accent);
         for (std::size_t i = 0; i < items.size(); ++i) {
-            const float y = top + heading + static_cast<float>(i) * line;
+            const float y = top + list_heading + static_cast<float>(i) * list_line;
             font.text(items[i][0], side_x, y, 13);
             font.text(items[i][1], side_x + key_column, y, 13, muted);
         }
@@ -430,9 +469,10 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
         else if (run.level() < Simulation::max_level) {
             std::snprintf(goal.data(), goal.size(), "Eat to reach level %u, then find the Leviathan below.", Simulation::max_level);
         } else std::snprintf(goal.data(), goal.size(), "Find the Leviathan in the Midnight Zone and defeat it together.");
-        draw_school_panel(font, run, time, 104, false, {"NEXT GOAL", goal.data(), ui_palette::gold}, true);
+        draw_school_panel(font, run, time, pause_picture_top, floor, false,
+                          {"NEXT GOAL", goal.data(), ui_palette::gold}, true);
     } else {
-        draw_settings(font, state, settings, mouse, fullscreen);
+        draw_settings(font, state, settings, mouse, fullscreen, floor);
     }
 }
 
@@ -440,8 +480,9 @@ void draw_ending_card(const UiFont& font, const Simulation& run, bool victory, f
     const auto seconds = static_cast<unsigned long long>(run.tick() / 60);
     const auto& statistics = run.statistics();
     const Color tint = victory ? mint : ui_palette::ember;
+    const float floor = card_floor(victory ? Menu::victory : Menu::extinct, run);
     draw_card_frame(font, victory ? "VICTORY" : "GAME OVER", victory ? "Victory" : "Game Over", tint,
-                    victory ? mint : Fade(ui_palette::ember, .8F));
+                    victory ? mint : Fade(ui_palette::ember, .8F), floor);
     font.text(victory ? "The Leviathan has fallen." : "Your school has gone extinct.", side_x, 122, 16, muted);
     if (victory) {
         draw_summary_lines(font, 152, {{{"Time taken", TextFormat("%llu:%02llu", seconds / 60, seconds % 60)},
@@ -454,7 +495,7 @@ void draw_ending_card(const UiFont& font, const Simulation& run, bool victory, f
     }
     const char* note = victory ? "Continue to keep exploring the deep, or start a new run."
                                : "The deep keeps its secrets. Dive again and take a new route.";
-    draw_school_panel(font, run, time, 60, !victory, {victory ? "WELL DONE" : "NEXT TIME", note, victory ? mint : ui_palette::gold});
+    draw_school_panel(font, run, time, ending_picture_top, floor, !victory, {victory ? "WELL DONE" : "NEXT TIME", note, victory ? mint : ui_palette::gold});
 }
 
 }  // namespace abyss

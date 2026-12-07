@@ -285,7 +285,7 @@ void play(const Options& options) {
             }
             if (options.trace) trace_state(run, view.menu == Menu::demo ? "demo_menu" : "demo_closed");
         }
-        const Vector2 origin = frame.menu_origin_for(view.menu, options.demo);
+        const Vector2 origin = frame.menu_origin_for(view.menu, options.demo, run);
         view.mouse = {mouse.x - origin.x, mouse.y - origin.y};
         if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (options.demo && IsKeyPressed(KEY_F4)) {

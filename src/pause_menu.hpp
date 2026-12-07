@@ -41,6 +41,17 @@ struct PauseInput {
 };
 
 /**
+ * @brief Lowest content y of a pause, victory or Game Over card, in card layout coordinates.
+ *
+ * The taller of the two columns; the card ends card_padding below it.
+ *
+ * @param menu paused, victory or extinct.
+ * @param run  Run shown on the card (its trait count sets the height).
+ * @return Canvas y before the card is centred by FrameLayout::menu_origin_for().
+ */
+[[nodiscard]] float card_floor(Menu menu, const Simulation& run);
+
+/**
  * @brief Handle keyboard and mouse input on the pause screen.
  * @param state    Interaction state, updated.
  * @param settings Preferences, edited in place.
