@@ -7,7 +7,7 @@
   a/.style={-{Latex[length=1.6mm]}, semithick},
   brace/.style={decorate, decoration={brace, amplitude=3pt}, semithick},
   side/.style={rotate=90, font=\scriptsize, anchor=south, inner sep=1pt}]
-  \node[s] (in) {\textbf{1. Input} (skip if game over or a card choice is pending):\\timers, stamina, spread, cursor routed through open water};
+  \node[s] (in) {\textbf{1. Input} (skip if the game is over):\\timers, stamina, spread, cursor routed through open water};
   \node[s, below=3mm of in] (ix) {\textbf{2. Index} the committed state: rebuild agent and food grids\\(brute force: copy $x$/$y$ arrays); list school indices};
   \node[s, below=3mm of ix] (pl) {\textbf{3. Plan}: ink cover, scrap slots, pack hunts, formation slots};
   \node[par, below=3mm of pl] (mv) {\textbf{4. Steering and movement}, one \texttt{move\_agent} per creature\\reads current state; writes only \texttt{next[i]}, \texttt{claim[i]}\\\emph{parallel back end: contiguous slices on the thread pool}};
@@ -15,7 +15,7 @@
   \node[s, below=3mm of sy] (cb) {\textbf{5. Combat}: bites in attacker-ID order, kills, stings, scraps};
   \node[s, below=3mm of cb] (sf) {\textbf{6. Species effects and food}: ink, inflation, food contention};
   \node[s, below=3mm of sf] (po) {\textbf{7. Population}: remove the dead, at most one birth};
-  \node[s, below=3mm of po] (cm) {\textbf{8. Commit}: swap buffers; replenish wildlife (every 180 ticks);\\level up and offer cards; update milestones};
+  \node[s, below=3mm of po] (cm) {\textbf{8. Commit}: swap buffers; replenish wildlife (every 180 ticks);\\level up and apply the fixed trait; update milestones};
   \foreach \u/\v in {in/ix, ix/pl, pl/mv, mv/sy, sy/cb, cb/sf, sf/po, po/cm}
     \draw[a] (\u) -- (\v);
   \draw[brace] ([xshift=-2mm]pl.south west) -- ([xshift=-2mm]in.north west)

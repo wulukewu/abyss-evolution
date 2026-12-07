@@ -22,8 +22,8 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - Rules and design: the code under `src/` and `include/abyss/`, `docs/PHASE_7.md`.
 - Performance (Tables V-VI, Fig. 4): `docs/evidence/phase-7-perf/summary.csv`; the sequential-stage
   times and candidate counts come from the profile rows of `trials.csv` beside it.
-- Test results and cross-toolchain traces on `6fd4339`: the "Build and test" CI run 47724984324.
-- Sanitizers: the manual runs recorded in `docs/PHASE_7.md` (7E and 7F). Not rerun on `6fd4339`.
+- Test results and cross-toolchain traces on `39d47fd`: the "Build and test" CI run 47811533263.
+- Sanitizers: the manual runs recorded in `docs/PHASE_7.md` (7E and 7F). Not rerun on `39d47fd`.
 - `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of Linux/Xvfb captures of demo-mode
   scenes (twilight swarm, Leviathan); the full captures are not in the repository.
 
