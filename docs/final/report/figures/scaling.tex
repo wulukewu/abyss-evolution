@@ -2,7 +2,7 @@
 % Values: column speedup_vs_grid of docs/evidence/phase-7-perf/summary.csv, cell size 128.
 \begin{tikzpicture}
 \begin{axis}[
-  width=\columnwidth, height=58mm,
+  width=\columnwidth, height=50mm,
   xlabel={worker threads}, ylabel={speedup over sequential grid (V1)},
   xmode=log, log basis x=2, xtick={1,2,4,8}, xticklabels={1,2,4,8},
   xmin=0.9, xmax=9, ymin=0, ymax=6, ytick={0,1,2,3,4,5,6},
@@ -11,7 +11,7 @@
   legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west, draw=black!30},
   legend cell align=left]
   \addplot[black, thick, mark=*] coordinates {(1,0.85182) (2,1.51949) (4,2.18237) (8,2.86103)};
-  \addlegendentry{official world (5{,}958)}
+  \addlegendentry{standard world (5{,}958)}
   \addplot[black, thick, densely dashed, mark=square*, mark options={solid}]
     coordinates {(1,0.96497) (2,1.75007) (4,3.45392) (8,4.94701)};
   \addlegendentry{uniform, 5{,}000}

@@ -21,12 +21,12 @@
   captionpos=b, aboveskip=6pt, belowskip=4pt}
 
 \hypersetup{
-  pdftitle={Abyss: Evolution: A Deep-Sea Survival Game with Real-Time Agent-Based Simulation in C++},
+  pdftitle={Abyss: Evolution---A Deep-Sea Survival Game with Real-Time Agent-Based Simulation in C++},
   pdfauthor={Chun-Chen Wu}}
 
 \begin{document}
 
-\title{Abyss: Evolution: A Deep-Sea Survival Game\\with Real-Time Agent-Based Simulation in C++}
+\title{Abyss: Evolution---A Deep-Sea Survival Game\\with Real-Time Agent-Based Simulation in C++}
 
 \author{\IEEEauthorblockN{Chun-Chen Wu}
 \IEEEauthorblockA{Department of Mathematics\\
@@ -35,7 +35,7 @@ National Central University}}
 \maketitle
 
 \begin{abstract}
-Abyss: Evolution is a 2D single-player ocean survival game written in C++20, in which the player leads a school of fish up a size-based food chain. Its custom agent-based engine has three interchangeable back ends: exhaustive search, a uniform spatial grid, and a grid with a persistent thread pool. Only per-creature steering and movement run in parallel; interactions between creatures are resolved centrally in a fixed order, so the back ends are required to produce identical state on every tick. In the official world of about 5{,}900 agents, on an 8-vCPU virtual machine, the mean tick time (median of five trials) fell from 46.1\,ms (exhaustive) to 8.33\,ms (grid) and 2.91\,ms (eight workers), speedups of 5.5 and 15.8 over exhaustive search. At small populations and under some clustered layouts, indexing or threading was a net cost. Correctness was checked by comparing full simulation state across back ends after every tick, by 68 automated tests, and by requiring identical state-digest traces from four platform toolchains.
+Abyss: Evolution is a 2D single-player ocean survival game written in C++20, in which the player leads a school of fish up a size-based food chain. Its custom agent-based engine has three interchangeable back ends: exhaustive search, a uniform spatial grid, and a grid with a persistent thread pool. Only per-creature steering and movement run in parallel; interactions between creatures are resolved centrally in a fixed order, so the back ends are required to produce identical state on every tick. In the standard game world of about 5{,}900 agents, on an 8-vCPU virtual machine, the mean tick time (median of five trials) fell from 46.1\,ms (exhaustive) to 8.33\,ms (grid) and 2.91\,ms (eight workers). The eight-worker version is thus 15.8 times faster than exhaustive search but 2.9 times faster than the sequential grid. At small populations and under some clustered layouts, indexing or threading was a net cost. Correctness was checked by comparing full simulation state across back ends after every tick, by 68 automated tests, and by requiring identical state-digest traces from four platform toolchains.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -67,13 +67,13 @@ The mouse steers the whole school, which starts with three fish. Left click or S
 
 One ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$, defines the food chain. If $\rho \le 0.8$ the victim is swallowed in one bite; if $\rho \ge 1.6$ it is a danger that a school fish cannot attack; in between, several fish can wear it down by repeated bites. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Burst trait). The Leviathan has size 110 and 420 hit points, so by the ratio rule only a level-7 school can damage it. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run, after which play may continue; losing every fish ends it.
 
-The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time, and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Figure~\ref{fig:screens} shows two scenes.
+The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time, and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Fig.~\ref{fig:screens} shows two scenes.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.485\textwidth]{figures/shot-twilight.jpg}\hfill
-\includegraphics[width=0.485\textwidth]{figures/hero.jpg}
-\caption{Linux captures of the textured build. Left: a barracuda hunt in the Twilight zone; the dashed line announces a lunge. Right: a school facing the Leviathan. The captures precede the last edge-lighting adjustments.}
+\includegraphics[width=0.43\textwidth]{figures/shot-twilight.jpg}\hspace{5mm}%
+\includegraphics[width=0.43\textwidth]{figures/shot-leviathan.jpg}
+\caption{Cropped Linux (Xvfb) captures of scenes staged with the demonstration scene picker. Left: a barracuda pack attacking in the Twilight zone; the dashed line announces a lunge. Right: a level-7 school facing the Leviathan.}
 \label{fig:screens}
 \end{figure*}
 
@@ -111,7 +111,11 @@ Proposed & Built & Reason \\
 \midrule
 Leader with followers; forage and regroup commands & Whole school follows the cursor & Leader was hard to control (playtest) \\
 Energy and metabolism per organism & Shared stamina and breeding bars; no starvation & Redesign after playtest \\
+Environmental stress at depth & None; deeper zones have faster predators and more valuable plankton & Removed with the energy system \\
 Evolution points; optional pause of breeding & One growth bar; level-up offers 3 of 5 traits; births are automatic & Redesign after playtest \\
+Upgrades incl.\ metabolism, defense, depth adaptation & Five traits; none of these three & Redesigned trait set \\
+Control passes on if the leader dies & Not needed & No leader \\
+Appearance reflects species, growth, traits & Species and size only; Glow Eyes widens the deep-water light and view, no trait changes a body & Trait visuals not implemented \\
 Survive in the Midnight zone & Eat the Leviathan; walls and a canyon lead to it & Clear goal; canyon added after macOS feedback \\
 Procedural geometric art & Textured meshes from AI-generated images; terrain and effects drawn in code & Author judged early art too rough \\
 Worker-local events, resolved after a barrier & No worker events; main thread resolves everything & One fixed order without a merge step \\
@@ -121,12 +125,12 @@ Worker-local events, resolved after a barrier & No worker events; main thread re
 
 \section{System Architecture}
 
-The build separates a static library from everything that presents or measures it (Fig.~\ref{fig:arch}). The library \code{abyss\_core} links only the thread library and its game logic reads no clock; optional per-phase timing is a side output that never feeds back into the state. This lets tests and benchmarks run without graphics. The desktop game \code{abyss} fetches a pinned raylib 5.5 and is built only on request.
+The build separates a static library from everything that presents or measures it (Fig.~\ref{fig:arch}). The library \code{abyss\_core} links only the thread library and its game logic reads no clock; optional per-phase timing is a side output that never feeds back into the state. This lets tests and benchmarks run without graphics. The desktop game \code{abyss} fetches a pinned raylib 5.5 and is built only on request. It runs V1, the sequential grid, by default; \code{-{}-backend=parallel -{}-workers=N} selects the threaded version (V2).
 
 \begin{figure}[t]
 \centering
 \input{figures/architecture}
-\caption{Build layers and ownership. Dependencies point only toward the core.}
+\caption{Build layers and ownership. Dependencies point only toward the core. A fifth test, of the settings file, builds without the core.}
 \label{fig:arch}
 \end{figure}
 
@@ -156,6 +160,8 @@ Name & Responsibility \\
 \end{tabular}
 \end{table}
 
+The proposal's developer overlay is shown with F3 or \code{-{}-dev-info}, and always in demonstration mode. It reports the back end, worker count, number of agents, frame rate, and the average and latest tick time. The other proposed deliverables are a reproducible benchmark (\code{abyss\_benchmark}, driven by \code{benchmarks/run\_suite.py}) and documented source: public headers carry Doxygen comments, from which continuous integration builds a documentation site.
+
 \section{Simulation Model}
 
 \subsection{State and Time}
@@ -173,21 +179,21 @@ The simulation advances in steps of exactly $\Delta t = 1/60$\,s, and every dura
 
 \subsection{Flocking and Steering}
 
-The school and the schooling species follow Reynolds' three rules~\cite{reynolds}. Let $N_i$ be the creatures of the same species within the perception radius of creature $i$, with positions $\mathbf{x}$ and velocities $\mathbf{v}$. Alignment is the mean of $\mathbf{v}_j$ minus $\mathbf{v}_i$, and cohesion is the mean of $\mathbf{x}_j-\mathbf{x}_i$ over $j\in N_i$. Separation sums, over neighbors closer than a separation distance $r_s$, the unit vector away from $j$ weighted by $1-\|\mathbf{x}_j-\mathbf{x}_i\|/r_s$, and limits the sum to length one. Two coincident creatures are pushed apart along the $x$ axis according to which has the smaller ID, so no random number is needed. The terms are weighted and added to a desired velocity $\mathbf{d}$; a fleeing creature keeps separation only.
+The school and the schooling species follow Reynolds' three rules~\cite{reynolds}. Let $N_i$ be the creatures of the same species within the perception radius of creature $i$, with positions $\mathbf{x}$ and velocities $\mathbf{v}$. Alignment is the mean of $\mathbf{v}_j$ minus $\mathbf{v}_i$, and cohesion is the mean of $\mathbf{x}_j-\mathbf{x}_i$ over $j\in N_i$. Separation sums, over neighbors closer than a separation distance $r_s$, the unit vector away from $j$ weighted by $1-\|\mathbf{x}_j-\mathbf{x}_i\|/r_s$, and limits the sum to length one. Two coincident creatures are pushed apart along the $x$ axis according to which has the smaller ID, so no random number is needed. These terms are added to a desired velocity $\mathbf{d}$. With spread amount $\sigma\in[0,1]$ and body size $b$, the school uses separation weight 106, alignment 0.12, cohesion $0.22(1-0.7\sigma)$, and $r_s=(31+1.24b)(1+1.2\sigma)$. Wild schools use 56 (95 when fleeing), 0.12, and 0.55, with $r_s=1.2b$ for swarms and $2.3b$ for shoals. The weighted cohesion is limited to length 34, and a fleeing creature keeps separation only.
 
-The desired velocity of a wild creature is chosen by priority: a committed attack, then retreat while digesting, then fleeing a threat, hunting prey, approaching an angler's lure, and finally cruising near a preferred depth. A hunter that has picked a school fish as prey ignores the threat (squid excepted). Jellyfish drift instead. For the school, $\mathbf{d}$ points to the cursor plus a formation slot on a golden-angle spiral, and nearby food around the cursor pulls individual fish. After walls are taken into account, the velocity changes by a bounded amount per tick,
+The desired velocity of a wild creature is chosen by priority: a committed attack, then retreat while digesting, then fleeing a threat, hunting prey, approaching an angler's lure, and finally cruising near a preferred depth. A hunter that has picked a school fish as prey ignores any threat; the one exception is a squid whose threat is that same fish, which flees. Jellyfish drift instead. For the school, $\mathbf{d}$ points to the cursor plus a formation slot on a golden-angle spiral, and nearby food around the cursor pulls individual fish. In free movement, after walls are taken into account, the velocity changes by a bounded amount per tick,
 \begin{equation}
 \mathbf{v}' = L_{v_{\max}}\!\bigl(\mathbf{v} + L_{a\Delta t}(\mathbf{d}-\mathbf{v})\bigr),\quad
 \mathbf{x}' = \mathbf{x} + \mathbf{v}'\Delta t,
 \end{equation}
-where $L_m$ limits a vector to length $m$; the position is then kept inside the walls.
+where $L_m$ limits a vector to length $m$ and $a$ is the state's acceleration; the position is then kept inside the walls. Paralyzed creatures and attackers in windup or recovery have zero velocity, and a lunge moves at a fixed velocity.
 
 Attacks on the school are explicit states: a stationary \emph{windup} that fixes the lunge direction and shows a warning line, a 24-tick \emph{lunge}, and a \emph{recovery}. Pack hunts are planned centrally before movement: a barracuda or shallow hunter already chasing a school fish recruits nearby hunters of its species into flanking positions. Food slots respawn after a cooldown that grows when a hotspot is depleted, and every 180 ticks wild populations below their minimum are replenished.
 
 \section{Spatial Partitioning}
 \label{sec:grid}
 
-Comparing every creature with every other costs $O(N^2)$ per tick. The grid~\cite{nystrom} divides the world into square cells of side 128, giving $157 \times 125 = 19{,}625$ cells. It stores only indices, in two arrays rebuilt each tick by a counting sort: count the objects in each cell, take prefix sums to obtain each cell's offset, and scatter the object indices into one contiguous array. This costs $O(C+N)$ for $C$ cells, once for creatures and once for food (Listing~\ref{lst:rebuild}).
+Comparing every creature with every other costs $O(N^2)$ per tick. The grid~\cite{nystrom} divides the world into square cells of side 128, giving $157 \times 125 = 19{,}625$ cells. It stores only indices, in two arrays rebuilt each tick by a counting sort: count the objects in each cell, take prefix sums to obtain each cell's offset, and scatter the object indices into one contiguous array. This costs $O(C+N)$ for $C$ cells, once for creatures and once for food (Listing~\ref{lst:rebuild}). With cell side $h$, $n_x$ columns, and $n_y$ rows, a point maps in row-major order to cell $c_y n_x + c_x$, where $c_x=\lfloor\min(\max(x/h,0),n_x-1)\rfloor$ and $c_y$ is defined likewise, so points on or beyond an edge fall in a boundary cell.
 
 \begin{lstlisting}[caption={Counting-sort rebuild, from \code{SpatialGrid} (empty-input case omitted).}, label={lst:rebuild}]
 std::ranges::fill(offsets_, 0);
@@ -203,16 +209,16 @@ for (std::size_t i = 0; i < objects.size(); ++i)
 
 A radius query converts the circle's bounding square, widened by one floating-point step to cover rounding at cell borders, into a rectangle of cells. Cells of one row are contiguous in the index array. Indices from a single cell are already ascending and can be returned as a borrowed view; a result drawn from several cells is copied into a caller-owned buffer and sorted, at $O(k\log k)$ for $k$ candidates. If the rectangle covers the whole grid, the query returns the full range without copying. The caller then applies exactly the same species, distance, and body-shape tests as the exhaustive back end.
 
-Ordering matters because floating-point addition is not associative: summing the same neighbors in another order can change the last bits of a force, and the difference would grow over time. Sorting adds a logarithmic factor in exchange for results that can be compared bit for bit with the oracle. The cost of a query is the number of rows visited plus the candidates, plus the sort. It degrades in two directions: crowded cells make $k$ approach $N$, and a sparse population in a large world still pays the $O(C)$ rebuild.
+Ordering matters because floating-point addition is not associative: summing the same neighbors in another order can change the last bits of a force, and the difference would grow over time. Sorting adds a logarithmic factor in exchange for results that can be compared bit for bit with the oracle. The cost of a query is the number of rows visited, which is bounded for a bounded radius, plus the $k$ candidates and their sort. The grid-accelerated work of a tick is therefore about $O(C+N+Nk\log k)$, compared with the proposal's $O(N+Nk)$: the $C$ comes from rebuilding and the logarithm from ordering. It degrades in two directions: crowded cells make $k$ approach $N$, and a sparse population in a large world still pays the $O(C)$ rebuild.
 
-Combat reuses the grid built before movement. For attacking school fish, the query radius is padded by twice the longest displacement of the tick, so a victim that has since moved is not missed. The exhaustive back end is a true full scan, with a vectorizable bounding-box prefilter. Some work is not grid-accelerated: food contention loops over food slots and, after a bounding-box rejection, over the school, and pack planning is quadratic in the number of pack hunters.
+Combat reuses the grid built before movement. For attacking school fish, the query radius is padded by twice the longest displacement of the tick, so a victim that has since moved is not missed. The exhaustive back end is a true full scan, with a vectorizable bounding-box prefilter. Outside the estimate above, food contention loops over food slots and, after a bounding-box rejection, over the school (at most 90 fish); pack planning is quadratic in the number of pack hunters; and ink cover is tested for every creature against every ink cloud.
 
 \section{Parallel Execution and Determinism}
 \label{sec:parallel}
 
 \subsection{Thread Pool and Double Buffering}
 
-\code{ThreadPool} creates 1--64 \code{std::thread} workers once and reuses them. A batch is published under a mutex by storing the task, setting the number of unfinished slices, incrementing a generation counter, and notifying a condition variable. A worker wakes when the counter differs from the last value it saw. With $N$ items and $W$ participating workers, worker $w$ takes the contiguous range of length $\lfloor N/W \rfloor$, plus one if $w < N \bmod W$. The caller blocks on a second condition variable until the last slice ends, and the first exception thrown by a worker is rethrown on the caller. Partitioning is static; there is no work stealing.
+\code{ThreadPool} creates 1--64 \code{std::thread} workers once and reuses them; if no count is given, the number of hardware threads limited to the range 1--8 is used. A batch is published under a mutex by storing the task, setting the number of unfinished slices, incrementing a generation counter, and notifying a condition variable. A worker wakes when the counter differs from the last value it saw. With $N$ items and $W$ participating workers, worker $w$ takes the contiguous range of length $\lfloor N/W \rfloor$, plus one if $w < N \bmod W$. The caller blocks on a second condition variable until the last slice ends, and the first exception thrown by a worker is rethrown on the caller. Partitioning is static; there is no work stealing.
 
 During movement the committed agents, grids, and hunt orders are read-only. \code{move\_agent} is a \code{const} member function that returns the new record of creature $i$; a worker writes it to \code{next[i]}, may write a claim on a food scrap to \code{claim[i]}, and otherwise uses only its own scratch memory. Writes are therefore disjoint, and the mutex handoff at the barrier orders them before the main thread reads them. No random numbers are drawn in workers: idle drift is computed from the ID and tick. Every decision sees the same snapshot, independent of scheduling.
 
@@ -220,7 +226,7 @@ During movement the committed agents, grids, and hunt orders are read-only. \cod
 
 After the barrier the main thread resolves everything that involves more than one creature:
 \begin{enumerate}
-\item Attackers are visited in ID order. Contact is tested on the motion between each pair's old and new poses. The first lethal claim on a victim wins, damage on tough victims accumulates, and a creature killed in this tick can still bite, so the outcome does not depend on which attacker moved ``first''.
+\item Attackers are visited in ID order, and contact is tested on the motion between each pair's old and new poses. A school fish bites at most one target per tick: the first eligible contact in ID order. A wild predator can bite school fish only during a lunge, possibly several; otherwise it can bite only the wild creature it is pursuing (jellyfish sting instead). The first lethal claim on a victim wins, damage on tough victims accumulates, and a creature killed in this tick can still bite.
 \item Kill rewards, deaths, and species effects (ink, inflation) are applied.
 \item Each active food slot goes to the nearest touching surviving school fish; ties go to the lowest ID.
 \item The dead are removed, at most one fish is born, the buffers are swapped, and then wildlife replenishment, level-ups, and milestones are applied.
@@ -230,15 +236,15 @@ Worker-local event buffers, as proposed, would need a deterministic merge before
 
 \subsection{Reproducibility Across Toolchains}
 
-The three back ends are compared within one executable, but replay traces are also compared across platforms. This required three measures. First, fused multiply-add contraction is disabled (\code{-ffp-contract=off}, or \code{/fp:precise} with MSVC); contraction changes rounding, and it was found to reproduce failures of two scripted playthroughs first seen on macOS. Second, sine, cosine, and arctangent are evaluated by fixed-order polynomials in \code{portable\_math}, because library results can differ between platforms. Third, one \code{std::mt19937} generator is used for all in-run randomness, on the main thread, and the project's own code converts its output to floating-point and bounded integer samples. The resulting agreement is evidence for the tested toolchains only, not a claim of bitwise determinism on every platform.
+The three back ends are compared within one executable, but replay traces are also compared across platforms. This required three measures. First, fused multiply-add contraction is disabled (\code{-ffp-contract=off}, or \code{/fp:precise} with MSVC); contraction changes rounding, and enabling it reproduced two playthrough failures first seen on macOS. Second, sine, cosine, and arctangent are evaluated by fixed-order polynomials in \code{portable\_math}, because library results can differ between platforms. Third, one \code{std::mt19937} generator is used for all in-run randomness, on the main thread, and the project's own code converts its output to floating-point and bounded integer samples. The resulting agreement is evidence for the tested toolchains only, not a claim of bitwise determinism on every platform.
 
 \section{Evaluation}
 
 \subsection{Correctness}
 
-The exhaustive back end serves as the oracle. \code{same\_state} compares the world, generator state, IDs, tick, player state, progress, statistics, and event lists, and a state digest is compared as well, after \emph{every} tick. A hand-built fixture with simultaneous bites and meals is run for the grid and for 1, 2, 4, and 8 workers at cell sizes 64, 128, and 256. Moving uniform, clustered, and single-cell layouts and the official world compare brute force, grid, and four workers. Another test switches back ends during a run, and grid neighbor sets are checked against exhaustive ones at cell edges.
+The exhaustive back end serves as the oracle. \code{same\_state} compares the world, generator state, IDs, tick, player state, progress, statistics, and event lists. The optimization tests apply it, together with a state digest, after \emph{every} tick; the full playthroughs apply \code{same\_state} after every tick. A hand-built fixture with simultaneous bites and meals is run for the grid and for 1, 2, 4, and 8 workers at cell sizes 64, 128, and 256. Moving uniform, clustered, and single-cell layouts and the standard game world compare brute force, grid, and four workers. Another test switches back ends during a run, and grid neighbor sets are checked against exhaustive ones at cell edges.
 
-Table~\ref{tab:tests} groups the 68 CTest tests. In two seeded full games, a scripted player must win within 5--7 minutes of simulated time, reach the maximum level and all milestones, and continue for 240 ticks, with the three back ends in lockstep. Four non-adaptive ``novice'' routes must survive 3{,}600 ticks on five seeds, while a patrol route over 30 seeds must still lose at least 233 fish in total with no more than three loss-free seeds, so that the opening does not become harmless. This threshold was revised by the author when sustained Frenzy broke the previous one. In the evasion test, reacting to a lunge warning must at least halve the losses.
+Table~\ref{tab:tests} groups the 68 CTest tests. In two seeded full games, a scripted player must win within 5--7 minutes of simulated time, reach the maximum level and all milestones, and continue for 240 ticks, with the three back ends in lockstep. Four non-adaptive ``novice'' routes must survive 3{,}600 ticks on five seeds, while a patrol route over 30 seeds must still lose at least 233 fish in total with no more than three loss-free seeds, so that the opening does not become harmless. The author adopted this criterion after letting continued hunting sustain Frenzy lowered the losses on five fixed seeds to 25, below the earlier minimum of 28. In the evasion test, reacting to a lunge warning must at least halve the losses.
 
 \begin{table}[t]
 \caption{CTest Suite (68 Tests)}
@@ -261,16 +267,22 @@ Lunge evasion & 1 \\
 
 For the final code commit (\code{6fd4339}), the continuous-integration run passed all 68 tests on Linux, macOS arm64, and Windows x64. It also required identical per-tick digest traces of both full games, using the grid back end, from four toolchains: Linux with glibc, Linux with musl, macOS arm64, and Windows x64 with MSVC.
 
-AddressSanitizer with UndefinedBehaviorSanitizer (54 of 54 tests at that stage) and ThreadSanitizer (the four optimization tests) were run manually during later development, with the large comparisons cut to fixed prefixes of 1{,}200 and 120 ticks. They are not part of continuous integration and were not rerun on the final commit. They cover only executed paths and do not prove the absence of data races.
+Sanitizers were run manually, before the basin and canyon were added: AddressSanitizer with UndefinedBehaviorSanitizer on the suite as it stood after the species-behavior phase (54 of 54 tests passed), and ThreadSanitizer on the four optimization tests after the later difficulty tuning. The large comparisons were cut to fixed prefixes of 1{,}200 and 120 ticks, respectively. These runs are not part of continuous integration and were not repeated on the final commit. They cover only executed paths and do not prove the absence of data races.
 
 \subsection{Performance}
 
-Measurements used the headless benchmark on an Ubuntu 22.04.5 KVM virtual machine (Intel Xeon E5-2660 v2 at 2.20\,GHz, 8 vCPUs), GCC 11.4.0 with \code{-O3 -DNDEBUG -ffp-contract=off}, and commit \code{7ba78ae}, whose simulation sources equal those of the final commit. Each setting used seed 42 and the same prerecorded input; the reported value is the median over five trials of the mean tick time. V0 denotes exhaustive search, V1 the sequential grid, and V2 the grid with the thread pool.
+Measurements used the headless benchmark on an Ubuntu 22.04.5 KVM virtual machine (Intel Xeon E5-2660 v2 at 2.20\,GHz, 8 vCPUs), GCC 11.4.0 with \code{-O3 -DNDEBUG -ffp-contract=off}, and commit \code{7ba78ae}, whose simulation sources equal those of the final commit. Each setting used seed 42 and the same predetermined input sequence; the reported value is the median over five trials of the mean tick time. V0 denotes exhaustive search, V1 the sequential grid, and V2 the grid with the thread pool. The whole matrix is reproduced by
+\begin{center}\scriptsize\code{python3 benchmarks/run\_suite.py ./abyss\_benchmark results}\end{center}
+and one setting, here V2 on the standard world, by
+\begin{center}\scriptsize\code{./abyss\_benchmark parallel normal 0 8 128 30 180 5 42}\end{center}
+whose arguments are back end, distribution, agents, workers, cell size, warm-up ticks, timed ticks, trials, and seed.
 
-Table~\ref{tab:official} shows the official world (5{,}958 agents at the start and 5{,}805 at the end; 30 warm-up and 180 timed ticks). The grid alone reduced the mean tick from 46.10 to 8.33\,ms. In an instrumented trial it examined about 99.6\% fewer threat and neighbor candidates. Eight workers reached 2.91\,ms (P95 4.0\,ms), well within the 16.7\,ms available per tick at 60\,Hz, although a frame must also be drawn in that time. A single worker was slower than V1, which is the cost of handing the batch to another thread and waiting for it.
+The synthetic workloads use a $2400\times1800$ world with one school fish, the remaining agents from one shoal species, and 235 food slots; agents and food follow the same distribution. \emph{Uniform} covers the world except a 20-unit margin, \emph{clustered} uses four $220\times220$ blocks, and \emph{dense} one $45\times45$ block. Warm-up/timed ticks are 20/90 for 25--100 agents, 5/16 for uniform and clustered 500--2{,}000, 5/10 for uniform 5{,}000, and 3/12 for dense 500--1{,}000. The standard world and its thinned variants use 30/180.
+
+Table~\ref{tab:official} shows the standard game world (5{,}958 agents at the start and 5{,}805 at the end). The grid alone reduced the mean tick from 46.10 to 8.33\,ms. In an instrumented trial it examined about 99.6\% fewer threat and neighbor candidates. Eight workers reached 2.91\,ms (P95 4.0\,ms; the five trial means ranged from 2.79 to 3.47\,ms), well within the 16.7\,ms available per tick at 60\,Hz, although a frame must also be drawn in that time. A single worker was slower than V1, consistent with the cost of handing the batch to another thread and waiting for it.
 
 \begin{table}[t]
-\caption{Official World, Tick Time and Speedup}
+\caption{Standard Game World: Tick Time and Speedup}
 \label{tab:official}
 \centering
 \footnotesize
@@ -296,67 +308,75 @@ V2, 8 workers  &  2.91 &  4.0 & 15.83 & 2.86 & 0.36 \\
 \begin{figure}[t]
 \centering
 \input{figures/scaling}
-\caption{Worker scaling of V2 relative to the sequential grid, for the official world and three synthetic workloads ($2400\times1800$ world).}
+\caption{Worker scaling of V2 relative to the sequential grid, for the standard game world and three synthetic workloads ($2400\times1800$ world).}
 \label{fig:scaling}
 \end{figure}
 
-Scaling is well below linear (Fig.~\ref{fig:scaling}). The sequential stages are one clear limit: in separate instrumented trials (one per setting, slower than the timed ones), indexing, combat, food, and population updates together took about 0.8--0.9\,ms per tick, a large share of a 2.91\,ms tick. The measurements do not separate this from dispatch cost, load imbalance, memory contention, or interference on the shared machine.
+In the standard game world, scaling is well below linear (Fig.~\ref{fig:scaling}), with an efficiency of 0.36 at eight workers. Some large synthetic loads scale better: uniform 5{,}000 and clustered 2{,}000 keep efficiencies of 0.86 and 0.80 at four workers, falling to 0.62 and 0.55 at eight. The sequential stages are one limit. In the instrumented V2 trial with eight workers, whose mean tick of 5.5\,ms was slowed by the timers, indexing, combat, food, and population updates took about 0.9\,ms, or 16\%. The measurements do not separate this from dispatch cost, load imbalance, memory contention, or interference on the shared machine.
 
-Table~\ref{tab:synthetic} shows where the optimizations stop paying. With about 100 agents, eight workers were 1.7--3.6 times slower than the sequential grid, which itself saved little or nothing over brute force. When the official ecology was thinned to 25, 50, or 100 agents in the large world, the grid was 2.3--3.4 times slower than brute force, consistent with the fixed cost of rebuilding 19{,}625 cells. In clustered layouts and the dense 100-agent case, V1 was also slower than V0; in the clustered layouts, eight workers beat V0 only from 500 agents upward. The population at which the grid starts to win in the official world was not measured.
+Table~\ref{tab:synthetic} shows where the optimizations stop paying. With about 100 agents, eight workers were 1.7--3.6 times slower than the sequential grid, which itself saved little or nothing over brute force. When the standard ecology was thinned to 25, 50, or 100 agents in the large world, the grid was 2.3--3.4 times slower than brute force, consistent with the fixed cost of rebuilding 19{,}625 cells. In clustered layouts and the dense 100-agent case, V1 was also slower than V0; in the clustered layouts, eight workers beat V0 only from 500 agents upward. The population at which the grid starts to win in the standard world was not measured.
 
 \begin{table}[t]
-\caption{Selected Workloads, Mean Tick Time in $\mu$s (Best in Bold)}
+\caption{Selected Workloads: Tick Time in $\mu$s}
 \label{tab:synthetic}
 \centering
 \footnotesize
-\begin{tabular}{@{}lrrr@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-Workload (agents) & V0 & V1 & V2, 8 \\
+ & \multicolumn{3}{c}{Mean} & P95 \\
+\cmidrule(lr){2-4}
+Workload (agents) & V0 & V1 & V2, 8 & V2, 8 \\
 \midrule
-Official ecology, thinned (25)  & \textbf{58.3} & 170.6 & 324.5 \\
-Official ecology, thinned (100) & \textbf{94.1} & 211.8 & 364.8 \\
-Uniform (100)   & 49.2 & \textbf{47.3} & 170.1 \\
-Dense (100)     & \textbf{84.8} & 110.0 & 183.3 \\
-Uniform (500)   & 705 & 481 & \textbf{313} \\
-Clustered (1,000) & 7,598 & 10,145 & \textbf{2,505} \\
-Clustered (2,000) & 32,172 & 47,186 & \textbf{10,739} \\
-Uniform (5,000) & 46,920 & 39,427 & \textbf{7,970} \\
+Standard ecology, thinned (25)  & \textbf{58.3} & 170.6 & 324.5 & 463 \\
+Standard ecology, thinned (100) & \textbf{94.1} & 211.8 & 364.8 & 487 \\
+Uniform (100)   & 49.2 & 47.3 & 170.1 & 291 \\
+Dense (100)     & \textbf{84.8} & 110.0 & 183.3 & 423 \\
+Uniform (500)   & 705 & 481 & 313 & 646 \\
+Clustered (1,000) & 7,598 & 10,145 & \textbf{2,505} & 3,049 \\
+Clustered (2,000) & 32,172 & 47,186 & \textbf{10,739} & 14,288 \\
+Uniform (5,000) & 46,920 & 39,427 & \textbf{7,970} & 10,181 \\
 \bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Bold marks the fastest mean only where its five-trial range does not overlap the others.}
 \end{table}
 
-These results come from one shared virtual machine with other containers running, without core pinning (about 0.4\% CPU steal), with one seed and no hardware counters. They are not macOS or bare-metal figures and say nothing about frame rate, which was not measured for this version. An earlier carcass-stress scenario no longer exists in the benchmark and was omitted.
+The cell size was varied for V1 on uniform loads. At 1{,}000 agents, cells of 64, 128, and 256 units took 1{,}199, 1{,}649, and 2{,}401\,$\mu$s; at 100 agents all three lay between 47 and 57\,$\mu$s over unequal tick windows, so no ranking is drawn there. The desktop default is 128, and the standard world itself was not swept.
+
+These results come from one shared virtual machine with other containers running, without core pinning (about 0.4\% CPU steal), with one seed and no hardware counters. They are not macOS or bare-metal figures and say nothing about frame rate, which was not measured for this version.
 
 \section{Discussion and Limitations}
 
-Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density, its weakness when creatures cluster, and the subsystems that still loop without it. The presentation layer draws creatures as textured meshes cut from AI-generated illustrations and animates them with a per-vertex rig. Terrain, water, and particles are drawn in code and composited with a glow post-process.
+Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density, its weakness when creatures cluster, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs.
 
-Possible future work includes parallelizing the read-only contact detection while keeping the commit sequential, evaluating a structure-of-arrays layout, and adapting the cell size, or skipping the grid, according to population and clustering. None of these has been measured.
+Possible future work includes parallelizing the read-only contact detection while keeping the commit sequential and evaluating a structure-of-arrays layout; neither has been measured. Adaptive cell-size selection, or skipping the grid according to population and clustering, has not been implemented.
 
 % OWNER: verify course AI policy and edit this section in your own words
 \section{AI Assistance and Author Contributions}
 
-The author proposed the project and wrote the proposal, raised the design problems found in play, made the design and acceptance decisions, playtested builds on macOS, and chose the music, sound effects, and art direction. AI coding assistants used through OpenCode (including Claude), working under the author's direction, implemented most of the code, tests, build and integration scripts, and documentation, including the grid, thread pool, and benchmark. ChatGPT assisted with reviews and generated the creature and prop illustrations used in the game; Gemini produced concept images that are not shipped. The application icon was also AI-assisted. An AI assistant prepared the draft of this report. Detailed records are kept in \code{docs/REFERENCES.md} of the repository~\cite{repo}.
+The author proposed the project and wrote the proposal, raised the design problems found in play, made the design and acceptance decisions, playtested builds on macOS, and chose the music, sound effects, and art direction. AI coding assistants used through OpenCode (including Claude), working under the author's direction, implemented most of the code, tests, build and integration scripts, and documentation, including the grid, thread pool, and benchmark. ChatGPT assisted with reviews and generated the creature and prop illustrations used in the game; Gemini produced concept images that are not shipped. The application icon was also AI-assisted. An AI assistant prepared the draft of this report. Phase-by-phase records are kept in \code{docs/REFERENCES.md} of the repository~\cite{repo}.
 
 \section*{Acknowledgment of Third-Party Material}
 
-The game embeds the Inter typeface (SIL Open Font License 1.1) and third-party music and sound effects released under CC0 1.0, with one exception that requires attribution~\cite{darkfog}. Other effects are synthesized by the project. raylib is distributed under the zlib/libpng license, and the project's own source under the MIT license.
+The game embeds the Inter typeface (SIL OFL 1.1) and CC0 1.0 music and sound effects, except one track that requires attribution~\cite{darkfog}; other effects are synthesized. raylib is under the zlib/libpng license and the project source under the MIT license.
 
 \begin{thebibliography}{5}
 \bibitem{reynolds}
 C.~W. Reynolds, ``Flocks, herds, and schools: A distributed behavioral model,'' in \emph{Proc. SIGGRAPH}, 1987, pp. 25--34, doi: 10.1145/37401.37406.
 
 \bibitem{raylib}
-raylib, ``raylib,'' version 5.5. [Online]. Available: \url{https://github.com/raysan5/raylib}
+raylib, ``raylib,'' version 5.5. [Online]. Available: \url{https://github.com/raysan5/raylib}. Accessed: Dec. 2026.
 
 \bibitem{nystrom}
-R.~Nystrom, ``Spatial partition,'' in \emph{Game Programming Patterns}, 2014. [Online]. Available: \url{https://gameprogrammingpatterns.com/spatial-partition.html}
+R.~Nystrom, ``Spatial partition,'' in \emph{Game Programming Patterns}, 2014. [Online]. Available: \url{https://gameprogrammingpatterns.com/spatial-partition.html}. Accessed: Dec. 2026.
 
 \bibitem{darkfog}
-``Dark Fog'' Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. \url{http://creativecommons.org/licenses/by/4.0/}
+K.~MacLeod, ``Dark Fog,'' incompetech.com. [Online]. Available: \url{https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300031}. Accessed: Dec. 2026. Licensed under CC BY 4.0, \url{http://creativecommons.org/licenses/by/4.0/}.
 
 \bibitem{repo}
-C.-C. Wu, ``Abyss: Evolution,'' source repository. [Online]. Available: \url{https://github.com/wulukewu/abyss-evolution}
+C.-C. Wu, ``Abyss: Evolution,'' source repository. [Online]. Available: \url{https://github.com/wulukewu/abyss-evolution}. Accessed: Dec. 2026.
 \end{thebibliography}
 
 \end{document}
