@@ -628,7 +628,9 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         const float body_cue = player ? 1.0F : 1 - deep_style(run.world().depth_at(fish.position));
         if (edible) tint = ColorLerp(tint, prey_light, .90F * body_cue);
         pursued = pursued || fish.motion == Motion::hunting_player;
-        if (fish.motion == Motion::hunting_player) tint = ColorLerp(tint, danger_light, .78F * body_cue);
+        // From the twilight down the rim light and eyes say "danger", so a hunting body is only nudged toward red.
+        const float hunt_cue = body_cue * (1 - .65F * rim_cue(run.world().depth_at(fish.position)));
+        if (fish.motion == Motion::hunting_player) tint = ColorLerp(tint, danger_light, .78F * hunt_cue);
         const float visibility = player ? 1 : light.visibility(fish.position);
         if (fish.camouflaged) {
             draw_creature(fish, state.time, tint, .16F * visibility, 1);
@@ -649,8 +651,11 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
         const bool mature = mature_hunter(fish);
         // Mature hunters read darker and more saturated, with an ember rim (see draw below).
         // The school is a touch darker everywhere so packed groups read as fish, not a mint blob.
+        // Fish that threaten you start turning into mid-dark silhouettes already in the twilight.
+        const bool looming = !player && relation == FoodRelation::danger && fish.species != Species::jellyfish;
         const float shade = player ? .14F + .30F * deep_style(fish_depth)
-                                   : std::max(deep_style(fish_depth), mature ? .38F : 0.0F);
+                                   : std::max({deep_style(fish_depth), mature ? .38F : 0.0F,
+                                               looming ? .50F * rim_cue(fish_depth) : 0.0F});
         const float cue = player ? 0.0F : rim_cue(fish_depth);
         if (edible && fish.body_size >= 6) {
             // A small feathered mint halo reads as prey, without adding another threat ring.
@@ -741,7 +746,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             // Traced art keeps its own colours; cue tints only nudge them.
             const float recolor = player ? (run.frenzied() ? .45F : in_kelp ? .30F : 0.0F)
                                 : edible ? .50F * body_cue
-                                : fish.motion == Motion::hunting_player ? .55F * body_cue : 0.0F;
+                                : fish.motion == Motion::hunting_player ? .55F * hunt_cue : 0.0F;
             // Dense schools: slightly desaturated, and each fish sits in one of three brightness steps
             // (deterministic by id) so overlapping bodies read as depth rather than stickers.
             float body_shade = shade;
