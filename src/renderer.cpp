@@ -521,14 +521,17 @@ void draw_attack_path(const Simulation& run, const Agent& fish, float visibility
         const unsigned duration = boss ? Simulation::leviathan_windup : tuning.windup_ticks;
         const float charge = std::min(1.0F, (1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration)) *
                                             (mature_hunter(fish) ? 1.35F : 1.0F));
-        const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
+        // The boss dashes are a saturated ember and ignore the vision falloff: half-transparent orange over dark
+        // water turned tan, which reads as gold (gang up) instead of danger.
+        const Color flare = boss ? Color{255, 78, 62, 255} : danger_light;
+        const float seen = boss ? std::max(.90F, visibility) : visibility;
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
         for (int i = 0; i < 5; ++i) {
             const auto start = fish.position + fish.attack.heading * (size + i * reach / 5);
             const auto end = start + fish.attack.heading * (reach / 9);
-            DrawLineEx(point(start), point(end), boss ? 4 + 3 * charge : 2 + 2 * charge,
-                       Fade(flare, (boss ? .72F + .22F * charge : .38F + .57F * charge) * visibility));
+            DrawLineEx(point(start), point(end), boss ? 3.5F + 2.5F * charge : 2 + 2 * charge,
+                       Fade(flare, (boss ? .88F + .12F * charge : .38F + .57F * charge) * seen));
         }
     } else if (fish.attack.phase == AttackPhase::lunge) {
         const Vec2 side{-fish.attack.heading.y, fish.attack.heading.x};
