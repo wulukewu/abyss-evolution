@@ -250,7 +250,7 @@ void draw_landmark_glow(const World& world, Rectangle view, float time) {
 }
 
 void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, Camera2D camera,
-                          Rectangle view, Vector2 size) {
+                          Rectangle view, Vector2 size, UiZones& zones) {
     const Hotspot* nearest = nullptr;
     double best = 1350.0 * 1350.0;
     for (const auto& site : world.hotspots) {
@@ -268,7 +268,11 @@ void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, C
     const float horizontal = (center.x - 26) / std::max(1.0F, std::abs(dx));
     const float vertical = (center.y - (dy < 0 ? 46 : 34)) / std::max(1.0F, std::abs(dy));
     const float edge = std::min(horizontal, vertical);
-    const Vector2 pin{center.x + dx * edge, center.y + dy * edge};
+    Vector2 pin{center.x + dx * edge, center.y + dy * edge};
+    constexpr float reach = 12;
+    const auto arrow_box = zones.clear({pin.x - reach, pin.y - reach, 2 * reach, 2 * reach}, size.y);
+    pin.y = arrow_box.y + reach;
+    zones.add(arrow_box);
     const float angle = std::atan2(dy, dx);
     const auto place = [&](float forward, float across) {
         return Vector2{pin.x + std::cos(angle) * forward - std::sin(angle) * across,
@@ -277,13 +281,17 @@ void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, C
     const auto kind = static_cast<std::size_t>(nearest->zone);
     const auto tint = Fade(ColorLerp(tints[kind], interface_text, .43F), .36F + .64F * nearest->richness());
     const auto* label = TextFormat("%s %.0f%%", names[kind], nearest->richness() * 100);
-    const auto w = font.width(label, 11, .75F);
+    const auto w = font.width(label, ui_type::caption, .75F);
     DrawCircleGradient(static_cast<int>(pin.x), static_cast<int>(pin.y), 24, Fade(tint, .37F), Fade(tint, 0));
     DrawLineEx(place(7, 0), place(-4, -6), 1.7F, tint);
     DrawLineEx(place(7, 0), place(-4, 6), 1.7F, tint);
     const auto near = place(-66, 15);
-    font.text(label, std::clamp(near.x - w / 2, 9.0F, size.x - 9 - w),
-              std::clamp(near.y - 6, 26.0F, size.y - 20.0F), 11, tint, .75F);
+    const auto text = zones.clear(
+        {std::clamp(near.x - w / 2, ui_metrics::margin, size.x - ui_metrics::margin - w),
+         std::clamp(near.y - 6, ui_metrics::margin, size.y - ui_metrics::margin - ui_type::caption), w,
+         ui_type::caption}, size.y);
+    zones.add(text);
+    font.text(label, text.x, text.y, ui_type::caption, tint, .75F);
 }
 
 }  // namespace abyss

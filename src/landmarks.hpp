@@ -44,8 +44,9 @@ void draw_landmark_glow(const World& world, Rectangle view, float time);
  * @param camera Active follow camera mapping world points to screen space.
  * @param view   Visible world rect defining "off-screen".
  * @param size   Canvas extents clamping the pinned label position.
+ * @param zones  Interface panels to stay clear of; the marker reserves its own space there.
  */
 void draw_landmark_marker(const UiFont& font, const World& world, Vec2 school, Camera2D camera,
-                          Rectangle view, Vector2 size);
+                          Rectangle view, Vector2 size, UiZones& zones);
 
 }  // namespace abyss

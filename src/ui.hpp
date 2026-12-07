@@ -72,6 +72,51 @@ inline constexpr float content_width = card_x + card_width - card_padding - cont
 }
 }  // namespace ui_metrics
 
+/**
+ * @brief The interface type scale in canvas pixels; every UiFont size is one of these steps
+ *        (docs/ART_DIRECTION.md section 13).
+ */
+namespace ui_type {
+inline constexpr float caption = 12; ///< Spaced labels, footnotes and world edge markers.
+inline constexpr float small = 14;   ///< Secondary text: hints' detail, key lists, tables, chips.
+inline constexpr float body = 16;    ///< Default reading text, secondary buttons, HUD strip.
+inline constexpr float large = 20;   ///< Primary buttons, tabs, statistics values, banners.
+inline constexpr float heading = 24; ///< Section titles inside a page.
+inline constexpr float title = 38;   ///< Page and card titles.
+inline constexpr float display = 92; ///< The game name on the title screen.
+}  // namespace ui_type
+
+/**
+ * @brief Screen rectangles already taken by interface panels in the current frame.
+ *
+ * World markers (off-screen arrows and their labels) are placed after the panels and pushed
+ * clear of them, then reserve their own space.
+ */
+class UiZones {
+public:
+    /**
+     * @brief Reserve one rectangle; empty rectangles and overflow beyond the capacity are ignored.
+     * @param bounds Area in virtual-viewport coordinates.
+     */
+    void add(Rectangle bounds) noexcept {
+        if (bounds.width > 0 && bounds.height > 0 && count_ < zones_.size()) zones_[count_++] = bounds;
+    }
+    /**
+     * @brief Move an item vertically until it is clear of every reserved rectangle.
+     *
+     * Zones in the upper half push the item down, zones in the lower half push it up.
+     *
+     * @param item          Wanted rectangle.
+     * @param screen_height Height of the viewport.
+     * @return The item, shifted in y only.
+     */
+    [[nodiscard]] Rectangle clear(Rectangle item, float screen_height) const noexcept;
+
+private:
+    std::array<Rectangle, 16> zones_{}; ///< Reserved areas; entries beyond count_ are unused.
+    std::size_t count_ = 0;             ///< Number of valid zones.
+};
+
 /// Which screen (or transitional state) the presentation layer currently shows.
 enum class Menu { playing, paused, extinct, restart, title, victory, guide, credits, atlas, demo };
 /// Intents produced by keyboard/mouse handling; the play loop performs each action.
@@ -271,7 +316,8 @@ struct LevelBanner {
  * @param width  Width of the view the banner is centred in.
  * @param bottom Lowest y the banner may reach.
  * @param time   Seconds driving the creature animation.
+ * @return Rectangle the banner covers, or an empty rectangle when nothing was drawn.
  */
-void draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time);
+Rectangle draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time);
 
 }  // namespace abyss
