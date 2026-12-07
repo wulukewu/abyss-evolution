@@ -101,7 +101,7 @@ function titleSlide() {
 // ---------------------------------------------------------------- 2. Goal
 function goalSlide() {
   const slide = newSlide(2, "Project goal",
-    "The player steers the whole school with the mouse, eats, breeds, and picks one of three traits at each level. " +
+    "The player steers the whole school with the mouse, eats and breeds; each level makes every fish bigger and adds a fixed trait, without pausing the game. " +
     "Size alone decides who eats whom. The run is won by diving to the abyss and eating the Leviathan. " +
     "Compared with the proposal, playtests replaced the single leader with whole-school control, and the goal became the Leviathan. " +
     "The engineering goal is many agents with three backends that agree.");
@@ -119,7 +119,7 @@ function goalSlide() {
     dot(slide, 6.1, y + 0.08, MUTED);
     text(slide, body, 6.4, y, 3.2, h, { fontSize: 15 });
   };
-  item(1.08, 0.5, "Steer the whole school; eat, breed, pick 1 of 3 traits per level.");
+  item(1.08, 0.5, "Steer the whole school; eat, breed, grow a level and gain a trait.");
   item(1.9, 0.26, "Size decides the food chain:");
   [
     [MINT, "\u2264 0.8\u00d7 your size: swallow"],
@@ -137,7 +137,7 @@ function goalSlide() {
 // ---------------------------------------------------------------- 3. Flowchart
 function flowSlide() {
   const slide = newSlide(3, "One tick: Simulation::step (dt = 1/60 s)",
-    "A tick is skipped when the game is over or a level-up card is waiting. Otherwise the main thread applies input, rebuilds the grids and plans pack hunts. " +
+    "A tick is skipped once the game is over. Otherwise the main thread applies input, rebuilds the grids and plans pack hunts. " +
     "Then every agent is steered and moved in parallel, each writing only its own slot. " +
     "After the barrier, bites, food, deaths and births are resolved centrally in a fixed order, so all three backends give the same world. " +
     "The proposal had per-worker event buffers instead.");
@@ -151,8 +151,7 @@ function flowSlide() {
   terminal("tick begins", 0.75, 1.35);
   slide.addShape(pres.shapes.DIAMOND, { x: 2.38, y: 0.95, w: 3.31, h: 0.78, fill: { color: PANEL }, line: { color: MUTED, width: 1 } });
   text(slide, [
-    { text: "game over or level-up", options: { breakLine: true } },
-    { text: "choice pending?" },
+    { text: "game over?" },
   ], 3.04, 1.13, 1.99, 0.42, { fontSize: 12, align: "center", valign: "middle" });
   terminal("skip tick", 6.3, 1.2);
   segment(slide, 2.1, 1.34, 2.38, 1.34, "end");
@@ -185,7 +184,7 @@ function flowSlide() {
   box(3, rowB, "mint", "4  Steer & move agents", "parallel: agent i reads current[], writes next[i]");
   box(3, rowC, "gold", "5  Resolve centrally", "bites & kills \u2192 species effects \u2192 food contention");
   box(2, rowC, "gold", "6  Commit", "deaths & births \u2192 swap buffers \u2192 replenish");
-  box(1, rowC, "plain", "7  Level-up & progress", "3-card offer, milestones");
+  box(1, rowC, "plain", "7  Level-up & progress", "fixed trait, milestones");
   [0, 1, 2].forEach((i) => segment(slide, colX(i) + colW, rowB + h / 2, colX(i + 1), rowB + h / 2, "end"));
   [1, 2].forEach((i) => segment(slide, colX(i) + colW, rowC + h / 2, colX(i + 1), rowC + h / 2, "start"));
 
@@ -369,7 +368,7 @@ function functionSlide() {
     [["SpatialGrid::rebuild / query"], "Counting sort, O(cells + N); queries return candidates in index order so float sums match brute force.", "include/abyss/spatial_grid.hpp"],
     [["ThreadPool::run(count, task)"], "Persistent workers, contiguous slices, waits for all, rethrows worker exceptions.", "src/thread_pool.cpp"],
     [["Simulation::resolve_combat()", "+ food_relation()"], "Central, attacker-id order; the size ratio decides swallow / gang-bite / danger.", "src/combat.cpp"],
-    [["Simulation::update_evolution()", "/ choose_upgrade()"], "Level-up with a seeded 3-of-5 trait draw.", "src/evolution.cpp"],
+    [["Simulation::update_evolution()", "+ trait_for_level()"], "Level-up without pausing: bigger body, fixed trait per level, no random draw.", "src/evolution.cpp"],
   ];
   cards.forEach(([signature, explanation, file], i) => {
     const x = 0.4 + (i % 2) * 4.65;
