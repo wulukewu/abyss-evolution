@@ -539,7 +539,8 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
         const float cx = left + cell_width * static_cast<float>(i % columns);
         const float cy = y + header + cell_height * static_cast<float>(i / columns);
         const Color now = relation_color(change.after);
-        specimen(change.species, cx + 24, cy + 20, 9, time, now, FoodRelation::swallow, alpha);
+        DrawCircleV({cx + 24, cy + 20}, 18, Fade(now, .13F * alpha));
+        specimen(change.species, cx + 24, cy + 20, 10, time, now, FoodRelation::swallow, alpha);
         font.text(species_parameters(change.species).name, cx + 50, cy + 5, 12, Fade(interface_text, alpha));
         // Chip: old colour -> new colour, then the new rule in words.
         DrawCircleV({cx + 54, cy + 28}, 4, Fade(relation_color(change.before), alpha));
