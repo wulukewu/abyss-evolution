@@ -3,7 +3,7 @@
  * @brief GPU textures of the artwork: RAII ownership, PNG decoding, white tint masks and the vector fallback switch.
  *
  * Creatures and scenery are drawn as textured meshes cut from the original generated images
- * (tools/art/texture.py writes assets/art/textures/*.png, embedded into the executable). Every
+ * (tools/art/texture.py writes one PNG per artwork under assets/art/textures, embedded into the executable). Every
  * artwork texture is accompanied by a "mask": the same alpha with every colour channel white, stored as a
  * second RGBA texture, which lets a tint or a fade be laid over the picture with ordinary alpha
  * blending and no custom shader. Presentation only; needs an OpenGL context (a raylib window).
