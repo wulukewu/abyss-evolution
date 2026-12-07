@@ -241,8 +241,10 @@ void draw_layer_props(const World& world, const Projection& project, Rectangle r
 }  // namespace
 
 /// Distant reef mounds for the sunlit shallows: rounded knobby crests, only slightly darker than the
-/// water, so the opening has depth while food and the school stay the brightest things.
-static void draw_distant_reefs(Vector2 size, Vec2 centre, float zoom, float depth, const Color& water) {
+/// water, so the opening has depth while food and the school stay the brightest things. They fade out near
+/// the real basin walls so the true boundary stays the only crisp dark edge there.
+static void draw_distant_reefs(const World& world, Vector2 size, Vec2 centre, float zoom, float depth,
+                               const Color& water) {
     const float presence = 1 - smooth01(.12F, .30F, depth);
     if (presence <= 0) return;
     struct Reef { float parallax, base, height, sink; std::uint32_t seed; };
@@ -258,12 +260,21 @@ static void draw_distant_reefs(Vector2 size, Vec2 centre, float zoom, float dept
             const float knob = std::abs(noise(wx / 58, reef.seed + 9));
             return size.y * (reef.base - reef.height * (.35F + .30F * broad + .42F * mound + .13F * knob * mound));
         };
+        // 1 in open water, 0 at or beyond the near rock (screen point mapped back through the world camera).
+        const auto open = [&](float sx, float sy) {
+            const float wx = centre.x + (sx - size.x * .5F) / zoom;
+            const auto span = basin_span(world, std::clamp(centre.y + (sy - size.y * .5F) / zoom, 0.0F, world.size.y));
+            return smooth01(30, 300, std::min(wx - span.left, span.right - wx));
+        };
         rlBegin(RL_TRIANGLES);
         for (float x = 0; x < size.x; x += step) {
             const float ya = top_at(x), yb = top_at(x + step);
-            const Color top = Fade(colour, presence * .78F), bottom = Fade(colour, presence * .95F);
-            triangle({x, ya}, top, {x + step, yb}, top, {x + step, size.y}, bottom);
-            triangle({x, ya}, top, {x + step, size.y}, bottom, {x, size.y}, bottom);
+            const Color top_a = Fade(colour, presence * .78F * open(x, ya));
+            const Color top_b = Fade(colour, presence * .78F * open(x + step, yb));
+            const Color low_a = Fade(colour, presence * .95F * open(x, size.y));
+            const Color low_b = Fade(colour, presence * .95F * open(x + step, size.y));
+            triangle({x, ya}, top_a, {x + step, yb}, top_b, {x + step, size.y}, low_b);
+            triangle({x, ya}, top_a, {x + step, size.y}, low_b, {x, size.y}, low_a);
         }
         rlEnd();
     }
@@ -327,7 +338,7 @@ bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
         draw_layer_props(world, project, region, layer.parallax, edge);
     }
     // After the far canyon walls, whose flat fill would otherwise cover most of the reef.
-    draw_distant_reefs(size, centre, zoom, depth, water);
+    draw_distant_reefs(world, size, centre, zoom, depth, water);
     return true;
 }
 
