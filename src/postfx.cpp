@@ -65,9 +65,11 @@ void main() {
     c = mix(c, mapped, grade.x * (1.0 - keep));
 
     // Light falls from the surface: brighter top, deeper bottom, moving caustics.
-    c *= 1.0 + grade.z * (0.08 - 0.26 * screen.y);
+    // Both are underwater effects; the sky above the waterline (world y < 0) keeps its own gradient.
     vec2 world = view.xy + screen * view.zw;
-    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.022 - 0.016 * screen.y);
+    float wet = smoothstep(-6.0, 30.0, world.y);
+    c *= 1.0 + grade.z * (0.08 - 0.26 * screen.y) * wet;
+    c += vec3(0.62, 0.96, 0.90) * caustic(world) * grade.z * (0.022 - 0.016 * screen.y) * wet;
 
     c += texture(glowTex, fragTexCoord).rgb * lightGain.x;
     c += texture(bloomTex, fragTexCoord).rgb * lightGain.y;
