@@ -55,9 +55,10 @@ only override the current run.
 | **R** | Restart after extinction. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
 | **Q** or the window close button | Quit. |
-| **F** / **F3** | Show collision geometry / toggle developer information. |
+| **F** | Switch between full screen and a window (also in the main menu and the pause settings). |
+| **H** / **F3** | Show collision geometry / toggle developer information. |
 
-The window can be resized, and the main menu can switch to full screen. The game renders at the native
+The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game renders at the native
 pixel resolution of the framebuffer and widens or narrows the view of the ocean to match the aspect ratio.
 
 ## Read the food chain
