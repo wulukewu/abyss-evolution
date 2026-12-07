@@ -585,7 +585,8 @@ void register_threat(Threats& threats, const Agent& fish, Rectangle view, Vec2 c
     if (distance < threats[side].distance) threats[side] = {fish.position, distance};
 }
 
-void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 size) {
+/// Arrows toward nearby off-screen hunters, kept clear of the interface panels in `zones`.
+void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 size, UiZones& zones) {
     const Vector2 origin{size.x * .5F, size.y * .5F};
     for (const auto& threat : threats) {
         if (!std::isfinite(threat.distance)) continue;
@@ -594,7 +595,11 @@ void draw_threats(const Threats& threats, Camera2D camera, float time, Vector2 s
         const float across = (origin.x - 18) / std::max(1.0F, std::abs(dx));
         const float down = (origin.y - (dy < 0 ? 45 : 23)) / std::max(1.0F, std::abs(dy));
         const float hit = std::min(across, down);
-        const Vector2 edge{origin.x + dx * hit, origin.y + dy * hit};
+        Vector2 edge{origin.x + dx * hit, origin.y + dy * hit};
+        constexpr float reach = 14;
+        const auto clear = zones.clear({edge.x - reach, edge.y - reach, 2 * reach, 2 * reach}, size.y);
+        edge.y = clear.y + reach;
+        zones.add(clear);
         const float angle = std::atan2(dy, dx);
         const auto arrow = [&](float forward, float side) {
             return Vector2{edge.x + forward * std::cos(angle) - side * std::sin(angle),
@@ -619,7 +624,7 @@ void draw_stung(const UiFont& font, const Agent& fish, float time) {
         DrawLineEx(point(corner), point(corner + Vec2{4, -4}), 1.4F, Fade(spark, flicker));
     }
     const auto age = Agent::paralysis_duration - std::min(Agent::paralysis_duration, fish.paralysis_ticks);
-    if (age < 32) font.text("STUNG", head.x - 20, head.y - 16 - age * .55F, 13, Fade(spark, 1 - age / 32.0F));
+    if (age < 32) font.text("STUNG", head.x - 20, head.y - 16 - age * .55F, ui_type::small, Fade(spark, 1 - age / 32.0F));
 }
 
 /// Amount of deep-water silhouette styling at a depth fraction (midnight zone starts at 0.60).
@@ -861,17 +866,17 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
             DrawCircleGradient(static_cast<int>(cue.position.x), static_cast<int>(cue.position.y), 34,
                                Fade(school_light, .6F * strength), Fade(school_light, 0));
             if (emissive) continue;
-            font.text("+1", cue.position.x - 9, cue.position.y - 30 - 26 * age, 22,
+            font.text("+1", cue.position.x - 9, cue.position.y - 30 - 26 * age, ui_type::large,
                       Fade(school_light, 1 - age));
         } else if (cue.cue == Cue::streak) {
             if (emissive) continue;
             font.text(TextFormat("%u kills", cue.count), cue.position.x - 23, cue.position.y - 39 - 32 * age,
-                      20, Fade(plankton, 1 - age));
+                      ui_type::large, Fade(plankton, 1 - age));
         } else if (cue.cue == Cue::charge) {
             if (emissive) continue;
             const auto tint = Fade(Color{122, 221, 255, 255}, 1 - age);
             const auto p = point(cue.position);
-            font.text(TextFormat("%ux", cue.count), p.x + 13 + 9 * age, p.y - 27 - 15 * age, 22, tint);
+            font.text(TextFormat("%ux", cue.count), p.x + 13 + 9 * age, p.y - 27 - 15 * age, ui_type::large, tint);
         } else if (cue.cue == Cue::impact) {
             for (int i = 0; i < 17; ++i) {
                 const float angle = i * 2.4F + (cue.tick % 7);
@@ -894,7 +899,7 @@ HudPulse draw_feedback(const UiFont& font, std::span<const Feedback> cues, std::
     return pulse;
 }
 
-constexpr float hud_text_size = 16;
+constexpr float hud_text_size = ui_type::body;
 constexpr float hud_spacing = .5F;
 
 void draw_hud_text(const UiFont& font, const char* label, float x, float y, Color color, float size = hud_text_size) {
@@ -918,7 +923,9 @@ struct HudSegment {
  * state chips (spread, kelp cover) sit under the pause button. Colours come from ui_palette.
  */
 void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state, HudPulse pulse,
-              bool in_kelp, float depth, float width) {
+              bool in_kelp, float depth, float width, UiZones& zones) {
+    // The whole top row (pause button and status strip) is off limits to world markers.
+    zones.add({0, 0, width, ui_metrics::top_row_y + ui_metrics::top_row_height});
     constexpr float bar_y = ui_metrics::top_row_y, bar_h = ui_metrics::top_row_height;
     constexpr float pad = ui_metrics::panel_padding, gap = 26, icon_r = 8.5F, icon_gap = 7, meter_w = 52;
     const auto growth = run.growth_needed();
@@ -950,7 +957,7 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
         reserve[1] = std::max(reserve[1], text_width(TextFormat("Lv %d", digit)));
     }
     for (const char* name : {"Sunlight", "Twilight", "Midnight"}) reserve[3] = std::max(reserve[3], text_width(name));
-    const float birth_slot = 3 + font.width("+1", 15, hud_spacing);  // after the school count
+    const float birth_slot = 3 + font.width("+1", ui_type::small, hud_spacing);  // after the school count
     const auto segment_width = [&](std::size_t i) {
         float w = 2 * icon_r;
         if (reserve[i] > 0) w += icon_gap + reserve[i];
@@ -978,7 +985,7 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
             x += icon_gap;
             font.text(s.text, x, 5, hud_text_size, s.icon == Icon::fish ? s.tint : ui_palette::text, hud_spacing);
             if (i == 0 && pulse.birth > 0) {
-                draw_hud_text(font, "+1", x + text_width(s.text) + 3, 5, Fade(ui_palette::mint, pulse.birth), 15);
+                draw_hud_text(font, "+1", x + text_width(s.text) + 3, 6, Fade(ui_palette::mint, pulse.birth), ui_type::small);
             }
             x += reserve[i] + (i == 0 ? birth_slot : 0.0F);
         }
@@ -1009,17 +1016,18 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
             fill = std::min(1.0F, static_cast<float>(run.feeding_combo()) / Simulation::frenzy_threshold);
         }
         constexpr float meter = 120, h = 26;
-        float label_width = font.width("FRENZY", 15, hud_spacing);
+        float label_width = font.width("FRENZY", ui_type::body, hud_spacing);
         for (int digit = 0; digit < 10; ++digit) {
-            label_width = std::max(label_width, font.width(TextFormat("COMBO x%d.%d", digit, digit), 15, hud_spacing));
+            label_width = std::max(label_width, font.width(TextFormat("COMBO x%d.%d", digit, digit), ui_type::body, hud_spacing));
         }
         const float w = pad + 2 * icon_r + icon_gap + label_width + icon_gap + meter + pad;
         const float x0 = (width - w) * .5F, y0 = ui_metrics::below_top_row;
         const float glow = frenzied ? .55F + .25F * std::sin(state.time * 8) : .0F;
+        zones.add({x0, y0, w, h});
         draw_panel({x0, y0, w, h}, interface_panel, frenzied ? Fade(tint, glow + .2F) : ui_palette::edge);
         draw_icon(Icon::flame, {x0 + pad + icon_r, y0 + h * .5F}, icon_r, tint);
         const float tx = x0 + pad + 2 * icon_r + icon_gap;
-        font.text(label, tx, y0 + 5, 15, tint, hud_spacing);
+        font.text(label, tx, y0 + 5, ui_type::body, tint, hud_spacing);
         const Rectangle track{tx + label_width + icon_gap, y0 + 10, meter, 6};
         DrawRectangleRounded(track, 1, 5, Fade(ui_palette::muted, .30F));
         draw_meter(track, fill, tint);
@@ -1028,12 +1036,13 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
     // State chips under the pause button, only while the state applies.
     float chip_y = ui_metrics::below_top_row;
     const float chip_width = 10 + 2 * 7 + 6 + 10 +
-        std::max(font.width("Spread", 13, hud_spacing), font.width("In kelp", 13, hud_spacing));
+        std::max(font.width("Spread", ui_type::small, hud_spacing), font.width("In kelp", ui_type::small, hud_spacing));
     const auto chip = [&](Icon icon, const char* label, Color tint) {
         constexpr float x = ui_metrics::margin, h = 24;
+        zones.add({x, chip_y, chip_width, h});
         draw_panel({x, chip_y, chip_width, h}, interface_panel, ui_palette::edge, ui_metrics::radius_control);
         draw_icon(icon, {x + 10 + 7, chip_y + 12}, 7, tint);
-        font.text(label, x + 10 + 14 + 6, chip_y + 5, 13, tint, hud_spacing);
+        font.text(label, x + 10 + 14 + 6, chip_y + 5, ui_type::small, tint, hud_spacing);
         chip_y += h + ui_metrics::stack_gap;
     };
     if (run.spread() > 0) chip(Icon::spread, "Spread", ui_palette::cool);
@@ -1045,9 +1054,9 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
 void draw_dialog(const UiFont& font, Rectangle card, const char* label, const char* title, const char* detail) {
     draw_panel(card, interface_panel, ui_palette::edge, ui_metrics::radius_card);
     const float x = card.x + ui_metrics::card_padding, y = card.y + ui_metrics::card_padding;
-    font.text(label, x, y, 12, ui_palette::mint, 1.55F);
-    font.text(title, x - 2, y + 16, 38);
-    font.text(detail, x, y + 64, 16, interface_muted);
+    font.text(label, x, y, ui_type::caption, ui_palette::mint, 1.55F);
+    font.text(title, x - 2, y + 16, ui_type::title);
+    font.text(detail, x, y + 64, ui_type::body, interface_muted);
 }
 
 void draw_screen_rim(Vector2 size, Color tint) {
@@ -1207,10 +1216,10 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
 }
 
 /// Onboarding panel near the bottom centre: icon, headline and a muted detail line. Never covers the school.
-void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, float bottom) {
-    if (hint.alpha <= .01F) return;
+Rectangle draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, float bottom) {
+    if (hint.alpha <= .01F) return {};
     constexpr float icon_r = 10, pad = ui_metrics::panel_padding, height = 50;
-    const float width = std::max(font.width(hint.title, 17, .5F), font.width(hint.detail, 13, .5F)) + 2 * pad +
+    const float width = std::max(font.width(hint.title, ui_type::body, .5F), font.width(hint.detail, ui_type::small, .5F)) + 2 * pad +
                         2 * icon_r + 10;
     const float x = (size.x - width) * .5F;
     const float y = bottom - height + (1 - hint.alpha) * 8;
@@ -1229,13 +1238,14 @@ void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, fl
     draw_panel({x, y, width, height}, Fade(interface_panel, hint.alpha), Fade(accent, .55F * hint.alpha));
     draw_icon(icon, {x + pad + icon_r, y + height * .5F}, icon_r, Fade(accent, hint.alpha));
     const float text_x = x + pad + 2 * icon_r + 10;
-    font.text(hint.title, text_x, y + 6, 17, Fade(ui_palette::text, hint.alpha), .5F);
-    font.text(hint.detail, text_x, y + 28, 13, Fade(ui_palette::muted, hint.alpha), .5F);
+    font.text(hint.title, text_x, y + 7, ui_type::body, Fade(ui_palette::text, hint.alpha), .5F);
+    font.text(hint.detail, text_x, y + 28, ui_type::small, Fade(ui_palette::muted, hint.alpha), .5F);
+    return {x, y, width, height};
 }
 
 /// Edge arrow toward the off-screen Leviathan once the school is at (or one level below) the final level.
 void draw_leviathan_marker(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass,
-                           Vector2 size) {
+                           Vector2 size, UiZones& zones) {
     if (!state.leviathan || run.level() + 1 < Simulation::max_level) return;
     const auto* boss = run.find_agent(*state.leviathan);
     if (!boss) return;
@@ -1250,7 +1260,11 @@ void draw_leviathan_marker(const UiFont& font, const Simulation& run, const View
     const float across = (center.x - 30) / std::max(1.0F, std::abs(dx));
     const float down = (center.y - (dy < 0 ? 62 : 78)) / std::max(1.0F, std::abs(dy));
     const float hit = std::min(across, down);
-    const Vector2 pin{center.x + dx * hit, center.y + dy * hit};
+    Vector2 pin{center.x + dx * hit, center.y + dy * hit};
+    constexpr float half = 16;
+    const auto arrow_box = zones.clear({pin.x - half, pin.y - half, 2 * half, 2 * half}, size.y);
+    pin.y = arrow_box.y + half;
+    zones.add(arrow_box);
     const float angle = std::atan2(dy, dx);
     const auto place = [&](float forward, float side) {
         return Vector2{pin.x + std::cos(angle) * forward - std::sin(angle) * side,
@@ -1262,10 +1276,13 @@ void draw_leviathan_marker(const UiFont& font, const Simulation& run, const View
     const float metres = static_cast<float>(std::sqrt(length_squared(boss->position - pass.center))) / 10.0F;
     const bool deeper = boss->position.y > pass.center.y + 220;
     const char* label = TextFormat("LEVIATHAN  %.0f m%s", metres, deeper ? "  deeper" : "");
-    const float w = font.width(label, 13, .75F);
-    const float lx = std::clamp(pin.x - w * .5F - std::cos(angle) * 46, 9.0F, size.x - 9 - w);
-    const float ly = std::clamp(pin.y - 7 - std::sin(angle) * 30, 54.0F, size.y - 90.0F);
-    font.text(label, lx, ly, 13, Fade(tint, strength), .75F);
+    const float w = font.width(label, ui_type::small, .75F);
+    const auto text = zones.clear(
+        {std::clamp(pin.x - w * .5F - std::cos(angle) * 46, ui_metrics::margin, size.x - ui_metrics::margin - w),
+         std::clamp(pin.y - 7 - std::sin(angle) * 30, ui_metrics::margin, size.y - ui_metrics::margin - ui_type::small),
+         w, ui_type::small}, size.y);
+    zones.add(text);
+    font.text(label, text.x, text.y, ui_type::small, Fade(tint, strength), .75F);
 }
 
 /// Whether a menu is a dimmed card over the world; the HUD is hidden behind it.
@@ -1274,9 +1291,9 @@ bool is_modal(Menu menu) noexcept {
            menu == Menu::demo;
 }
 
-/// Screen-space interface over the world: alert rims, markers, edge threats and HUD.
+/// Screen-space interface over the world: alert rims and HUD; the HUD reserves its space in `zones`.
 void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
-                        const WorldPass& pass) {
+                        const WorldPass& pass, UiZones& zones) {
     if (run.frenzied() && !run.game_over()) {
         draw_screen_rim(size, Fade(frenzy_light, .29F + .055F * std::sin(state.time * 8)));
     }
@@ -1284,12 +1301,25 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
         const float pulse = pass.pursued ? .16F + .10F * std::sin(state.time * 7.0F) : 0.0F;
         draw_screen_rim(size, Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash));
     }
-    if (!run.game_over()) {
-        draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
-        draw_threats(pass.threats, pass.camera, state.time, size);
-        draw_leviathan_marker(font, run, state, pass, size);
-        if (!is_modal(state.menu)) draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
+    if (!run.game_over() && !is_modal(state.menu)) {
+        draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x, zones);
     }
+}
+
+/// Off-screen arrows and labels, placed after the panels so none of them ends up half hidden.
+/// Order is priority: threats keep their spot first, then the Leviathan, then the landmark.
+void draw_world_markers(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
+                        const WorldPass& pass, UiZones& zones) {
+    if (run.game_over() || is_modal(state.menu)) return;
+    draw_threats(pass.threats, pass.camera, state.time, size, zones);
+    draw_leviathan_marker(font, run, state, pass, size, zones);
+    draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size, zones);
+}
+
+/// Where the execution readout panel sits during play: right edge, under the top row.
+Rectangle execution_bounds(Vector2 size) {
+    constexpr float width = 286, height = 49;
+    return {size.x - ui_metrics::margin - width, ui_metrics::below_top_row, width, height};
 }
 
 /// Backend, worker, population and timing readout: a panel under the top row on the right edge in
@@ -1306,29 +1336,36 @@ void draw_execution_info(const UiFont& font, const Simulation& run, const ViewSt
         : "Awaiting tick timing");
     if (caption) {
         const std::string line = load + "   |   " + timing;
-        font.text(line.c_str(), (size.x - font.width(line.c_str(), 12)) * .5F, ui_metrics::below_top_row, 12,
-                  interface_muted);
+        font.text(line.c_str(), (size.x - font.width(line.c_str(), ui_type::caption)) * .5F, ui_metrics::below_top_row,
+                  ui_type::caption, interface_muted);
         return;
     }
-    constexpr float width = 286, height = 49;
-    const float left = size.x - ui_metrics::margin - width, top = ui_metrics::below_top_row;
-    draw_panel({left, top, width, height});
-    const float x = left + ui_metrics::panel_padding;
-    font.text(load.c_str(), x, top + 7, 14);
-    font.text(timing.c_str(), x, top + 27, 14, interface_muted);
+    const auto panel = execution_bounds(size);
+    const float top = panel.y;
+    draw_panel(panel);
+    const float x = panel.x + ui_metrics::panel_padding;
+    font.text(load.c_str(), x, top + 7, ui_type::small);
+    font.text(timing.c_str(), x, top + 27, ui_type::small, interface_muted);
 }
 
+constexpr const char* demo_keys = "F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth";
+constexpr float demo_bar_between = 20;  ///< Gap between the DEMO label and the shortcut list.
+
 /// Demo shortcut bar, centred: in the (empty) top row of front pages, otherwise at the bottom margin.
+Rectangle demo_bar_bounds(const UiFont& font, Vector2 size, bool top_row) {
+    constexpr float height = ui_metrics::top_row_height;
+    const float width = 2 * ui_metrics::panel_padding + font.width("DEMO", ui_type::body) + demo_bar_between +
+                        font.width(demo_keys, ui_type::small);
+    return {(size.x - width) * .5F, top_row ? ui_metrics::top_row_y : size.y - ui_metrics::margin - height, width,
+            height};
+}
+
 void draw_demo_bar(const UiFont& font, Vector2 size, bool top_row) {
-    constexpr const char* keys = "F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth";
-    constexpr float pad = ui_metrics::panel_padding, between = 20, height = ui_metrics::top_row_height;
-    const float label = font.width("DEMO", 16);
-    const float width = pad + label + between + font.width(keys, 14) + pad;
-    const float x = (size.x - width) * .5F;
-    const float y = top_row ? ui_metrics::top_row_y : size.y - ui_metrics::margin - height;
-    draw_panel({x, y, width, height});
-    font.text("DEMO", x + pad, y + 7, 16, violet);
-    font.text(keys, x + pad + label + between, y + 8, 14);
+    const auto bar = demo_bar_bounds(font, size, top_row);
+    draw_panel(bar);
+    const float x = bar.x + ui_metrics::panel_padding;
+    font.text("DEMO", x, bar.y + 7, ui_type::body, violet);
+    font.text(demo_keys, x + font.width("DEMO", ui_type::body) + demo_bar_between, bar.y + 8, ui_type::small);
 }
 
 /// Whether the bottom-centre Leviathan panel is on screen for this boss state.
@@ -1339,7 +1376,7 @@ bool leviathan_warning_shown(const Agent& boss) {
 
 constexpr float leviathan_warning_height = 62;
 
-void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size, float bottom) {
+Rectangle draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size, float bottom) {
     const bool charging = boss.attack.phase == AttackPhase::windup;
     const Color accent = charging ? ui_palette::ember : ui_palette::gold;
     const char* title = charging ? "LEVIATHAN CHARGING" : "LEVIATHAN MISSED";
@@ -1347,12 +1384,13 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size,
     const float x = size.x * .5F;
     const float y = bottom - leviathan_warning_height;
     draw_panel({x - 169, y, 338, leviathan_warning_height}, interface_panel, accent);
-    font.text(title, x - font.width(title, 18) * .5F, y + 8, 18, accent);
-    font.text(detail, x - font.width(detail, 14) * .5F, y + 31, 14, interface_text);
+    font.text(title, x - font.width(title, ui_type::large) * .5F, y + 7, ui_type::large, accent);
+    font.text(detail, x - font.width(detail, ui_type::small) * .5F, y + 31, ui_type::small, interface_text);
     if (charging) {
         draw_meter({x - 154, y + 51, 308, 4},
                    1.0F - static_cast<float>(boss.attack.ticks) / Simulation::leviathan_windup, accent);
     }
+    return {x - 169, y, 338, leviathan_warning_height};
 }
 
 void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& state) {
@@ -1430,18 +1468,25 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         } else {
             draw_world(font, run, state, frame.size, *pass, hits);
         }
-        draw_world_overlay(font, run, state, frame.size, *pass);
+        UiZones zones;
+        draw_world_overlay(font, run, state, frame.size, *pass, zones);
         if (state.menu == Menu::playing && !run.game_over()) {
             // Bottom-centre stack, upwards from the demo bar: Leviathan warning, then banner or hint.
             float bottom = frame.size.y - (state.demo ? ui_metrics::demo_bar_space : ui_metrics::margin);
             if (scene->near_boss && leviathan_warning_shown(*scene->boss)) {
-                draw_leviathan_warning(font, *scene->boss, frame.size, bottom);
+                zones.add(draw_leviathan_warning(font, *scene->boss, frame.size, bottom));
                 bottom -= leviathan_warning_height + ui_metrics::stack_gap;
             }
             // The level-up banner uses the same slot, so a hint waits until it is gone.
-            if (state.banner.active()) draw_level_banner(font, state.banner, frame.size.x, bottom, state.time);
-            else draw_guide_hint(font, state.hint, frame.size, bottom);
+            if (state.banner.active()) {
+                zones.add(draw_level_banner(font, state.banner, frame.size.x, bottom, state.time));
+            } else {
+                zones.add(draw_guide_hint(font, state.hint, frame.size, bottom));
+            }
         }
+        if (state.demo) zones.add(demo_bar_bounds(font, frame.size, false));
+        if ((state.demo || state.developer_info) && !is_modal(state.menu)) zones.add(execution_bounds(frame.size));
+        draw_world_markers(font, run, state, frame.size, *pass, zones);
         if (state.developer_info && !state.demo && !is_modal(state.menu)) {
             draw_execution_info(font, run, state, frame.size);
         }

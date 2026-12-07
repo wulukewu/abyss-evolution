@@ -32,12 +32,12 @@ void specimen(Species species, float x, float y, float size, float time, Color t
 namespace {
 
 void eyebrow(const UiFont& font, const char* value, float x, float y, Color tint = muted) {
-    font.text(value, x, y, 12, tint, 1.55F);
+    font.text(value, x, y, ui_type::caption, tint, 1.55F);
 }
 
 void field_header(const UiFont& font, const char* section, const char* title) {
     eyebrow(font, section, 56, 34, green);
-    font.text(title, 53, 51, 39);
+    font.text(title, 53, 51, ui_type::title);
     DrawLineEx({56, 105}, {904, 105}, 1, Fade(muted, .30F));
 }
 
@@ -57,16 +57,16 @@ void draw_title(const UiFont& font, float time, const char* audio_status) {
     specimen(Species::player, 859, 249, 8, time, green);
     specimen(Species::player, 818, 250, 7, time, green);
     eyebrow(font, "LEVIATHAN", 645, 474, violet);
-    font.text("Midnight Zone", 633, 493, 15, muted);
+    font.text("Midnight Zone", 633, 493, ui_type::small, muted);
 
     eyebrow(font, "ABYSS: EVOLUTION", 55, 44, green);
-    font.text("ABYSS", 46, 96, 92, interface_text, -1.7F);
-    font.text("E V O L U T I O N", 56, 204, 26, violet);
-    font.text("Lead a school into the deep.", 57, 257, 21);
-    font.text("Feed, evolve and take on the Leviathan.", 57, 288, 16, muted);
+    font.text("ABYSS", 46, 96, ui_type::display, interface_text, -1.7F);
+    font.text("E V O L U T I O N", 56, 204, ui_type::heading, violet);
+    font.text("Lead a school into the deep.", 57, 257, ui_type::large);
+    font.text("Feed, evolve and take on the Leviathan.", 57, 288, ui_type::body, muted);
     DrawLineEx({56, 537}, {904, 537}, 1, Fade(muted, .28F));
     eyebrow(font, "M  /  AUDIO", 56, 552);
-    font.text(audio_status, 180, 550, 15, violet);
+    font.text(audio_status, 180, 550, ui_type::small, violet);
 }
 
 void draw_guide(const UiFont& font, float time) {
@@ -85,8 +85,8 @@ void draw_guide(const UiFont& font, float time) {
         const auto card = cards[i];
         draw_panel(card, interface_panel, ui_palette::edge, ui_metrics::radius_card);
         eyebrow(font, TextFormat("0%zu", i + 1), card.x + 18, card.y + 15, violet);
-        font.text(titles[i], card.x + 18, card.y + 92, 24);
-        font.text(notes[i], card.x + 18, card.y + 128, 16, muted);
+        font.text(titles[i], card.x + 18, card.y + 92, ui_type::heading);
+        font.text(notes[i], card.x + 18, card.y + 128, ui_type::body, muted);
     }
     for (int i = 0; i < 3; ++i) {
         specimen(Species::player, 167 + 25 * i, 174 + (i % 2) * 18, 10, time, green);
@@ -132,10 +132,10 @@ void draw_credits(const UiFont& font) {
         for (std::size_t i = 0; i < items.size(); ++i) {
             const float y = 164 + 32 * i;
             const char* license = music && i == 1 ? "CC BY 4.0" : "CC0";
-            font.text(items[i].title, x + 17, y - 2, 15);
-            font.text(items[i].source, x + 17, y + 12, 11, muted);
-            font.text(items[i].author, x + 235, y + 2, 13, muted);
-            font.text(license, x + 398 - font.width(license, 12), y + 2, 12, muted);
+            font.text(items[i].title, x + 17, y - 4, ui_type::body);
+            font.text(items[i].source, x + 17, y + 12, ui_type::caption, muted);
+            font.text(items[i].author, x + 235, y + 1, ui_type::small, muted);
+            font.text(license, x + 398 - font.width(license, ui_type::caption), y + 2, ui_type::caption, muted);
             DrawLineEx({x + 17, y + 26}, {x + 397, y + 26}, 1, Fade(muted, .16F));
         }
     };
@@ -143,13 +143,13 @@ void draw_credits(const UiFont& font) {
     column(effect_credits, "SOUND EFFECTS", 490, false);
     draw_panel({56, 320, 414, 116}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
     eyebrow(font, "TYPEFACE", 73, 336, violet);
-    font.text("Inter", 73, 361, 24);
-    font.text("The Inter Project Authors  /  SIL OFL 1.1", 73, 391, 15, muted);
-    font.text("Google Fonts", 73, 410, 11, muted);
+    font.text("Inter", 73, 361, ui_type::heading);
+    font.text("The Inter Project Authors  /  SIL OFL 1.1", 73, 391, ui_type::small, muted);
+    font.text("Google Fonts", 73, 411, ui_type::caption, muted);
     draw_panel({56, 450, 848, 79}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
-    font.text("\"Dark Fog\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons:", 73, 464, 16);
-    font.text("By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/", 73, 489, 16, muted);
-    font.text("Source links and full asset references: docs/REFERENCES.md", 56, 549, 14, muted);
+    font.text("\"Dark Fog\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons:", 73, 464, ui_type::body);
+    font.text("By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/", 73, 489, ui_type::body, muted);
+    font.text("Source links and full asset references: docs/REFERENCES.md", 56, 549, ui_type::small, muted);
 }
 
 void draw_atlas(const UiFont& font, float time) {
@@ -163,10 +163,10 @@ void draw_atlas(const UiFont& font, float time) {
             const auto kind = static_cast<Species>(1 + col + row * 4);
             draw_panel({x, y + 20, 205, 103}, interface_panel, ui_palette::edge, ui_metrics::radius_card);
             specimen(kind, x + 105, y + 56, 22 + col * 1.7F, time, tint);
-            font.text(species_parameters(kind).name, x + 12, y + 95, 17);
+            font.text(species_parameters(kind).name, x + 12, y + 95, ui_type::body);
         }
     }
-    font.text("Silhouettes shown at similar scale for comparison.", 56, 550, 14, muted);
+    font.text("Silhouettes shown at similar scale for comparison.", 56, 550, ui_type::small, muted);
 }
 
 /// Draw a filled triangle regardless of the winding order of its corners.
@@ -362,6 +362,25 @@ float UiFont::width(const char* value, float size, float spacing) const {
     return MeasureTextEx(atlas(size), value, size, spacing).x;
 }
 
+Rectangle UiZones::clear(Rectangle item, float screen_height) const noexcept {
+    constexpr float gap = ui_metrics::stack_gap;
+    // Each pass can only push further in a zone's own direction, so this settles within count_ passes.
+    for (std::size_t pass = 0; pass <= count_; ++pass) {
+        bool moved = false;
+        for (std::size_t i = 0; i < count_; ++i) {
+            const auto& zone = zones_[i];
+            const bool overlap = item.x < zone.x + zone.width + gap && item.x + item.width > zone.x - gap &&
+                                 item.y < zone.y + zone.height + gap && item.y + item.height > zone.y - gap;
+            if (!overlap) continue;
+            const bool upper = zone.y + zone.height * .5F < screen_height * .5F;
+            item.y = upper ? zone.y + zone.height + gap : zone.y - gap - item.height;
+            moved = true;
+        }
+        if (!moved) break;
+    }
+    return item;
+}
+
 const Button* UiLayout::hovered(Vector2 mouse) const noexcept {
     for (std::size_t index = 0; index < count; ++index) {
         if (CheckCollisionPointRec(mouse, buttons[index].bounds)) return &buttons[index];
@@ -473,17 +492,17 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
             draw_icon(Icon::pause, {r.x + r.width * .5F, r.y + r.height * .5F}, 9,
                       highlight ? interface_text : muted);
             if (highlight) {
-                const float tip = font.width("Esc", 13) + 14;
+                const float tip = font.width("Esc", ui_type::small) + 14;
                 draw_panel({r.x + r.width + 6, r.y + 5, tip, 22}, interface_panel, ui_palette::edge,
                            ui_metrics::radius_control);
-                font.text("Esc", r.x + r.width + 13, r.y + 8, 13, muted);
+                font.text("Esc", r.x + r.width + 13, r.y + 8, ui_type::small, muted);
             }
             continue;
         }
         const Color fill = primary ? ColorLerp(green, ui_palette::text, highlight ? .25F : 0.0F)
             : highlight ? ui_palette::hover : interface_panel;
         draw_panel(r, fill, highlight || primary ? green : ui_palette::edge, ui_metrics::radius_control);
-        const float size = primary ? 19.0F : 16.0F;
+        const float size = primary ? ui_type::large : ui_type::body;
         font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,
                   r.y + (r.height - size) * .48F - 1, size, primary ? interface_ink : interface_text);
     }
@@ -516,9 +535,9 @@ float LevelBanner::pulse() const noexcept {
     return age < pulse_time ? std::sin(PI * age / pulse_time) : 0.0F;
 }
 
-void draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time) {
+Rectangle draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time) {
     const float alpha = banner.alpha();
-    if (alpha <= .01F) return;
+    if (alpha <= .01F) return {};
     struct Change { Species species; FoodRelation before, after; };
     std::array<Change, static_cast<std::size_t>(Species::count)> changes{};
     std::size_t count = 0;
@@ -531,6 +550,7 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
     }
 
     constexpr float cell_height = 40, cell_gap = 18, text_left = 44, chip = 37;
+    constexpr float name_size = ui_type::caption, level_size = ui_type::large;
     constexpr float pad = ui_metrics::panel_padding, header = 46;
     const auto word = [](FoodRelation relation) {
         return relation == FoodRelation::swallow ? "now edible" : relation == FoodRelation::swarm ? "gang up" : "danger";
@@ -538,8 +558,8 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
     // One cell width for every changed species, so rows of cells can be centred like the header.
     float cell_width = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        const float text = std::max(font.width(species_parameters(changes[i].species).name, 12),
-                                    chip + font.width(word(changes[i].after), 12));
+        const float text = std::max(font.width(species_parameters(changes[i].species).name, name_size),
+                                    chip + font.width(word(changes[i].after), name_size));
         cell_width = std::max(cell_width, text_left + text);
     }
     const std::size_t columns = std::clamp<std::size_t>(count, 1, 4);
@@ -548,10 +568,11 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
         return cells ? cell_width * static_cast<float>(cells) + cell_gap * static_cast<float>(cells - 1) : 0.0F;
     };
     const char* level = TextFormat("LEVEL %u", banner.to);
-    const float level_width = font.width(level, 22);
+    const float level_width = font.width(level, level_size);
     const auto trait = trait_for_level(banner.to);
     const float trait_width = trait
-        ? 32 + std::max(font.width(trait_name(*trait), 16), font.width(trait_summary(*trait), 12)) : 0.0F;
+        ? 32 + std::max(font.width(trait_name(*trait), ui_type::body),
+                        font.width(trait_summary(*trait), ui_type::caption)) : 0.0F;
     const float head_width = level_width + 22 + trait_width;
     const float panel_width = 2 * pad + std::max(head_width, row_width(std::min(count, columns)));
     const float height = header + cell_height * static_cast<float>(rows) + 8;
@@ -560,13 +581,13 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
     draw_panel({x, y, panel_width, height}, Fade(interface_panel, alpha), Fade(violet, .55F * alpha));
 
     const float head_x = x + (panel_width - head_width) * .5F;
-    font.text(TextFormat("LEVEL %u", banner.to), head_x, y + 12, 22, Fade(violet, alpha));
+    font.text(TextFormat("LEVEL %u", banner.to), head_x, y + 13, level_size, Fade(violet, alpha));
     if (trait) {
         const float icon_x = head_x + level_width + 22;
         DrawCircleV({icon_x + 11, y + 23}, 13, Fade(violet, .15F * alpha));
         draw_icon(trait_icon(*trait), {icon_x + 11, y + 23}, 8, Fade(violet, alpha));
-        font.text(trait_name(*trait), icon_x + 32, y + 7, 16, Fade(interface_text, alpha));
-        font.text(trait_summary(*trait), icon_x + 32, y + 26, 12, Fade(muted, alpha));
+        font.text(trait_name(*trait), icon_x + 32, y + 7, ui_type::body, Fade(interface_text, alpha));
+        font.text(trait_summary(*trait), icon_x + 32, y + 26, ui_type::caption, Fade(muted, alpha));
     }
     DrawLineEx({x + pad, y + header - 2}, {x + panel_width - pad, y + header - 2}, 1, Fade(muted, .25F * alpha));
 
@@ -579,15 +600,16 @@ void draw_level_banner(const UiFont& font, const LevelBanner& banner, float widt
         const Color now = relation_color(change.after);
         DrawCircleV({cx + 18, cy + 20}, 18, Fade(now, .13F * alpha));
         specimen(change.species, cx + 18, cy + 20, 10, time, now, FoodRelation::swallow, alpha);
-        font.text(species_parameters(change.species).name, cx + text_left, cy + 5, 12, Fade(interface_text, alpha));
+        font.text(species_parameters(change.species).name, cx + text_left, cy + 5, name_size, Fade(interface_text, alpha));
         // Chip: old colour -> new colour, then the new rule in words.
         DrawCircleV({cx + 48, cy + 28}, 4, Fade(relation_color(change.before), alpha));
         DrawLineEx({cx + 55, cy + 28}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
         DrawLineEx({cx + 61, cy + 25}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
         DrawLineEx({cx + 61, cy + 31}, {cx + 64, cy + 28}, 1.4F, Fade(muted, alpha));
         DrawCircleV({cx + 72, cy + 28}, 5, Fade(now, alpha));
-        font.text(word(change.after), cx + text_left + chip, cy + 22, 12, Fade(now, alpha));
+        font.text(word(change.after), cx + text_left + chip, cy + 22, name_size, Fade(now, alpha));
     }
+    return {x, y, panel_width, height};
 }
 
 }  // namespace abyss
