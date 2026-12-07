@@ -785,11 +785,6 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                               Paint::flat);
             }
             if (player) {
-                // A soft contact shadow below each member separates it from the fish underneath.
-                Agent shadow = fish;
-                shadow.position = fish.position + Vec2{fish.size() * .05F, fish.size() * .12F};
-                draw_creature(shadow, state.time, Color{3, 9, 15, 255}, opacity * .22F, scale * 1.04F, false, 0,
-                              Paint::flat);
                 // A dark rim keeps packed school members readable as individuals.
                 draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .5F, scale * 1.05F, false, 0,
                               Paint::flat);
@@ -798,17 +793,22 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             const float recolor = player ? (run.frenzied() ? .45F : in_kelp ? .30F : 0.0F)
                                 : edible ? .50F * body_cue
                                 : fish.motion == Motion::hunting_player ? .55F * hunt_cue : 0.0F;
-            // Dense schools: slightly desaturated, members covered by others sit darker (they are "behind"),
-            // plus a small step by id, so overlapping bodies read as depth rather than stickers.
+            // Dense schools: members covered by others sit lower in value (they are "behind"), mixed toward a deep
+            // green rather than grey so the hue survives the depth grade, plus a small brightness step by id.
             float body_shade = shade;
+            float body_recolor = recolor;
             if (player) {
                 const float dense = smooth(6, 16, static_cast<float>(run.population()));
-                body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .04F * (.5F + .5F * dense) +
-                                            .15F * school_cover(school, fish), 0.0F, 1.0F);
-                const unsigned char grey = static_cast<unsigned char>((tint.r + tint.g + tint.b) / 3);
-                tint = ColorLerp(tint, Color{grey, grey, grey, tint.a}, .10F * dense);
+                body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .04F * (.5F + .5F * dense),
+                                        0.0F, 1.0F);
+                // Frenzy and kelp already recolour the school; their tint wins.
+                if (recolor <= 0) {
+                    constexpr Color behind{6, 104, 66, 255};
+                    tint = behind;
+                    body_recolor = .36F * school_cover(school, fish);
+                }
             }
-            draw_creature(fish, state.time, tint, opacity, scale, false, body_shade, Paint::natural, recolor);
+            draw_creature(fish, state.time, tint, opacity, scale, false, body_shade, Paint::natural, body_recolor);
             // White-hot bite flash (~0.08 s): a flat additive-looking copy so traced art cannot hide it.
             for (const auto& flash : state.flashes) {
                 if (flash.id != fish.id) continue;
