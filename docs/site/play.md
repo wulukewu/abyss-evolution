@@ -27,7 +27,7 @@ water toward it and slides along walls instead of pressing on them. When it glow
 shakes the screen, sprint out of its lunge path; when a lunge misses, it is open to a counterattack.
 
 Winning shows a two-column card: the result and buttons on the left, and your school with its numbers
-(size, level, body size, kills, losses, peak school, time and chosen traits) on the right. Press
+(size, level, body size, kills, losses, peak school, time and traits gained) on the right. Press
 **Continue** or **Enter** to keep exploring. The run ends only when the whole school is gone.
 
 ## Settings
@@ -50,8 +50,7 @@ only override the current run.
 | Move the mouse | Steer the school. The status row at the top of the screen never captures the mouse. |
 | Hold **left click** or **Space** | Sprint. Once stamina runs out, release both and press again to sprint. |
 | Hold **right click**, or toggle with **Tab** | Spread out. A wider school finds more food but draws the attention of hunting packs. |
-| Click a card or press **1** / **2** / **3** | Choose a trait when you level up. |
-| **Esc** or the pause button (top left) | Pause or resume. The pause menu shows the run (school, stats, traits, next goal) and the settings; **Tab** switches page. |
+| **Esc** or the pause button (top left) | Pause or resume. The pause menu shows the run (school, stats, traits, food chain, next goal) and the settings; **Tab** switches page. |
 | **R** | Restart after extinction. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
 | **Q** or the window close button | Quit. |
@@ -106,18 +105,23 @@ Size decides what your school can eat. Each creature is marked relative to the s
 </div>
 \endhtmlonly
 
-Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
-silhouettes of the newly edible species and of those that are still too big, and offer one stackable trait.
-Each card shows the value before and after the pick, and a gold **Suggested** tag marks the plainest choice
-for your school's current situation.
+## Levels and the food chain
 
-| Trait | What it helps with | Effect per pick |
-|---|---|---|
-| Faster Swimming | Escape lunges and chase down prey | Speed +12% |
-| More Fish | New fish are born sooner | Breeding bar fills 25% faster |
-| Wider View | See farther; more light in the deep | View +20% |
-| Sharper Teeth | Gang up on big fish and the Leviathan | Bites on bigger fish +30% |
-| Longer Frenzy | More Frenzy time, more stamina | Frenzy +1.5 s, meals restore 25% more stamina |
+Each level makes the whole school bigger, so the food chain shifts in your favour. The game never stops to
+level up. A **food chain banner** at the bottom of the screen shows for about 3.5 seconds with the new level,
+the trait gained and every species whose colour changed: green (swallow), gold (gang up) or red (danger). The
+pause menu lists all species in the same three groups.
+
+Each level adds one fixed trait automatically:
+
+| Level | Trait | What it helps with | Effect |
+|---|---|---|---|
+| 2 | Faster Swimming | Escape lunges and chase down prey | Speed +12% |
+| 3 | More Fish | New fish are born sooner | Breeding bar fills 25% faster |
+| 4 | Wider View | See farther; more light in the deep | View +20% |
+| 5 | Sharper Teeth | Gang up on big fish and the Leviathan | Bites on bigger fish +30% |
+| 6 | Longer Frenzy | More Frenzy time, more stamina | Frenzy +1.5 s, meals restore 25% more stamina |
+| 7 | Sharper Teeth | Stacks with level 5 | Bites on bigger fish +30% again |
 
 From level 6, an arrow with the distance points toward the Leviathan whenever it is off screen.
 
@@ -164,7 +168,7 @@ keys become available. They do nothing in a normal run.
 |---|---|
 | **F2** | Open the scene picker. Click a scene or press **1**–**6**: opening, Twilight swarm, about to level up, Leviathan battle, extinction, status effects. **F2** or **Esc** closes it. |
 | **F4** | Cycle the backend Brute, Grid, Parallel live. An overlay shows the backend, worker count, total fish, average and latest tick time, and FPS. |
-| **F5** | Fill the growth bar and open the level-up cards. |
+| **F5** | Fill the growth bar: the school levels up at once and the food chain banner shows. |
 | **F6** | Add up to five fish (up to the current school capacity). |
 | **F7** | Jump to the next zone: Sunlight, Twilight, Midnight, then back to Sunlight. |
 
