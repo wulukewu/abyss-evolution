@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <limits>
 #include <optional>
+#include <vector>
 
 namespace abyss {
 namespace {
@@ -618,11 +619,31 @@ Vector2 lure_glow_position(const Agent& fish, float time) {
     return {lure.x, lure.y};
 }
 
+/// How much of a school member is covered by members drawn after it (they sit on top): 0 free, 1 buried.
+/// `school` holds the members in draw order. Continuous in distance, so the depth shade never pops.
+float school_cover(std::span<const Agent* const> school, const Agent& fish) {
+    float cover = 0;
+    bool above = false;
+    const float reach = fish.size() * 2.2F;
+    for (const auto* other : school) {
+        if (other == &fish) { above = true; continue; }
+        if (!above) continue;
+        const auto gap = static_cast<float>(length_squared(other->position - fish.position));
+        if (gap < reach * reach) cover += 1 - smooth(fish.size() * .7F, reach, std::sqrt(gap));
+    }
+    return std::min(1.0F, cover / 2.5F);
+}
+
 void draw_agents(const UiFont& font, const Simulation& run, const ViewState& state, Rectangle view,
                  const WaterLight& light, bool in_kelp, Threats& threats, bool& pursued) {
     // Reject the vast majority of the ocean before geometry and relationship work.
     const float margin = species_parameters(Species::leviathan).size * 3 + 4;
     const Rectangle nearby{view.x - margin, view.y - margin, view.width + 2 * margin, view.height + 2 * margin};
+    std::vector<const Agent*> school;
+    school.reserve(run.population());
+    for (const auto& fish : run.world().agents) {
+        if (fish.player()) school.push_back(&fish);
+    }
     // Two passes: everything else first, then the school on top so it is never buried.
     for (int layer = 0; layer < 2; ++layer)
     for (const auto& fish : run.world().agents) {
@@ -751,6 +772,11 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                               Paint::flat);
             }
             if (player) {
+                // A soft contact shadow below each member separates it from the fish underneath.
+                Agent shadow = fish;
+                shadow.position = fish.position + Vec2{fish.size() * .08F, fish.size() * .20F};
+                draw_creature(shadow, state.time, Color{3, 9, 15, 255}, opacity * .22F, scale * 1.04F, false, 0,
+                              Paint::flat);
                 // A dark rim keeps packed school members readable as individuals.
                 draw_creature(fish, state.time, Color{6, 14, 22, 255}, opacity * .5F, scale * 1.05F, false, 0,
                               Paint::flat);
@@ -759,12 +785,13 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             const float recolor = player ? (run.frenzied() ? .45F : in_kelp ? .30F : 0.0F)
                                 : edible ? .50F * body_cue
                                 : fish.motion == Motion::hunting_player ? .55F * hunt_cue : 0.0F;
-            // Dense schools: slightly desaturated, and each fish sits in one of three brightness steps
-            // (deterministic by id) so overlapping bodies read as depth rather than stickers.
+            // Dense schools: slightly desaturated, members covered by others sit darker (they are "behind"),
+            // plus a small step by id, so overlapping bodies read as depth rather than stickers.
             float body_shade = shade;
             if (player) {
                 const float dense = smooth(6, 16, static_cast<float>(run.population()));
-                body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .07F * (.5F + .5F * dense), 0.0F, 1.0F);
+                body_shade = std::clamp(shade + (static_cast<float>(fish.id % 3) - 1) * .04F * (.5F + .5F * dense) +
+                                            .15F * school_cover(school, fish), 0.0F, 1.0F);
                 const unsigned char grey = static_cast<unsigned char>((tint.r + tint.g + tint.b) / 3);
                 tint = ColorLerp(tint, Color{grey, grey, grey, tint.a}, .10F * dense);
             }
