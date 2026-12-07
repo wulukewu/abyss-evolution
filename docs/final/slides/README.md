@@ -8,6 +8,6 @@ docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
   'node build_slides.js && soffice --headless --convert-to pdf abyss-evolution-slides.pptx'
 ```
 
-The images in `img/` are crops of 1480x900 Linux captures of the current game (`leviathan.png`, `sunlight.png`, `twilight-swarm.png`); the raw captures are not committed. `crop_images.py <capture directory>` reproduces the crops, which remove the top HUD together with the developer panel and the clipped bottom banner, and bake in the title shade and frame corners. All diagrams and the bar chart are native, editable objects.
+The images in `img/` are crops of 1480x900 Linux captures of the current game (`leviathan.png`, `sunlight.png`, `twilight-swarm.png`); the raw captures are not committed. `crop_images.py <capture directory>` reproduces the crops, which remove the top HUD together with the developer panel and the clipped bottom banner, and bake in the title shade and frame corners. All diagrams, including the bar chart and its 60 Hz budget line, are native, editable shapes.
 
 Calibri renders as Carlito (same metrics) and Consolas as DejaVu Sans Mono (wider) under LibreOffice, so check line breaks once more in PowerPoint before presenting. Performance numbers come from `docs/PERFORMANCE.md` (shared Linux VM, not the demo machine).
