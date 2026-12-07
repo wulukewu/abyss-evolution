@@ -20,6 +20,17 @@ constexpr Rectangle back_button{760, 32, 144, 37};
 constexpr Rectangle pause_button{12, 8, 36, 32};
 constexpr std::array zone_colors{Color{112, 200, 196, 255}, Color{128, 164, 214, 255}, violet};
 
+}  // namespace
+
+void specimen(Species species, float x, float y, float size, float time, Color tint, FoodRelation relation,
+              float opacity) {
+    const Agent sample{static_cast<AgentId>(species) + 17, species, {x, y}, {72, 0}, size};
+    draw_relation(sample, relation, time, opacity);
+    draw_creature(sample, time, tint, opacity);
+}
+
+namespace {
+
 void eyebrow(const UiFont& font, const char* value, float x, float y, Color tint = muted) {
     font.text(value, x, y, 12, tint, 1.55F);
 }
@@ -28,13 +39,6 @@ void field_header(const UiFont& font, const char* section, const char* title) {
     eyebrow(font, section, 56, 34, green);
     font.text(title, 53, 51, 39);
     DrawLineEx({56, 105}, {904, 105}, 1, Fade(muted, .30F));
-}
-
-void specimen(Species species, float x, float y, float size, float time, Color tint,
-              FoodRelation relation = FoodRelation::swallow) {
-    const Agent sample{static_cast<AgentId>(species) + 17, species, {x, y}, {72, 0}, size};
-    draw_relation(sample, relation, time);
-    draw_creature(sample, time, tint);
 }
 
 void draw_title(const UiFont& font, float time, const char* audio_status) {
@@ -182,9 +186,8 @@ Icon trait_icon(Upgrade trait) {
     return Icon::speed;
 }
 
-/// Plain-language card text per trait: a name that says what changes and a line that says when
-/// it helps. The multipliers mirror Simulation::choose_upgrade (src/evolution.cpp); keep them in
-/// sync when balance changes.
+/// Plain-language text per trait: a name that says what changes and a line that says when it helps.
+/// The effects mirror Simulation::update_evolution (src/evolution.cpp).
 struct TraitText { const char* name; const char* helps; };
 constexpr std::array trait_text{
     TraitText{"Faster Swimming", "Escape lunges and chase down prey"},
@@ -194,46 +197,17 @@ constexpr std::array trait_text{
     TraitText{"Longer Frenzy", "More Frenzy time, more stamina"},
 };
 
-/// "Now -> after" line for a trait card, from the school's current stacked effects.
-std::array<char, 40> trait_effect(Upgrade upgrade, const EvolutionEffects& now) {
-    std::array<char, 40> text{};
-    const auto percent = [&](const char* label, float value, float factor) {
-        std::snprintf(text.data(), text.size(), "%s %.0f%% -> %.0f%%", label, value * 100, value * factor * 100);
-    };
-    switch (upgrade) {
-    case Upgrade::swift_fins: percent("Speed", now.speed, 1.12F); break;
-    case Upgrade::fertile: percent("Births", now.breeding_gain, 1.25F); break;
-    case Upgrade::glow_eyes: percent("View", now.perception, 1.20F); break;
-    case Upgrade::tight_school: percent("Bite on big", now.counter_damage, 1.30F); break;
-    case Upgrade::burst: {
-        const float seconds = static_cast<float>(Simulation::frenzy_duration + now.frenzy_bonus) / 60.0F;
-        std::snprintf(text.data(), text.size(), "Frenzy %.1f s -> %.1f s", seconds, seconds + 1.5F);
-        break;
-    }
-    }
-    return text;
-}
-
-/// The one offered trait that best fits the moment, by simple readable rules: a thin school wants
-/// more fish, the endgame wants sharper teeth, the dark deep wants a wider view, otherwise speed.
-std::optional<Upgrade> suggested_trait(const Simulation& simulation, std::span<const Upgrade> offers) {
-    const auto offered = [&](Upgrade upgrade) { return std::ranges::find(offers, upgrade) != offers.end(); };
-    const auto zone = zone_at(simulation.world().depth_at(simulation.school_center()));
-    std::array<std::optional<Upgrade>, 4> rules{};
-    if (simulation.population() * 2 < simulation.school_capacity()) rules[0] = Upgrade::fertile;
-    if (simulation.level() + 1 >= Simulation::max_level) rules[1] = Upgrade::tight_school;
-    if (zone == Zone::midnight) rules[2] = Upgrade::glow_eyes;
-    rules[3] = Upgrade::swift_fins;
-    for (const auto rule : rules) {
-        if (rule && offered(*rule)) return rule;
-    }
-    return std::nullopt;
+/// Colour of a food relation, matching the rings and rims in the world.
+Color relation_color(FoodRelation relation) {
+    return relation == FoodRelation::swallow ? ui_palette::mint
+        : relation == FoodRelation::swarm ? ui_palette::gold : ui_palette::ember;
 }
 
 }  // namespace
 
 const char* trait_name(Upgrade trait) noexcept { return trait_text[static_cast<std::size_t>(trait)].name; }
 Icon trait_pictogram(Upgrade trait) noexcept { return trait_icon(trait); }
+const char* trait_summary(Upgrade trait) noexcept { return trait_text[static_cast<std::size_t>(trait)].helps; }
 
 std::array<char, 40> trait_total(Upgrade trait, const EvolutionEffects& now) {
     std::array<char, 40> text{};
@@ -398,11 +372,10 @@ bool is_front_page(Menu menu) noexcept {
     return menu == Menu::title || menu == Menu::guide || menu == Menu::credits || menu == Menu::atlas;
 }
 
-UiLayout layout(Menu menu, const Simulation& simulation) {
+UiLayout layout(Menu menu, const Simulation&) {
     UiLayout result;
-    const auto add = [&](Rectangle rect, UiAction action, const char* label,
-                         std::optional<Upgrade> upgrade = std::nullopt) {
-        result.buttons[result.count++] = {rect, action, label, upgrade};
+    const auto add = [&](Rectangle rect, UiAction action, const char* label) {
+        result.buttons[result.count++] = {rect, action, label};
     };
     switch (menu) {
     case Menu::title:
@@ -423,20 +396,6 @@ UiLayout layout(Menu menu, const Simulation& simulation) {
     case Menu::playing:
         add(pause_button, UiAction::pause, "Pause");
         break;
-    case Menu::evolving: break;
-    case Menu::evolution: {
-        constexpr std::array choices{UiAction::choice1, UiAction::choice2, UiAction::choice3};
-        const auto offers = simulation.evolution_options();
-        const auto suggestion = suggested_trait(simulation, offers);
-        for (std::size_t index = 0; index < offers.size(); ++index) {
-            add({96.0F + static_cast<float>(index) * 261.0F, 394, 246, 116}, choices[index],
-                trait_text[static_cast<std::size_t>(offers[index])].name, offers[index]);
-            auto& card = result.buttons[result.count - 1];
-            card.effect = trait_effect(offers[index], simulation.effects());
-            card.suggested = suggestion == offers[index];
-        }
-        break;
-    }
     case Menu::paused:
         add({84, 132, 190, 42}, UiAction::resume, "Resume");
         add({84, 184, 190, 38}, UiAction::restart, "Restart");
@@ -501,26 +460,9 @@ void draw_buttons(const UiFont& font, const UiLayout& controls, Vector2 mouse) {
         const Color fill = primary ? ColorLerp(green, ui_palette::text, highlight ? .25F : 0.0F)
             : highlight ? ui_palette::hover : interface_panel;
         draw_panel(r, fill, highlight || primary ? green : ui_palette::edge);
-        if (button.upgrade) {
-            const auto& text = trait_text[static_cast<std::size_t>(*button.upgrade)];
-            DrawCircleV({r.x + 37, r.y + 36}, 25, Fade(violet, .13F));
-            draw_icon(trait_icon(*button.upgrade), {r.x + 37, r.y + 36}, 15, violet);
-            if (button.suggested) {
-                // A gold "Suggested" tag: the plainest pick for the school's current situation.
-                const float tag = font.width("Suggested", 12) + 14;
-                draw_panel({r.x + r.width - tag - 8, r.y - 11, tag, 20}, interface_panel, ui_palette::gold);
-                font.text("Suggested", r.x + r.width - tag - 1, r.y - 8, 12, ui_palette::gold);
-            }
-            eyebrow(font, TextFormat("%zu", i + 1), r.x + r.width - 22, r.y + 14, violet);
-            font.text(button.title, r.x + 74, r.y + 13, 19);
-            font.text(button.effect.data(), r.x + 74, r.y + 40, 16, green);
-            DrawLineEx({r.x + 15, r.y + 72}, {r.x + r.width - 15, r.y + 72}, 1, Fade(muted, .25F));
-            font.text(text.helps, r.x + 15, r.y + 82, 15, muted);
-        } else {
-            const float size = primary ? 19.0F : 16.0F;
-            font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,
-                      r.y + (r.height - size) * .48F - 1, size, primary ? interface_ink : interface_text);
-        }
+        const float size = primary ? 19.0F : 16.0F;
+        font.text(button.title, r.x + (r.width - font.width(button.title, size)) / 2,
+                  r.y + (r.height - size) * .48F - 1, size, primary ? interface_ink : interface_text);
     }
 }
 
@@ -542,35 +484,74 @@ void draw_front_page(const UiFont& font, Menu menu, float time, const char* audi
     }
 }
 
-void draw_evolution(const UiFont& font, const Simulation& run) {
-    draw_panel({71, 51, 818, 507});
-    eyebrow(font, "SCHOOL EVOLUTION", 96, 68, green);
-    font.text(TextFormat("Level %u", run.level()), 93, 87, 57);
-    font.text("Your whole school grew.", 96, 147, 18, muted);
+float LevelBanner::alpha() const noexcept {
+    if (!active()) return 0;
+    return std::clamp(std::min(age / .25F, (duration - age) / .6F), 0.0F, 1.0F);
+}
 
-    const auto list = [&](const char* label, Color color, float y, unsigned limit, auto matches) {
-        draw_panel({96, y, 768, 65}, ui_palette::inset);
-        font.text(label, 111, y + 21, 16, color);
-        unsigned icon = 0;
-        for (unsigned i = 1; i < static_cast<unsigned>(Species::count) && icon < limit; ++i) {
-            const auto species = static_cast<Species>(i);
-            if (!matches(species)) continue;
-            const float x = 308 + 79 * icon++;
-            DrawCircleV({x, y + 24}, 20, Fade(color, .085F));
-            specimen(species, x + 3, y + 24, 11, 0, color);
-            const auto name = species_parameters(species).name;
-            font.text(name, x - font.width(name, 10) / 2, y + 46, 10, muted);
-        }
-        if (icon == 0) font.text("None", 290, y + 22, 16, muted);
-    };
-    list("Now you can eat:", green, 184, 7, [&](Species species) { return run.newly_edible(species); });
-    const auto current = static_cast<unsigned>(zone_at(run.world().depth_at(run.school_center())));
-    list("Still dangerous:", ui_palette::ember, 261, 4, [&](Species species) {
-        const auto habitat = static_cast<unsigned>(species_parameters(species).habitat);
-        return habitat >= current && habitat <= current + 1 && run.relation_to(species) == FoodRelation::danger;
-    });
-    eyebrow(font, "CHOOSE A TRAIT", 96, 366, violet);
-    font.text("Click or press 1 / 2 / 3", 702, 363, 14, muted);
+float LevelBanner::pulse() const noexcept {
+    return age < pulse_time ? std::sin(PI * age / pulse_time) : 0.0F;
+}
+
+void draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time) {
+    const float alpha = banner.alpha();
+    if (alpha <= .01F) return;
+    struct Change { Species species; FoodRelation before, after; };
+    std::array<Change, static_cast<std::size_t>(Species::count)> changes{};
+    std::size_t count = 0;
+    for (unsigned i = 1; i < static_cast<unsigned>(Species::count); ++i) {
+        const auto species = static_cast<Species>(i);
+        const float size = species_parameters(species).size;
+        const auto before = food_relation(school_body_size(banner.from), size);
+        const auto after = food_relation(school_body_size(banner.to), size);
+        if (before != after) changes[count++] = {species, before, after};
+    }
+
+    constexpr float cell_width = 158, cell_height = 40, pad = 14, header = 46;
+    const std::size_t columns = std::clamp<std::size_t>(count, 1, 4);
+    const std::size_t rows = (count + columns - 1) / columns;
+    const char* level = TextFormat("LEVEL %u", banner.to);
+    const float level_width = font.width(level, 22);
+    const auto trait = trait_for_level(banner.to);
+    const float trait_width = trait
+        ? 32 + std::max(font.width(trait_name(*trait), 16), font.width(trait_summary(*trait), 12)) : 0.0F;
+    const float panel_width = std::max(2 * pad + level_width + 22 + trait_width,
+                                       2 * pad + cell_width * static_cast<float>(columns));
+    const float height = header + cell_height * static_cast<float>(rows) + 8;
+    const float x = (width - panel_width) * .5F;
+    const float y = bottom - height + (1 - alpha) * 8;
+    draw_panel({x, y, panel_width, height}, Fade(interface_panel, alpha), Fade(violet, .55F * alpha));
+
+    const float head_x = x + (panel_width - (level_width + 22 + trait_width)) * .5F;
+    font.text(TextFormat("LEVEL %u", banner.to), head_x, y + 12, 22, Fade(violet, alpha));
+    if (trait) {
+        const float icon_x = head_x + level_width + 22;
+        DrawCircleV({icon_x + 11, y + 23}, 13, Fade(violet, .15F * alpha));
+        draw_icon(trait_icon(*trait), {icon_x + 11, y + 23}, 8, Fade(violet, alpha));
+        font.text(trait_name(*trait), icon_x + 32, y + 7, 16, Fade(interface_text, alpha));
+        font.text(trait_summary(*trait), icon_x + 32, y + 26, 12, Fade(muted, alpha));
+    }
+    DrawLineEx({x + pad, y + header - 2}, {x + panel_width - pad, y + header - 2}, 1, Fade(muted, .25F * alpha));
+
+    const float left = x + (panel_width - cell_width * static_cast<float>(columns)) * .5F;
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& change = changes[i];
+        const float cx = left + cell_width * static_cast<float>(i % columns);
+        const float cy = y + header + cell_height * static_cast<float>(i / columns);
+        const Color now = relation_color(change.after);
+        DrawCircleV({cx + 24, cy + 20}, 18, Fade(now, .13F * alpha));
+        specimen(change.species, cx + 24, cy + 20, 10, time, now, FoodRelation::swallow, alpha);
+        font.text(species_parameters(change.species).name, cx + 50, cy + 5, 12, Fade(interface_text, alpha));
+        // Chip: old colour -> new colour, then the new rule in words.
+        DrawCircleV({cx + 54, cy + 28}, 4, Fade(relation_color(change.before), alpha));
+        DrawLineEx({cx + 61, cy + 28}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawLineEx({cx + 67, cy + 25}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawLineEx({cx + 67, cy + 31}, {cx + 70, cy + 28}, 1.4F, Fade(muted, alpha));
+        DrawCircleV({cx + 78, cy + 28}, 5, Fade(now, alpha));
+        const char* word = change.after == FoodRelation::swallow ? "now edible"
+            : change.after == FoodRelation::swarm ? "gang up" : "danger";
+        font.text(word, cx + 87, cy + 22, 12, Fade(now, alpha));
+    }
 }
 
 }  // namespace abyss

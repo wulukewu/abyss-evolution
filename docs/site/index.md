@@ -20,7 +20,7 @@ Abyss: Evolution {#mainpage}
 
 You steer the leader of a small school of fish with the mouse. The rest of the school follows on its own:
 it keeps formation, forages, bites prey that is too big for one fish, and scatters from predators. Eat to
-breed new members and gain levels, pick a trait at every level, and dive from the bright Sunlight Zone to
+breed new members and gain levels, gain a new trait at every level, and dive from the bright Sunlight Zone to
 the dark seafloor of the Midnight Zone, where the Leviathan waits.
 
 Behind the game is a deterministic simulation core written from scratch. Every creature is an agent that

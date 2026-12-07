@@ -138,11 +138,6 @@ int main(int argc, char** argv) try {
         std::vector<double> elapsed;
         elapsed.reserve(ticks);
         for (unsigned i = 0; i < warm + ticks; ++i) {
-            while (!simulation.evolution_options().empty()) {
-                if (!simulation.choose_upgrade(simulation.evolution_options().front())) {
-                    throw std::runtime_error("Upgrade rejected");
-                }
-            }
             if (i < warm) {
                 simulation.step(inputs[i]);
             } else {

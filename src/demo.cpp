@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <limits>
-#include <stdexcept>
 
 namespace abyss {
 
@@ -88,10 +87,7 @@ Simulation DemoRun::create(DemoScene scene, std::uint32_t seed, Execution execut
     const unsigned level = scene == DemoScene::twilight ? 3 : Simulation::max_level;
     while (run.level() < level) {
         grant_growth(run);
-        const bool selected = run.choose_upgrade(run.evolution_options().front());
-        if (!selected) throw std::logic_error("Missing demo upgrade");
     }
-    run.statistics_.upgrades.clear();
     const bool twilight = scene == DemoScene::twilight;
     const Vec2 lair = basin_lair(run.world_, species_parameters(Species::leviathan).preferred_depth);
     const Vec2 center = twilight ? Vec2{9800, 7700} : lair - Vec2{205, 0};
@@ -113,7 +109,7 @@ Simulation DemoRun::create(DemoScene scene, std::uint32_t seed, Execution execut
 }
 
 void DemoRun::grant_growth(Simulation& run) {
-    if (run.choosing_ || run.game_over()) return;
+    if (run.game_over()) return;
     run.growth_ = run.growth_needed();
     run.update_evolution();
 }

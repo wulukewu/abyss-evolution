@@ -11,8 +11,10 @@ constexpr std::array sizes{14.0F, 19.0F, 26.0F, 35.0F, 47.0F, 63.0F, 82.0F};
 // sustained by hunting and the funnel toward the abyss all speed play up; the first two levels
 // keep the accepted opening.
 constexpr std::array growth_goals{260.0F, 1300.0F, 2700.0F, 3525.0F, 3600.0F, 5175.0F};
-constexpr std::array upgrades{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
-                             Upgrade::tight_school, Upgrade::burst};
+// Fixed trait for reaching levels 2..7 (owner decision 2026-12-07, docs/PHASE_7.md).
+constexpr std::array level_traits{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
+                                  Upgrade::tight_school, Upgrade::burst, Upgrade::tight_school};
+static_assert(sizes.size() == Simulation::max_level && level_traits.size() == Simulation::max_level - 1);
 constexpr std::array descriptions{
     UpgradeInfo{"Swift Fins", "Your school swims 12% faster."},
     UpgradeInfo{"Fertile", "Fill the breeding bar 25% faster."},
@@ -25,6 +27,15 @@ constexpr std::array descriptions{
 
 const UpgradeInfo& upgrade_info(Upgrade upgrade) noexcept {
     return descriptions[static_cast<std::size_t>(upgrade)];
+}
+
+float school_body_size(unsigned level) noexcept {
+    return sizes[std::clamp(level, 1u, Simulation::max_level) - 1];
+}
+
+std::optional<Upgrade> trait_for_level(unsigned level) noexcept {
+    if (level < 2 || level > Simulation::max_level) return std::nullopt;
+    return level_traits[level - 2];
 }
 
 float Simulation::growth_needed() const noexcept {
@@ -86,28 +97,9 @@ void Simulation::update_evolution() {
         if (fish.player()) fish.body_size = body_size_;
     }
     if (level_ == max_level) growth_ = 0;
-    auto remaining = upgrades;
-    for (std::size_t i = 0; i < offer_.size(); ++i) {
-        // Sample without replacement with a reproducible bounded draw.
-        const auto span = static_cast<std::uint32_t>(remaining.size() - i);
-        const auto threshold = (std::uint32_t{0} - span) % span;
-        std::uint32_t value;
-        do { value = static_cast<std::uint32_t>(random_()); } while (value < threshold);
-        std::swap(remaining[i], remaining[i + (value % span)]);
-        offer_[i] = remaining[i];
-    }
-    choosing_ = true;
-    progress_.record(Milestone::first_evolution);
-}
-
-std::span<const Upgrade> Simulation::evolution_options() const noexcept {
-    return choosing_ ? std::span<const Upgrade>(offer_) : std::span<const Upgrade>{};
-}
-
-bool Simulation::choose_upgrade(Upgrade upgrade) {
-    if (!choosing_ || std::ranges::find(offer_, upgrade) == offer_.end()) return false;
-    statistics_.upgrades.push_back(upgrade);
-    switch (upgrade) {
+    const auto trait = level_traits[level_ - 2];
+    statistics_.upgrades.push_back(trait);
+    switch (trait) {
         case Upgrade::swift_fins: effects_.speed *= 1.12F; break;
         case Upgrade::fertile: effects_.breeding_gain *= 1.25F; break;
         case Upgrade::glow_eyes: effects_.perception *= 1.20F; break;
@@ -117,9 +109,7 @@ bool Simulation::choose_upgrade(Upgrade upgrade) {
             effects_.feed_gain *= 1.25F;
             break;
     }
-    choosing_ = false;
-    update_evolution();
-    return true;
+    progress_.record(Milestone::first_evolution);
 }
 
 }  // namespace abyss

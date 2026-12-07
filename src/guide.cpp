@@ -17,7 +17,7 @@ constexpr Text texts[] = {
     {"Move the mouse to lead your school", "The school follows the cursor"},
     {"Eat plankton and smaller fish", "Green rim means edible; gold means gang up"},
     {"Red-rimmed predators are bigger than you", "Hold Left Mouse or Space to sprint away"},
-    {"Fill the bar to grow", "Each level lets you choose a trait"},
+    {"Fill the bar to grow", "Each level makes you bigger and adds a trait"},
     {"Dive deeper to find bigger prey", "Swim down; the water grows darker"},
     {"", ""},   // Twilight intro: text comes from the zone table.
     {"", ""},   // Midnight intro.
@@ -65,7 +65,6 @@ void Guide::update(const Simulation& run, float seconds, bool playing) {
     const auto center = run.school_center();
     if (length_squared(center - start_) > 160.0 * 160.0) moved_ = true;
     if (run.growth() > growth_ || run.breeding() > breeding_ || run.level() > level_) ate_ = true;
-    const bool leveled = run.level() > level_;
     growth_ = run.growth();
     breeding_ = run.breeding();
     level_ = run.level();
@@ -78,7 +77,7 @@ void Guide::update(const Simulation& run, float seconds, bool playing) {
         case Id::move: done = done || moved_; break;
         case Id::eat: done = done || ate_; break;
         case Id::danger: done = done || run.sprinting(); break;
-        case Id::grow: done = done || leveled; break;
+        case Id::grow: done = done || run.level() > 1; break;
         case Id::deeper: done = done || zone != Zone::sunlight; break;
         default: break;
         }

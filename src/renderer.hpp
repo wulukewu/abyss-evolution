@@ -39,7 +39,7 @@ struct ViewState {
     Vector2 mouse{};                       ///< Cursor position in canvas coordinates for hover logic.
     std::span<const Feedback> feedback;    ///< Combat cues recorded by the feedback journal this frame.
     float time = 0;                        ///< Wall-clock seconds since launch driving ambient animation.
-    float evolution_time = 0;              ///< Seconds elapsed inside the evolving splash before cards appear.
+    LevelBanner banner;                    ///< Level-up announcement and growth pulse; never pauses the run.
     float shake = 0;                       ///< Screen-shake amplitude decaying over frames ([0, ~1]).
     float punch = 0;                       ///< Short camera punch scalar from HitFeel (render-only offset/zoom).
     std::span<const AgentFlash> flashes;   ///< Bodies drawn white-hot this frame (HitFeel), strength 0..1.
@@ -53,9 +53,6 @@ struct ViewState {
     bool fullscreen = false;               ///< Window is in borderless fullscreen (shown on the Settings page).
     const char* audio_status = "";         ///< Borrowed status label rendered on menus ("On"/"Muted"/...).
 };
-
-/// Duration in seconds of the "evolving" splash that precedes trait card selection.
-inline constexpr float evolution_duration = 0.72F;
 
 /**
  * @brief Letterbox geometry mapping one arbitrary window onto the fixed design canvas.

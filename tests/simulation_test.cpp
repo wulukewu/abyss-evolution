@@ -30,12 +30,7 @@ World fixture(std::vector<Agent> agents = {fish(1, {300, 200})}) {
 }
 
 void advance(Simulation& simulation, unsigned count, PlayerInput input = {}) {
-    for (unsigned i = 0; i < count; ++i) {
-        if (!simulation.evolution_options().empty()) {
-            require(simulation.choose_upgrade(simulation.evolution_options().front()), "Valid offer");
-        }
-        simulation.step(input);
-    }
+    for (unsigned i = 0; i < count; ++i) simulation.step(input);
 }
 
 void invariants(const Simulation& simulation) {
@@ -622,13 +617,11 @@ void growth_and_size() {
             "Level two unlocks puffer and still distinguishes swarm prey and danger");
     invariants(run);
     require(run.last_birth() == 3 && run.breeding() == 0, "Overflow fills at most one birth per step");
-    const auto paused = run.digest();
+    require(run.statistics().upgrades == std::vector<Upgrade>{Upgrade::swift_fins} && run.effects().speed == 1.12F &&
+            run.progress().reached(Milestone::first_evolution), "Level two applies Swift Fins at once");
+    const auto before = run.digest();
     run.step({Vec2{680, 200}, true});
-    require(run.digest() == paused, "Upgrade offer pauses the full simulation");
-    const auto offer = run.evolution_options();
-    require(offer.size() == 3 && offer[0] != offer[1] && offer[0] != offer[2] && offer[1] != offer[2],
-        "Three different upgrades");
-    require(!run.choose_upgrade(static_cast<Upgrade>(100)), "Unknown upgrade rejected");
+    require(run.tick() == 2 && run.digest() != before, "A level-up does not pause the simulation");
 }
 
 void growth_diminishes() {
@@ -678,10 +671,6 @@ void school_capacity_scaling() {
         check();
         run.step();
         check();
-        while (!run.evolution_options().empty()) {
-            require(run.choose_upgrade(run.evolution_options().front()), "Pick");
-            check();
-        }
     }
     require(run.level() == Simulation::max_level && run.school_capacity() == Simulation::player_limit,
             "Level seven reaches the absolute maximum of ninety");
@@ -716,7 +705,6 @@ void school_capacity_growth_beyond_thirty() {
     require(run.level() == 2 && run.school_capacity() == 40, "The meal levels the school up");
     require(run.population() == 30 && run.breeding() == Simulation::breeding_goal,
             "The level-up tick resolves after births, so the full bar waits one tick");
-    require(run.choose_upgrade(run.evolution_options().front()), "Pick a trait");
     run.step();
     require(run.population() == 31 && run.last_birth() == 31 && run.breeding() == 0,
             "The raised capacity lets the stored bar breed on the next tick");
@@ -777,15 +765,25 @@ void wild_wall_turns() {
 }
 
 void trait_effects() {
-    std::array<unsigned, 5> seen{};
-    for (unsigned seed = 0; seed < 32; ++seed) {
+    constexpr std::array order{Upgrade::swift_fins, Upgrade::fertile, Upgrade::glow_eyes,
+                               Upgrade::tight_school, Upgrade::burst, Upgrade::tight_school};
+    require(!trait_for_level(0) && !trait_for_level(1) && !trait_for_level(Simulation::max_level + 1),
+            "Only levels two to seven grant a trait");
+    for (unsigned level = 2; level <= Simulation::max_level; ++level) {
+        require(trait_for_level(level) == order[level - 2], "Fixed trait order");
+    }
+    for (unsigned seed = 0; seed < 4; ++seed) {
         Simulation run(feast(3000), seed);
-        run.step();
-        std::vector<Upgrade> chosen;
-        while (!run.evolution_options().empty()) {
-            const auto options = run.evolution_options();
-            const auto trait = options.front();
-            auto expected = run.effects();
+        EvolutionEffects expected;
+        std::vector<Upgrade> gained;
+        require(run.effects() == expected && run.body_size() == school_body_size(1), "Level one has no trait");
+        for (unsigned tick = 1; tick <= 60; ++tick) {
+            const auto level = run.level();
+            run.step();
+            require(run.tick() == tick, "Every step advances while the school levels up");
+            if (run.level() == level) continue;
+            require(run.level() == level + 1, "At most one level per tick");
+            const auto trait = order[run.level() - 2];
             switch (trait) {
                 case Upgrade::swift_fins: expected.speed *= 1.12F; break;
                 case Upgrade::fertile: expected.breeding_gain *= 1.25F; break;
@@ -796,15 +794,16 @@ void trait_effects() {
                     expected.feed_gain *= 1.25F;
                     break;
             }
-            require(run.choose_upgrade(trait) && run.effects() == expected, "Trait applies cumulatively");
-            chosen.push_back(trait);
-            require(run.statistics().upgrades == chosen, "Statistics preserve trait order and repeats");
-            ++seen[static_cast<std::size_t>(trait)];
+            gained.push_back(trait);
+            require(run.effects() == expected, "Trait applies cumulatively");
+            require(run.statistics().upgrades == gained, "Statistics preserve trait order and repeats");
+            require(run.body_size() == school_body_size(run.level()), "School size follows the level table");
         }
         invariants(run);
         require(run.level() == Simulation::max_level && run.growth_needed() == 0, "Seven-level cap");
+        require(gained == std::vector<Upgrade>(order.begin(), order.end()) && run.effects().counter_damage > 1.68F,
+                "All six level traits, with Tight School stacked twice");
     }
-    require(std::ranges::all_of(seen, [](unsigned count) { return count > 1; }), "Exercise all five traits");
 }
 
 void ocean_zones() {
@@ -1234,11 +1233,6 @@ void frenzy_sustain() {
         require(run.frenzied(), "The fifteenth meal starts Frenzy");
         unsigned frenzied = 0, peak = 0;
         for (unsigned tick = 0; tick < 1500 && run.frenzied(); ++tick) {
-            while (!run.evolution_options().empty()) {
-                const auto options = run.evolution_options();
-                const auto pick = std::ranges::find_if(options, [](Upgrade up) { return up != Upgrade::burst; });
-                require(run.choose_upgrade(*pick), "The first non-Burst offer is accepted");
-            }
             run.step({Vec2{8900, 200}, true});
             require(run.frenzy() <= Simulation::frenzy_max, "The remaining countdown never exceeds its cap");
             peak = std::max(peak, run.frenzy());
@@ -1292,29 +1286,26 @@ void frenzy_defense() {
 }
 
 void burst_trait() {
+    // Burst arrives with level six: one large pile of short-lived scraps pays for five levels.
     auto world = fixture();
-    for (unsigned slot = 0; slot < 120; ++slot) {
+    for (unsigned slot = 0; slot < 5000; ++slot) {
         world.food.push_back({{300, 200}, 0, std::nullopt, true, 60, 1});
     }
     world.food.push_back({{455, 200}});
     for (unsigned slot = 0; slot < 14; ++slot) world.food.push_back({{645, 200}});
-    for (unsigned seed = 0; seed < 16; ++seed) {
-        Simulation run(world, seed);
-        run.step();
-        if (std::ranges::find(run.evolution_options(), Upgrade::burst) == run.evolution_options().end()) continue;
-        require(run.choose_upgrade(Upgrade::burst) && run.effects().feed_gain == 1.25F &&
-                run.effects().frenzy_bonus == 90 && run.effects().sprint_capacity == 300,
-                "Burst adds duration and meal strength, preserving the stamina capacity");
-        advance(run, run.frenzy(), {Vec2{300, 200}});
-        advance(run, 50, {Vec2{300, 200}, true});
-        expect_sprint_meal(run, {465, 200}, 18);
-        for (unsigned tick = 0; tick < 120 && !run.frenzied(); ++tick) {
-            run.step({Vec2{650, 200}, true});
-        }
-        require(run.frenzy() == 390, "A new chain with Burst starts at 6.5 seconds");
-        return;
+    Simulation run(world, 73);
+    advance(run, 5);
+    require(run.level() == 6 && run.statistics().upgrades.back() == Upgrade::burst &&
+            run.effects().feed_gain == 1.25F && run.effects().frenzy_bonus == 90 &&
+            run.effects().sprint_capacity == 300,
+            "Burst adds duration and meal strength, preserving the stamina capacity");
+    advance(run, run.frenzy(), {Vec2{300, 200}});
+    advance(run, 50, {Vec2{300, 200}, true});
+    expect_sprint_meal(run, {465, 200}, 18);
+    for (unsigned tick = 0; tick < 120 && !run.frenzied(); ++tick) {
+        run.step({Vec2{650, 200}, true});
     }
-    throw std::runtime_error("No tested seed offered Burst");
+    require(run.frenzy() == 390, "A new chain with Burst starts at 6.5 seconds");
 }
 
 struct Test {

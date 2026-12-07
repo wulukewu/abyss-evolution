@@ -15,12 +15,12 @@ class DemoRun {
 public:
     /** @brief Build a fresh scene with reproducible positions and RNG.
      * @param scene Requested preset.
-     * @param seed Seed for the underlying ocean and evolution offers.
+     * @param seed Seed for the underlying ocean.
      * @param execution Backend settings to carry into the preset.
      * @return A new, independent demonstration simulation.
      */
     static Simulation create(DemoScene scene, std::uint32_t seed, Execution execution);
-    /** @brief Fill the next evolution bar. @param run Active demo simulation. */
+    /** @brief Fill the growth bar and apply the level-up at once. @param run Active demo simulation. */
     static void grant_growth(Simulation& run);
     /** @brief Add up to five fish. @param run Active demo simulation. */
     static void add_fish(Simulation& run);

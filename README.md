@@ -54,14 +54,16 @@ while the Leviathan is off screen.
   Frenzy lasts five seconds and every fish you swallow adds one more (up to eight seconds left), so steady
   hunting keeps it going; plankton builds the combo but does not extend Frenzy.
   Faint markers at the screen edge point to coral reefs, kelp forests and thermal vents.
-- Each level makes the whole school bigger and unlocks species you can swallow. The level-up cards show
-  silhouettes of the newly edible species and those still too big; **click a card or press 1 / 2 / 3** to pick
-  a stackable trait. **Goal:** the `20000 × 16000` ocean is a basin whose rock walls close in through the
+- Each level makes the whole school bigger, which changes the food chain, and adds one fixed trait
+  automatically: level 2 Faster Swimming, 3 More Fish, 4 Wider View, 5 Sharper Teeth, 6 Longer Frenzy,
+  7 Sharper Teeth again. The game does not stop: for about 3.5 seconds a **food chain banner** at the bottom
+  shows the new level, the trait and every species whose colour changed (green swallow, gold gang up, red
+  danger). The pause menu lists all species in the same three groups. **Goal:** the `20000 × 16000` ocean is a basin whose rock walls close in through the
   Twilight Zone; below the Midnight Zone a winding canyon leads to the Leviathan's abyss. Follow it down and
   defeat the Leviathan together; when you point behind the rock, the school follows open water and slides
   along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
   lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
-  kills and chosen traits; press **Continue** or **Enter** to keep exploring. The run ends when the whole
+  kills and traits gained; press **Continue** or **Enter** to keep exploring. The run ends when the whole
   school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
@@ -85,7 +87,7 @@ closes the picker. The same scene with the same `--seed` rebuilds the same start
 | Key | Demo use |
 |---|---|
 | **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
-| **F5** | Fill the growth bar during play and open the level-up cards. |
+| **F5** | Fill the growth bar during play: the school levels up at once and the food chain banner shows. |
 | **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |
 | **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight. |
 

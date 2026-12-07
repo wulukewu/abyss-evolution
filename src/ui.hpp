@@ -27,14 +27,14 @@ inline constexpr Color interface_muted = ui_palette::muted;
 inline constexpr Color interface_violet{186, 163, 255, 255};
 
 /// Which screen (or transitional state) the presentation layer currently shows.
-enum class Menu { playing, paused, evolving, evolution, extinct, restart, title, victory, guide, credits, atlas, demo };
+enum class Menu { playing, paused, extinct, restart, title, victory, guide, credits, atlas, demo };
 /// Intents produced by keyboard/mouse handling; the play loop performs each action.
-enum class UiAction { none, pause, resume, restart, confirm, cancel, quit, choice1, choice2, choice3,
+enum class UiAction { none, pause, resume, restart, confirm, cancel, quit,
                       start, fullscreen, guide, credits, atlas, back,
                       demo_opening, demo_twilight, demo_evolution, demo_leviathan, demo_extinction,
                       demo_status, tab_overview, tab_settings };
 
-/// Simple vector pictograms shared by the HUD, the pause button and the evolution cards.
+/// Simple vector pictograms shared by the HUD, the pause button and the level-up banner.
 enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, pause,
                   speed, breed, eye, bite, clock };
 
@@ -48,11 +48,17 @@ enum class Icon { fish, level, bolt, sun, twilight, moon, spread, kelp, flame, p
 void draw_icon(Icon icon, Vector2 center, float radius, Color color);
 
 /**
- * @brief Plain-language trait name shown on cards and in the pause overview.
+ * @brief Plain-language trait name shown in the level-up banner and the pause overview.
  * @param trait Upgrade to describe.
  * @return Static string such as "Faster Swimming".
  */
 [[nodiscard]] const char* trait_name(Upgrade trait) noexcept;
+/**
+ * @brief One short line saying what a trait helps with.
+ * @param trait Upgrade to describe.
+ * @return Static string shown under the trait name in the level-up banner.
+ */
+[[nodiscard]] const char* trait_summary(Upgrade trait) noexcept;
 /**
  * @brief Pictogram used for a trait.
  * @param trait Upgrade to describe.
@@ -117,9 +123,6 @@ struct Button {
     Rectangle bounds{};         ///< Hit rect in canvas coordinates.
     UiAction action = UiAction::none; ///< Intent triggered when clicked.
     const char* title = "";     ///< Label drawn centred inside (or beside icons).
-    std::optional<Upgrade> upgrade; ///< Present on evolution cards so icons/stats render specially.
-    std::array<char, 40> effect{};  ///< Evolution cards: the stat now and after picking, e.g. "Speed 112% -> 125%".
-    bool suggested = false;         ///< Evolution cards: the plainest fit for the school's current situation.
 };
 
 /**
@@ -139,7 +142,7 @@ struct UiLayout {
 /**
  * @brief Compute the click targets appropriate for the visible menu.
  * @param menu       Screen being displayed.
- * @param simulation Live run providing offer details on the evolution screen.
+ * @param simulation Live run (currently unused by every layout).
  * @return Layout holding zero to five positioned buttons.
  */
 [[nodiscard]] UiLayout layout(Menu menu, const Simulation& simulation);
@@ -164,7 +167,7 @@ void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = ui_p
  */
 void draw_meter(Rectangle bounds, float amount, Color color);
 /**
- * @brief Paint the layout's buttons with hover highlighting and card variants.
+ * @brief Paint the layout's buttons with hover highlighting.
  * @param font    Font bundle used for labels.
  * @param layout  Buttons produced by layout().
  * @param mouse   Canvas-space cursor deciding highlight state.
@@ -180,10 +183,47 @@ void draw_buttons(const UiFont& font, const UiLayout& layout, Vector2 mouse);
  */
 void draw_front_page(const UiFont& font, Menu menu, float time, const char* audio_status, Rectangle bounds);
 /**
- * @brief Evolution overlay listing newly edible and still-dangerous species around the trait cards.
- * @param font Font bundle.
- * @param simulation Run whose level/relations drive the lists.
+ * @brief Draw a small creature portrait as used by menus and the level-up banner.
+ * @param species  Which creature to draw, facing right.
+ * @param x        Body centre, canvas x.
+ * @param y        Body centre, canvas y.
+ * @param size     Body size in canvas units.
+ * @param time     Seconds driving the swim animation.
+ * @param tint     Colour passed to the creature art.
+ * @param relation Ring drawn around it; swallow draws none.
+ * @param opacity  Overall alpha of the portrait.
  */
-void draw_evolution(const UiFont& font, const Simulation& simulation);
+void specimen(Species species, float x, float y, float size, float time, Color tint,
+              FoodRelation relation = FoodRelation::swallow, float opacity = 1.0F);
+
+/**
+ * @brief Presentation state of the non-blocking "food chain update" banner shown after a level-up.
+ *
+ * Purely visual: the simulation keeps running while it is on screen.
+ */
+struct LevelBanner {
+    static constexpr float duration = 3.5F;   ///< Seconds on screen, including both fades.
+    static constexpr float pulse_time = .72F; ///< Seconds of the school's non-pausing growth pulse.
+    unsigned from = 1;    ///< School level before the level-up being announced.
+    unsigned to = 1;      ///< School level reached.
+    float age = duration; ///< Seconds shown so far; at or beyond duration the banner is gone.
+
+    /** @brief Whether the banner is still on screen. @return True until duration has elapsed. */
+    [[nodiscard]] bool active() const noexcept { return age < duration; }
+    /** @brief Fade level. @return Alpha in [0, 1] with a short fade in and a longer fade out. */
+    [[nodiscard]] float alpha() const noexcept;
+    /** @brief Growth pulse of the school. @return Value in [0, 1], zero outside the first pulse_time. */
+    [[nodiscard]] float pulse() const noexcept;
+};
+
+/**
+ * @brief Draw the level-up banner: new level, trait gained and the species whose food relation changed.
+ * @param font   Font bundle.
+ * @param banner Levels being announced and the fade state; nothing is drawn when inactive.
+ * @param width  Width of the view the banner is centred in.
+ * @param bottom Lowest y the banner may reach.
+ * @param time   Seconds driving the creature animation.
+ */
+void draw_level_banner(const UiFont& font, const LevelBanner& banner, float width, float bottom, float time);
 
 }  // namespace abyss

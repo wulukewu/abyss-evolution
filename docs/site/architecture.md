@@ -43,8 +43,8 @@ advances in ticks of exactly 1/60 s:
 2. Turn the cursor into a world position through the camera and build a abyss::PlayerInput (target, sprint,
    spread).
 3. Add the frame time to an accumulator and call abyss::Simulation::step once per full tick, at most eight
-   times per frame. Losing focus pauses the game; open menus, level-up cards and extinction stop the
-   accumulator.
+   times per frame. Losing focus pauses the game; open menus and extinction stop the
+   accumulator (a level-up does not).
 4. Record the events committed by each tick (bites, meals, deaths) for sound and visual feedback, then draw the
    world, the HUD and any menu.
 

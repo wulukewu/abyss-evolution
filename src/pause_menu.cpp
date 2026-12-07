@@ -82,6 +82,33 @@ void stat(const UiFont& font, float x, float y, const char* label, const char* v
     font.text(value, x, y + 16, 24, tint);
 }
 
+/// Three short rows listing every wild species by what the school can currently do to it.
+void draw_food_chain(const UiFont& font, const Simulation& run, float top, float time) {
+    eyebrow(font, "FOOD CHAIN", content_x, top, ui_palette::accent);
+    struct Row { const char* label; FoodRelation relation; Color tint; };
+    constexpr std::array rows{
+        Row{"Swallow", FoodRelation::swallow, ui_palette::mint},
+        Row{"Gang up", FoodRelation::swarm, ui_palette::gold},
+        Row{"Danger", FoodRelation::danger, ui_palette::ember},
+    };
+    constexpr float label_width = 72, slot = (content_width - label_width) / 12, row_pitch = 25, icon = 8;
+    static_assert(static_cast<int>(Species::count) - 1 == 12, "One slot per wild species");
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float y = top + 17 + row_pitch * static_cast<float>(i);
+        draw_panel({content_x, y, content_width, row_pitch - 2}, ui_palette::inset, Fade(rows[i].tint, .30F));
+        font.text(rows[i].label, content_x + 10, y + 4, 14, rows[i].tint);
+        float x = content_x + label_width + slot * .5F;
+        for (unsigned s = 1; s < static_cast<unsigned>(Species::count); ++s) {
+            const auto species = static_cast<Species>(s);
+            if (run.relation_to(species) != rows[i].relation) continue;
+            DrawCircleV({x, y + (row_pitch - 2) * .5F}, 11, Fade(rows[i].tint, .16F));
+            specimen(species, x, y + (row_pitch - 2) * .5F, icon, time, rows[i].tint);
+            x += slot;
+        }
+        if (x == content_x + label_width + slot * .5F) font.text("None", content_x + label_width, y + 5, 12, muted);
+    }
+}
+
 /// Footer strip of the school panel: a gold label and one line of text.
 struct Footer { const char* label; const char* text; Color tint; };
 
@@ -89,10 +116,11 @@ struct Footer { const char* label; const char* text; Color tint; };
  * @brief The shared right-hand panel of the pause Overview, victory and Game Over cards.
  *
  * A picture of the school (the real player art in a small V formation at the current body size),
- * eight numbers with icons, the chosen traits with their cumulative effect, and a footer line.
+ * eight numbers with icons, the traits gained with their cumulative effect, and a footer line.
+ * With `food_chain` the traits use two columns and the food chain rows sit above the footer.
  */
 void draw_school_panel(const UiFont& font, const Simulation& run, float time, float top, float picture_height,
-                       bool ghost, const Footer& footer) {
+                       bool ghost, const Footer& footer, bool food_chain = false) {
     const auto& statistics = run.statistics();
     const float left = content_x;
     const auto picture = Rectangle{left, top, content_width, picture_height};
@@ -160,22 +188,32 @@ void draw_school_panel(const UiFont& font, const Simulation& run, float time, fl
     eyebrow(font, "TRAITS", left, traits, ui_palette::accent);
     std::array<unsigned, 5> counts{};
     for (const auto upgrade : statistics.upgrades) ++counts[static_cast<std::size_t>(upgrade)];
-    float y = traits + 20;
+    float x = left, y = traits + 20;
     bool any = false;
     for (std::size_t i = 0; i < counts.size(); ++i) {
         if (!counts[i]) continue;
         any = true;
         const auto trait = static_cast<Upgrade>(i);
-        DrawCircleV({left + 11, y + 10}, 11, Fade(ui_palette::accent, .13F));
-        draw_icon(trait_pictogram(trait), {left + 11, y + 10}, 7, ui_palette::accent);
-        font.text(trait_name(trait), left + 32, y + 2, 15);
+        const float radius = food_chain ? 9.0F : 11.0F;
+        DrawCircleV({x + 11, y + 10}, radius, Fade(ui_palette::accent, .13F));
+        draw_icon(trait_pictogram(trait), {x + 11, y + 10}, radius * .65F, ui_palette::accent);
+        font.text(trait_name(trait), x + 28, y + 2, 15);
         if (counts[i] > 1) {
-            font.text(TextFormat("x%u", counts[i]), left + 32 + font.width(trait_name(trait), 15) + 8, y + 4, 12, muted);
+            font.text(TextFormat("x%u", counts[i]), x + 28 + font.width(trait_name(trait), 15) + 6, y + 4, 12, muted);
         }
-        font.text(trait_total(trait, run.effects()).data(), left + 230, y + 3, 14, mint);
-        y += 23;
+        font.text(trait_total(trait, run.effects()).data(), x + (food_chain ? 162 : 230), y + 3, 14, mint);
+        if (!food_chain) {
+            y += 23;
+        } else if (x == left) {
+            x += content_width * .5F;
+        } else {
+            x = left;
+            y += 21;
+        }
     }
-    if (!any) font.text("None yet. Every new level lets you choose a trait.", left, traits + 22, 14, muted);
+    if (!any) font.text("None yet. Every new level adds one.", left, traits + 22, 14, muted);
+
+    if (food_chain) draw_food_chain(font, run, traits + 88, time);
 
     draw_panel({left, 494, content_width, 40}, ui_palette::inset);
     eyebrow(font, footer.label, left + 14, 508, footer.tint);
@@ -356,7 +394,7 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
         else if (run.level() < Simulation::max_level) {
             std::snprintf(goal.data(), goal.size(), "Eat to reach level %u, then find the Leviathan below.", Simulation::max_level);
         } else std::snprintf(goal.data(), goal.size(), "Find the Leviathan in the Midnight Zone and defeat it together.");
-        draw_school_panel(font, run, time, 104, 118, false, {"NEXT GOAL", goal.data(), ui_palette::gold});
+        draw_school_panel(font, run, time, 100, 86, false, {"NEXT GOAL", goal.data(), ui_palette::gold}, true);
     } else {
         draw_settings(font, state, settings, mouse, fullscreen);
     }

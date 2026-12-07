@@ -1214,3 +1214,11 @@ ctest --test-dir build/p7h-tsan --no-tests=error -L '^optimization$' --output-on
 - 完整 CTest：`100% tests passed, 0 tests failed out of 67`（含兩條正式通關與 30 種子新手危險判定）。
 
 作者原生 Mac 試玩（地形手感、峽谷導航、狂熱與大魚群的感覺）PENDING。
+
+## 2026-12-07 作者決定：升級不再三選一
+
+- **理由：** 升級本身已讓魚群變強；玩家需要看到的是食物鏈怎麼改變（哪些物種變成綠色可吞、金色圍攻、紅色危險），而不是停下來選卡。本節取代前文所有「升級三選一」的規則。
+- **固定特質順序：** 到達 Lv2 Swift Fins、Lv3 Fertile、Lv4 Glow Eyes、Lv5 Tight School、Lv6 Burst、Lv7 Tight School（再疊一次）。各特質效果不變。畫面名稱依序為 Faster Swimming、More Fish、Wider View、Sharper Teeth、Longer Frenzy、Sharper Teeth。
+- **不暫停：** `step()` 不再等待選擇，移除抽卡狀態及其亂數抽取（之後的亂數序列因此不同，舊版本記錄的 digest 不能在新版重現）。每刻最多升一級，成長超過下一門檻時於下一刻再升。公開 API 以 `trait_for_level()`、`school_body_size()` 取代 `evolution_options()`／`choose_upgrade()`。
+- **畫面：** 升級後約 3.5 秒的非阻塞橫幅（新等級、特質、關係改變的物種與新舊顏色），期間新手提示暫緩；暫停頁新增 Food chain 三列（Swallow／Gang up／Danger）。示範模式 F5 立即升級。
+
