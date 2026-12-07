@@ -207,7 +207,7 @@ void draw_settings(const UiFont& font, const PauseState& state, const Settings& 
         {"Mute", "Silences all audio (M)"},
         {"Screen shake", "Camera punch on bites, losses and lunges"},
         {"Onboarding hints", "Short tips at the bottom of the screen"},
-        {"Fullscreen", "Borderless window"},
+        {"Fullscreen", "Borderless window (F)"},
     }};
     for (int i = 0; i < setting_row_count; ++i) {
         const auto r = row_bounds(i);
@@ -329,9 +329,9 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
         font.text(keys[i][0], 84, y, 14);
         font.text(keys[i][1], 134, y, 14, muted);
     }
-    constexpr std::array<std::array<const char*, 2>, 4> controls{{
+    constexpr std::array<std::array<const char*, 2>, 5> controls{{
         {"Mouse", "lead the school"}, {"Left click / Space", "sprint"},
-        {"Right click / Tab", "spread out"}, {"M", "mute"},
+        {"Right click / Tab", "spread out"}, {"M", "mute"}, {"F", "fullscreen"},
     }};
     eyebrow(font, "CONTROLS", 84, 410, ui_palette::accent);
     for (std::size_t i = 0; i < controls.size(); ++i) {

@@ -299,7 +299,9 @@ void play(const Options& options) {
                           << " workers=" << run.execution().workers << " tick=" << run.tick() << std::endl;
             }
         }
-        if (IsKeyPressed(KEY_F)) view.hitboxes = !view.hitboxes;
+        // F switches full screen (the same borderless toggle as the menus); H shows collision geometry.
+        if (IsKeyPressed(KEY_F)) ToggleBorderlessWindowed();
+        if (IsKeyPressed(KEY_H)) view.hitboxes = !view.hitboxes;
         if (options.trace || view.developer_info) view.fps = GetFPS();
         if (IsKeyPressed(KEY_M)) settings.muted = !settings.muted;
         view.fullscreen = IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);

@@ -65,9 +65,9 @@ while the Leviathan is off screen.
   school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart; **Q** or the window close button quits. **F**
-  shows collision geometry and **F3** toggles developer information.
+  switches full screen, **H** shows collision geometry and **F3** toggles developer information.
 
-The window can be resized, and the main menu can switch to full screen. The game draws at the native pixel
+The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game draws at the native pixel
 resolution of the framebuffer and fits the view of the ocean to the aspect ratio; the top row shows the
 school, growth, breeding, stamina, depth and the active combo. `--quick-start` skips the main menu and
 `--seed=73` sets the world seed. `--backend=brute|grid|parallel` selects the backend; `--workers=1..64`
