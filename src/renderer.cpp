@@ -682,7 +682,7 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 const float weight = relation == FoodRelation::swarm ? .55F : hunting ? 1.0F : .78F;
                 // Large danger fish in deep water get a thin top-lit dark-ember edge: a same-size copy
                 // shifted up shows only the upper rim, so the silhouette reads against dark rock.
-                const bool big_danger = relation == FoodRelation::danger && fish.size() >= 34 &&
+                const bool big_danger = relation != FoodRelation::swallow && fish.size() >= 34 &&
                                         deep_style(fish_depth) > .5F;
                 // The Leviathan's side rim stays a deep teal silhouette light; the ember edge below carries the top.
                 const Color rim_color = fish.species == Species::leviathan ? Color{47, 111, 115, 255}
@@ -690,10 +690,10 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
                 draw_creature(rim, state.time, rim_color, opacity * cue * weight, scale * 1.05F, false, 0,
                               Paint::flat);
                 if (big_danger) {
-                    constexpr Color ember_edge{160, 58, 44, 255};
+                    constexpr Color ember_edge{190, 66, 48, 255};
                     Agent top = fish;
-                    top.position.y -= std::clamp(fish.size() * .016F, 1.5F, 3.0F);
-                    draw_creature(top, state.time, ember_edge, opacity * cue * .85F, scale, false, 0, Paint::flat);
+                    top.position.y -= std::clamp(fish.size() * .02F, 2.0F, 3.5F);
+                    draw_creature(top, state.time, ember_edge, opacity * cue, scale, false, 0, Paint::flat);
                 }
             }
             if (mature) {
@@ -1051,7 +1051,9 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
         // Eyes carry the danger light; eyeless jellyfish keep their own spots only.
         // Deep predators glow faintly even while lurking, brighter once they hunt you.
         const bool engaged = fish.motion == Motion::hunting_player || fish.attack.phase != AttackPhase::idle;
-        const bool threat = relation == FoodRelation::danger && fish.species != Species::jellyfish &&
+        const bool big_deep = fish.size() >= 34 && shade > .5F;
+        // Equal-sized deep predators (relation swarm, e.g. the Leviathan vs a mid-size school) still read as threats.
+        const bool threat = (relation == FoodRelation::danger || (big_deep && relation == FoodRelation::swarm)) && fish.species != Species::jellyfish &&
             (engaged || shade > .5F || mature_hunter(fish));
         if (threat) {
             const auto eye = creature_eye(fish);
@@ -1059,10 +1061,12 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
             const float charge = fish.attack.phase == AttackPhase::windup ? 1.0F : engaged ? .65F : mature ? .60F : .35F;
             const float seen = std::max(.5F, visibility);
             // Large deep predators get one step more: a wider glow and hotter core readable across the screen.
-            const bool big = fish.size() >= 34 && shade > .5F;
+            const bool big = big_deep;
+            // Equal-sized (swarm) predators get only a fraction so a huge fish does not become a pink blob.
+            const float soft = relation == FoodRelation::danger ? 1.0F : .45F;
             DrawCircleGradient(eye.x, eye.y,
-                               std::max(6.0F, fish.size() * ((mature ? .42F : .36F) + .14F * charge)) * (big ? 1.3F : 1.0F),
-                               Fade(danger_light, std::min(1.0F, charge * seen * (big ? 1.2F : 1.0F))), Fade(danger_light, 0));
+                               std::max(6.0F, fish.size() * ((mature ? .42F : .36F) + .14F * charge)) * (big ? 1.15F : 1.0F) * soft,
+                               Fade(danger_light, std::min(1.0F, charge * seen * (big ? 1.15F : 1.0F)) * soft), Fade(danger_light, 0));
             // A small hot core keeps the eye readable on distant or dark silhouettes.
             DrawCircleGradient(eye.x, eye.y, std::max(2.5F, fish.size() * .09F) * (big ? 1.3F : 1.0F),
                                Fade(Color{255, 196, 160, 255}, std::min(1.0F, .70F * charge * seen * (big ? 1.25F : 1.0F))),
