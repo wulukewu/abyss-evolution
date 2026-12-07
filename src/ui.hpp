@@ -26,6 +26,52 @@ inline constexpr Color interface_muted = ui_palette::muted;
 /// Accent violet used for highlights, rings and evolution theming.
 inline constexpr Color interface_violet{186, 163, 255, 255};
 
+/**
+ * @brief Layout tokens shared by every screen, in canvas pixels (docs/ART_DIRECTION.md, "UI layout tokens").
+ */
+namespace ui_metrics {
+inline constexpr float margin = 12;          ///< Distance of anchored elements from the window edge.
+inline constexpr float stack_gap = 8;        ///< Gap between stacked HUD elements.
+inline constexpr float panel_padding = 14;   ///< Inner padding of panels, banners and hints.
+inline constexpr float card_padding = 24;    ///< Inner padding of modal cards.
+inline constexpr float section_gap = 16;     ///< Gap between sections inside a card.
+inline constexpr float radius_card = 14;     ///< Corner radius of cards.
+inline constexpr float radius_panel = 10;    ///< Corner radius of panels, banners and hints.
+inline constexpr float radius_control = 8;   ///< Corner radius of buttons, chips and rows.
+inline constexpr float primary_height = 44;  ///< Height of the one filled primary button.
+inline constexpr float secondary_height = 38; ///< Height of every other button.
+inline constexpr float button_gap = 10;      ///< Gap between stacked or paired buttons.
+inline constexpr float top_row_y = 8;        ///< Top of the HUD row (pause button and status strip).
+inline constexpr float top_row_height = 32;  ///< Height of the HUD row and of the demo shortcut bar.
+/// First free y below the top HUD row (combo meter, state chips, execution panel).
+inline constexpr float below_top_row = top_row_y + top_row_height + stack_gap;
+/// Height taken at the bottom of the window by the demo shortcut bar, its margin and the gap above it.
+inline constexpr float demo_bar_space = margin + top_row_height + stack_gap;
+/// Left, top and width of the pause, victory and Game Over card; its height follows its content
+/// (card_floor() in pause_menu.hpp) and the whole card is centred when drawn.
+inline constexpr float card_x = 60;
+inline constexpr float card_y = 36;                       ///< Card top in card layout coordinates.
+inline constexpr float card_width = 840;                  ///< Card width.
+inline constexpr float preview_height = 94;               ///< School picture on all three cards.
+inline constexpr float side_x = card_x + card_padding;    ///< Left column of the card.
+inline constexpr float side_width = 192;                  ///< Width of the left column and its buttons.
+inline constexpr float content_x = 320;                   ///< Right column of the card.
+inline constexpr float content_width = card_x + card_width - card_padding - content_x; ///< Right column width.
+
+/**
+ * @brief Convert a corner radius in pixels to raylib's relative roundness for one rectangle.
+ * @param bounds Rectangle that will be drawn.
+ * @param radius Wanted corner radius in pixels.
+ * @return Roundness in [0, 1] to pass to DrawRectangleRounded.
+ */
+[[nodiscard]] constexpr float roundness(Rectangle bounds, float radius) noexcept {
+    const float shorter = bounds.width < bounds.height ? bounds.width : bounds.height;
+    if (shorter <= 0) return 0;
+    const float value = 2 * radius / shorter;
+    return value > 1 ? 1.0F : value;
+}
+}  // namespace ui_metrics
+
 /// Which screen (or transitional state) the presentation layer currently shows.
 enum class Menu { playing, paused, extinct, restart, title, victory, guide, credits, atlas, demo };
 /// Intents produced by keyboard/mouse handling; the play loop performs each action.
@@ -157,8 +203,10 @@ struct UiLayout {
  * @param bounds Area to paint in canvas space.
  * @param fill   Panel colour, default interface_panel.
  * @param rim    Outline colour, defaults to a muted steel blue.
+ * @param radius Corner radius in pixels, one of the ui_metrics radius tokens.
  */
-void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = ui_palette::edge);
+void draw_panel(Rectangle bounds, Color fill = interface_panel, Color rim = ui_palette::edge,
+                float radius = ui_metrics::radius_panel);
 /**
  * @brief Horizontal meter (growth/breeding/stamina bars).
  * @param bounds Track rectangle in canvas space.

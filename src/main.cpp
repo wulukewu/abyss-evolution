@@ -274,7 +274,6 @@ void play(const Options& options) {
 #endif
         const Vector2 mouse = frame.mouse_position(GetMousePosition(), screen);
         const bool inside = CheckCollisionPointRec(mouse, {0, 0, frame.size.x, frame.size.y});
-        view.mouse = {mouse.x - frame.menu_origin.x, mouse.y - frame.menu_origin.y};
         const bool toggle_scenes = options.demo &&
             (IsKeyPressed(KEY_F2) || (view.menu == Menu::demo && IsKeyPressed(KEY_ESCAPE)));
         if (toggle_scenes) {
@@ -286,6 +285,8 @@ void play(const Options& options) {
             }
             if (options.trace) trace_state(run, view.menu == Menu::demo ? "demo_menu" : "demo_closed");
         }
+        const Vector2 origin = frame.menu_origin_for(view.menu, options.demo, run);
+        view.mouse = {mouse.x - origin.x, mouse.y - origin.y};
         if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
         if (options.demo && IsKeyPressed(KEY_F4)) {
             auto execution = run.execution();

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <string>
 #include <cstdio>
 #include <limits>
 #include <optional>
@@ -918,7 +919,8 @@ struct HudSegment {
  */
 void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state, HudPulse pulse,
               bool in_kelp, float depth, float width) {
-    constexpr float bar_y = 8, bar_h = 32, pad = 14, gap = 26, icon_r = 8.5F, icon_gap = 7, meter_w = 52;
+    constexpr float bar_y = ui_metrics::top_row_y, bar_h = ui_metrics::top_row_height;
+    constexpr float pad = ui_metrics::panel_padding, gap = 26, icon_r = 8.5F, icon_gap = 7, meter_w = 52;
     const auto growth = run.growth_needed();
     const auto zone = zone_at(depth);
     const Icon zone_icon = zone == Zone::sunlight ? Icon::sun : zone == Zone::twilight ? Icon::twilight : Icon::moon;
@@ -939,15 +941,25 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
     segments[3] = {zone_icon, zone_tint, {}, depth, zone_tint};
     std::snprintf(segments[3].text, sizeof segments[3].text, "%s", zone_label);
 
+    // Every segment reserves room for its widest text, so the strip never changes width.
     const auto text_width = [&](const char* label) { return font.width(label, hud_text_size, hud_spacing); };
-    const auto segment_width = [&](const HudSegment& s) {
+    static_assert(Simulation::player_limit < 100 && Simulation::max_level < 10, "HUD reserves these digit counts");
+    std::array<float, 4> reserve{};
+    for (int digit = 0; digit < 10; ++digit) {
+        reserve[0] = std::max(reserve[0], text_width(TextFormat("%d%d / %d%d", digit, digit, digit, digit)));
+        reserve[1] = std::max(reserve[1], text_width(TextFormat("Lv %d", digit)));
+    }
+    for (const char* name : {"Sunlight", "Twilight", "Midnight"}) reserve[3] = std::max(reserve[3], text_width(name));
+    const float birth_slot = 3 + font.width("+1", 15, hud_spacing);  // after the school count
+    const auto segment_width = [&](std::size_t i) {
         float w = 2 * icon_r;
-        if (s.text[0]) w += icon_gap + text_width(s.text);
-        if (s.meter >= 0) w += icon_gap + meter_w;
+        if (reserve[i] > 0) w += icon_gap + reserve[i];
+        if (i == 0) w += birth_slot;
+        if (segments[i].meter >= 0) w += icon_gap + meter_w;
         return w;
     };
     float content = 2 * pad + gap * static_cast<float>(segments.size() - 1);
-    for (const auto& s : segments) content += segment_width(s);
+    for (std::size_t i = 0; i < segments.size(); ++i) content += segment_width(i);
     // The centred strip leaves the pause button (left) and the debug panel (right) free.
     const float fit = std::min(1.0F, (width - 2 * 64.0F) / content);
     const float left = (width - content * fit) * .5F;
@@ -957,14 +969,18 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
     rlScalef(fit, fit, 1);
     draw_panel({0, 0, content, bar_h});
     float x = pad;
-    for (const auto& s : segments) {
+    for (std::size_t i = 0; i < segments.size(); ++i) {
+        const auto& s = segments[i];
         const float start = x;
         draw_icon(s.icon, {x + icon_r, 14}, icon_r, s.tint);
         x += 2 * icon_r;
         if (s.text[0]) {
             x += icon_gap;
             font.text(s.text, x, 5, hud_text_size, s.icon == Icon::fish ? s.tint : ui_palette::text, hud_spacing);
-            x += text_width(s.text);
+            if (i == 0 && pulse.birth > 0) {
+                draw_hud_text(font, "+1", x + text_width(s.text) + 3, 5, Fade(ui_palette::mint, pulse.birth), 15);
+            }
+            x += reserve[i] + (i == 0 ? birth_slot : 0.0F);
         }
         if (s.meter >= 0) {
             x += icon_gap;
@@ -974,10 +990,6 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
         }
         if (s.underline >= 0) draw_meter({start, 25, x - start, 3}, s.underline, s.underline_tint);
         x += gap;
-    }
-    if (pulse.birth > 0) {
-        draw_hud_text(font, "+1", pad + 2 * icon_r + icon_gap + text_width(segments[0].text) + 3, 5,
-                      Fade(ui_palette::mint, pulse.birth), 15);
     }
     rlPopMatrix();
 
@@ -997,35 +1009,45 @@ void draw_hud(const UiFont& font, const Simulation& run, const ViewState& state,
             fill = std::min(1.0F, static_cast<float>(run.feeding_combo()) / Simulation::frenzy_threshold);
         }
         constexpr float meter = 120, h = 26;
-        const float w = pad + 2 * icon_r + icon_gap + font.width(label, 15, hud_spacing) + icon_gap + meter + pad;
-        const float x0 = (width - w) * .5F, y0 = bar_y + bar_h + 6;
+        float label_width = font.width("FRENZY", 15, hud_spacing);
+        for (int digit = 0; digit < 10; ++digit) {
+            label_width = std::max(label_width, font.width(TextFormat("COMBO x%d.%d", digit, digit), 15, hud_spacing));
+        }
+        const float w = pad + 2 * icon_r + icon_gap + label_width + icon_gap + meter + pad;
+        const float x0 = (width - w) * .5F, y0 = ui_metrics::below_top_row;
         const float glow = frenzied ? .55F + .25F * std::sin(state.time * 8) : .0F;
         draw_panel({x0, y0, w, h}, interface_panel, frenzied ? Fade(tint, glow + .2F) : ui_palette::edge);
         draw_icon(Icon::flame, {x0 + pad + icon_r, y0 + h * .5F}, icon_r, tint);
         const float tx = x0 + pad + 2 * icon_r + icon_gap;
         font.text(label, tx, y0 + 5, 15, tint, hud_spacing);
-        const Rectangle track{tx + font.width(label, 15, hud_spacing) + icon_gap, y0 + 10, meter, 6};
+        const Rectangle track{tx + label_width + icon_gap, y0 + 10, meter, 6};
         DrawRectangleRounded(track, 1, 5, Fade(ui_palette::muted, .30F));
         draw_meter(track, fill, tint);
     }
 
     // State chips under the pause button, only while the state applies.
-    float chip_y = bar_y + bar_h + 6;
+    float chip_y = ui_metrics::below_top_row;
+    const float chip_width = 10 + 2 * 7 + 6 + 10 +
+        std::max(font.width("Spread", 13, hud_spacing), font.width("In kelp", 13, hud_spacing));
     const auto chip = [&](Icon icon, const char* label, Color tint) {
-        const float w = 10 + 2 * 7 + 6 + font.width(label, 13, hud_spacing) + 10;
-        draw_panel({12, chip_y, w, 24});
-        draw_icon(icon, {12 + 10 + 7, chip_y + 12}, 7, tint);
-        font.text(label, 12 + 10 + 14 + 6, chip_y + 5, 13, tint, hud_spacing);
-        chip_y += 30;
+        constexpr float x = ui_metrics::margin, h = 24;
+        draw_panel({x, chip_y, chip_width, h}, interface_panel, ui_palette::edge, ui_metrics::radius_control);
+        draw_icon(icon, {x + 10 + 7, chip_y + 12}, 7, tint);
+        font.text(label, x + 10 + 14 + 6, chip_y + 5, 13, tint, hud_spacing);
+        chip_y += h + ui_metrics::stack_gap;
     };
     if (run.spread() > 0) chip(Icon::spread, "Spread", ui_palette::cool);
     if (in_kelp) chip(Icon::kelp, "In kelp", ui_palette::mint);
 }
 
-void draw_overlay(const UiFont& font, const char* title, const char* detail) {
-    draw_panel({219, 212, 522, 181});
-    font.text(title, 243, 225, 47);
-    font.text(detail, 246, 284, 17, interface_muted);
+/// Frame and header of the small centred cards, with the same metrics as the pause card:
+/// card_padding inside radius_card corners, a spaced eyebrow label, a 38 px title and a muted line.
+void draw_dialog(const UiFont& font, Rectangle card, const char* label, const char* title, const char* detail) {
+    draw_panel(card, interface_panel, ui_palette::edge, ui_metrics::radius_card);
+    const float x = card.x + ui_metrics::card_padding, y = card.y + ui_metrics::card_padding;
+    font.text(label, x, y, 12, ui_palette::mint, 1.55F);
+    font.text(title, x - 2, y + 16, 38);
+    font.text(detail, x, y + 64, 16, interface_muted);
 }
 
 void draw_screen_rim(Vector2 size, Color tint) {
@@ -1185,14 +1207,13 @@ void draw_world_glow(const UiFont& font, const Simulation& run, const ViewState&
 }
 
 /// Onboarding panel near the bottom centre: icon, headline and a muted detail line. Never covers the school.
-void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, bool demo_bar) {
+void draw_guide_hint(const UiFont& font, const GuideHint& hint, Vector2 size, float bottom) {
     if (hint.alpha <= .01F) return;
-    constexpr float icon_r = 10, pad = 14, height = 50;
+    constexpr float icon_r = 10, pad = ui_metrics::panel_padding, height = 50;
     const float width = std::max(font.width(hint.title, 17, .5F), font.width(hint.detail, 13, .5F)) + 2 * pad +
                         2 * icon_r + 10;
     const float x = (size.x - width) * .5F;
-    // Sit above the demo shortcut bar when it is shown.
-    const float y = size.y - (demo_bar ? 112 : 68) + (1 - hint.alpha) * 8;
+    const float y = bottom - height + (1 - hint.alpha) * 8;
     Icon icon = Icon::fish;
     Color accent = ui_palette::mint;
     switch (hint.topic) {
@@ -1247,6 +1268,12 @@ void draw_leviathan_marker(const UiFont& font, const Simulation& run, const View
     font.text(label, lx, ly, 13, Fade(tint, strength), .75F);
 }
 
+/// Whether a menu is a dimmed card over the world; the HUD is hidden behind it.
+bool is_modal(Menu menu) noexcept {
+    return menu == Menu::paused || menu == Menu::restart || menu == Menu::victory || menu == Menu::extinct ||
+           menu == Menu::demo;
+}
+
 /// Screen-space interface over the world: alert rims, markers, edge threats and HUD.
 void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
                         const WorldPass& pass) {
@@ -1261,23 +1288,47 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
         draw_landmark_marker(font, run.world(), pass.center, pass.camera, pass.view, size);
         draw_threats(pass.threats, pass.camera, state.time, size);
         draw_leviathan_marker(font, run, state, pass, size);
-        // The level-up banner uses the same zone, so a hint waits until it is gone.
-        if (state.menu == Menu::playing && !state.banner.active()) draw_guide_hint(font, state.hint, size, state.demo);
-        draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
+        if (!is_modal(state.menu)) draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x);
     }
 }
 
-void draw_execution_info(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size) {
-    const float x = size.x - 298;
-    draw_panel({x - 12, 34, 286, 49});
+/// Backend, worker, population and timing readout: a panel under the top row on the right edge in
+/// play, or one centred caption under the demo bar on front pages (`caption`).
+void draw_execution_info(const UiFont& font, const Simulation& run, const ViewState& state, Vector2 size,
+                         bool caption = false) {
     const auto& config = run.execution();
     const auto backend = backend_names[static_cast<std::size_t>(config.backend)];
-    font.text(TextFormat("%s / %zu workers / %zu fish", backend.data(), config.workers, run.world().agents.size()),
-              x, 41, 14);
-    font.text(TextFormat("%d FPS / %s", state.fps, state.last_tick_ms
-              ? TextFormat("%.2f / %.2f ms (avg / last)", state.mean_tick_ms, *state.last_tick_ms)
-              : "Awaiting tick timing"),
-              x, 61, 14, interface_muted);
+    // Owned copies: TextFormat reuses a small ring of buffers.
+    const std::string load = TextFormat("%s / %zu workers / %zu fish", backend.data(), config.workers,
+                                        run.world().agents.size());
+    const std::string timing = TextFormat("%d FPS / %s", state.fps, state.last_tick_ms
+        ? TextFormat("%.2f / %.2f ms (avg / last)", state.mean_tick_ms, *state.last_tick_ms)
+        : "Awaiting tick timing");
+    if (caption) {
+        const std::string line = load + "   |   " + timing;
+        font.text(line.c_str(), (size.x - font.width(line.c_str(), 12)) * .5F, ui_metrics::below_top_row, 12,
+                  interface_muted);
+        return;
+    }
+    constexpr float width = 286, height = 49;
+    const float left = size.x - ui_metrics::margin - width, top = ui_metrics::below_top_row;
+    draw_panel({left, top, width, height});
+    const float x = left + ui_metrics::panel_padding;
+    font.text(load.c_str(), x, top + 7, 14);
+    font.text(timing.c_str(), x, top + 27, 14, interface_muted);
+}
+
+/// Demo shortcut bar, centred: in the (empty) top row of front pages, otherwise at the bottom margin.
+void draw_demo_bar(const UiFont& font, Vector2 size, bool top_row) {
+    constexpr const char* keys = "F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth";
+    constexpr float pad = ui_metrics::panel_padding, between = 20, height = ui_metrics::top_row_height;
+    const float label = font.width("DEMO", 16);
+    const float width = pad + label + between + font.width(keys, 14) + pad;
+    const float x = (size.x - width) * .5F;
+    const float y = top_row ? ui_metrics::top_row_y : size.y - ui_metrics::margin - height;
+    draw_panel({x, y, width, height});
+    font.text("DEMO", x + pad, y + 7, 16, violet);
+    font.text(keys, x + pad + label + between, y + 8, 14);
 }
 
 /// Whether the bottom-centre Leviathan panel is on screen for this boss state.
@@ -1286,15 +1337,16 @@ bool leviathan_warning_shown(const Agent& boss) {
            (boss.attack.phase == AttackPhase::recovery && boss.attack.ticks > Simulation::lunge_recovery);
 }
 
-void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size) {
-    if (!leviathan_warning_shown(boss)) return;
+constexpr float leviathan_warning_height = 62;
+
+void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size, float bottom) {
     const bool charging = boss.attack.phase == AttackPhase::windup;
     const Color accent = charging ? ui_palette::ember : ui_palette::gold;
     const char* title = charging ? "LEVIATHAN CHARGING" : "LEVIATHAN MISSED";
     const char* detail = charging ? "Dash out of the attack path" : "Counterattack while it recovers";
     const float x = size.x * .5F;
-    const float y = size.y - 115;
-    draw_panel({x - 169, y, 338, 62}, interface_panel, accent);
+    const float y = bottom - leviathan_warning_height;
+    draw_panel({x - 169, y, 338, leviathan_warning_height}, interface_panel, accent);
     font.text(title, x - font.width(title, 18) * .5F, y + 8, 18, accent);
     font.text(detail, x - font.width(detail, 14) * .5F, y + 31, 14, interface_text);
     if (charging) {
@@ -1306,13 +1358,15 @@ void draw_leviathan_warning(const UiFont& font, const Agent& boss, Vector2 size)
 void draw_game_menu(const UiFont& font, const Simulation& run, const ViewState& state) {
     switch (state.menu) {
     case Menu::paused: draw_pause_menu(font, run, state.pause, state.settings, state.mouse, state.fullscreen, state.time); break;
-    case Menu::restart: draw_overlay(font, "Restart?", "Your current school will be lost."); break;
+    case Menu::restart:
+        draw_dialog(font, {300, 180, 360, 240}, "NEW RUN", "Restart?", "Your current school will be lost.");
+        break;
     case Menu::victory: draw_ending_card(font, run, true, state.time); break;
     case Menu::extinct: draw_ending_card(font, run, false, state.time); break;
     case Menu::demo:
-        draw_panel({248, 104, 464, 404});  // six 48 px rows from y 202 plus padding
-        font.text("Demo scenes", 277, 121, 35);
-        font.text("Choose a preset  /  1-6   /   F2 or Esc to close", 277, 169, 16, interface_muted);
+        // Six 48 px rows from y 208 plus padding.
+        draw_dialog(font, {253, 88, 454, 424}, "DEMO", "Demo scenes",
+                    "Choose a preset  /  1-6   /   F2 or Esc to close");
         break;
     default: break;
     }
@@ -1377,24 +1431,26 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
             draw_world(font, run, state, frame.size, *pass, hits);
         }
         draw_world_overlay(font, run, state, frame.size, *pass);
-        if (scene->near_boss && state.menu == Menu::playing) draw_leviathan_warning(font, *scene->boss, frame.size);
         if (state.menu == Menu::playing && !run.game_over()) {
-            // Stack above the demo shortcut bar and the Leviathan warning when either is shown.
-            float bottom = frame.size.y - (state.demo ? 51 : 10);
-            if (scene->near_boss && leviathan_warning_shown(*scene->boss)) bottom = frame.size.y - 123;
-            draw_level_banner(font, state.banner, frame.size.x, bottom, state.time);
+            // Bottom-centre stack, upwards from the demo bar: Leviathan warning, then banner or hint.
+            float bottom = frame.size.y - (state.demo ? ui_metrics::demo_bar_space : ui_metrics::margin);
+            if (scene->near_boss && leviathan_warning_shown(*scene->boss)) {
+                draw_leviathan_warning(font, *scene->boss, frame.size, bottom);
+                bottom -= leviathan_warning_height + ui_metrics::stack_gap;
+            }
+            // The level-up banner uses the same slot, so a hint waits until it is gone.
+            if (state.banner.active()) draw_level_banner(font, state.banner, frame.size.x, bottom, state.time);
+            else draw_guide_hint(font, state.hint, frame.size, bottom);
         }
-        if (state.developer_info && !state.demo) draw_execution_info(font, run, state, frame.size);
-        switch (state.menu) {
-        case Menu::paused: case Menu::restart: case Menu::victory: case Menu::extinct: case Menu::demo:
-            DrawRectangleRec({0, 0, frame.size.x, frame.size.y}, Fade(interface_ink, .74F));
-            break;
-        default: break;
+        if (state.developer_info && !state.demo && !is_modal(state.menu)) {
+            draw_execution_info(font, run, state, frame.size);
         }
+        if (is_modal(state.menu)) DrawRectangleRec({0, 0, frame.size.x, frame.size.y}, Fade(interface_ink, .74F));
     }
 
     rlPushMatrix();
-    rlTranslatef(frame.menu_origin.x, frame.menu_origin.y, 0);
+    const Vector2 origin = frame.menu_origin_for(state.menu, state.demo, run);
+    rlTranslatef(origin.x, origin.y, 0);
     if (front) {
         draw_front_page(font, state.menu, state.time, state.audio_status,
                         {-frame.menu_origin.x, -frame.menu_origin.y, frame.size.x, frame.size.y});
@@ -1404,12 +1460,8 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
     draw_buttons(font, layout(state.menu, run), state.mouse);
     rlPopMatrix();
     if (state.demo) {
-        draw_execution_info(font, run, state, frame.size);
-        const float x = frame.size.x - 543;
-        const float y = frame.size.y - 43;
-        draw_panel({x, y, 531, 33});
-        font.text("DEMO", x + 12, y + 7, 16, violet);
-        font.text("F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth", x + 82, y + 8, 14);
+        if (!is_modal(state.menu)) draw_execution_info(font, run, state, frame.size, front);
+        draw_demo_bar(font, frame.size, front);
     }
 }
 
@@ -1427,6 +1479,19 @@ FrameLayout frame_layout(int width, int height) {
 Vector2 FrameLayout::mouse_position(Vector2 point, Vector2 window_size) const {
     // Convert client coordinates (points on macOS, pixels on Windows) to the layout.
     return {point.x * (size.x / window_size.x), point.y * (size.y / window_size.y)};
+}
+
+Vector2 FrameLayout::menu_origin_for(Menu menu, bool demo, const Simulation& run) const {
+    // The in-game pause button belongs to the HUD: anchored to the window, not to the centred canvas.
+    if (menu == Menu::playing) return {};
+    Vector2 origin = menu_origin;
+    if (menu == Menu::paused || menu == Menu::victory || menu == Menu::extinct) {
+        // Centre the content-sized card between the top margin and the margin or demo bar.
+        const float limit = size.y - (demo ? ui_metrics::demo_bar_space : ui_metrics::margin);
+        const float card_bottom = card_floor(menu, run) + ui_metrics::card_padding;
+        origin.y = (ui_metrics::margin + limit - ui_metrics::card_y - card_bottom) * .5F;
+    }
+    return origin;
 }
 
 Camera2D FrameLayout::world_camera(Camera2D camera) const {
