@@ -464,19 +464,35 @@ void draw_hunt_cue(const Simulation& run, const Agent& fish, float visibility, f
         const float glow = boss ? .40F + .32F * charge : (mature ? .28F : .14F) + (mature ? .44F : .36F) * charge;
         DrawCircleGradient(p.x, p.y, (boss ? 3.1F : mature ? 2.1F : 1.75F) * size, Fade(flare, glow * visibility),
                            Fade(danger_light, 0));
+    }
+}
+
+/// Attack heading cues (windup dashes, lunge streaks). Drawn after every creature, so a packed school
+/// cannot hide where the strike is going; they stay thin enough not to cover the school itself.
+void draw_attack_path(const Simulation& run, const Agent& fish, float visibility) {
+    const float size = fish.size();
+    if (fish.attack.phase == AttackPhase::windup) {
+        const auto tuning = predator_tuning(zone_at(run.world().depth_at(fish.position)));
+        const bool boss = fish.species == Species::leviathan;
+        const unsigned duration = boss ? Simulation::leviathan_windup : tuning.windup_ticks;
+        const float charge = std::min(1.0F, (1.0F - std::min(1.0F, static_cast<float>(fish.attack.ticks) / duration)) *
+                                            (mature_hunter(fish) ? 1.35F : 1.0F));
+        const Color flare = boss ? Color{255, 132, 81, 255} : danger_light;
         const float reach = species_parameters(fish.species).speed * tuning.speed_multiplier *
                             (2.5F * Simulation::lunge_ticks / 60);
         for (int i = 0; i < 5; ++i) {
             const auto start = fish.position + fish.attack.heading * (size + i * reach / 5);
             const auto end = start + fish.attack.heading * (reach / 9);
-            DrawLineEx(point(start), point(end), boss ? 6 + 4 * charge : 2 + 2 * charge,
-                       Fade(flare, (boss ? .78F + .22F * charge : .38F + .57F * charge) * visibility));
+            DrawLineEx(point(start), point(end), boss ? 4 + 3 * charge : 2 + 2 * charge,
+                       Fade(flare, (boss ? .72F + .22F * charge : .38F + .57F * charge) * visibility));
         }
     } else if (fish.attack.phase == AttackPhase::lunge) {
         const Vec2 side{-fish.attack.heading.y, fish.attack.heading.x};
         for (int i = -2; i <= 2; ++i) {
-            const auto start = fish.position + side * (i * size * .22F);
-            const auto tail = start - fish.attack.heading * (size * (2.9F - .38F * std::abs(i)) + 20);
+            // Starts behind the body so the streaks never cross the predator's own silhouette.
+            const auto start = fish.position + side * (i * size * .22F) - fish.attack.heading * (size * 1.1F);
+            const auto tail = fish.position + side * (i * size * .22F) -
+                              fish.attack.heading * (size * (2.9F - .38F * std::abs(i)) + 20);
             DrawLineEx(point(start), point(tail), std::max(1.5F, size * .075F),
                        Fade(danger_light, visibility * (i == 0 ? .50F : .22F)));
         }
@@ -732,6 +748,14 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             }
         }
         if (state.hitboxes) draw_hitboxes(fish);
+    }
+    for (const auto& fish : run.world().agents) {
+        if (fish.player() || fish.camouflaged || fish.attack.phase == AttackPhase::idle) continue;
+        if (!CheckCollisionPointRec(point(fish.position), nearby)) continue;
+        const float visibility = light.visibility(fish.position);
+        // Same gate as the body pass: no cue for a predator that is not drawn at all.
+        if (visibility < .04F || !CheckCollisionCircleRec(point(fish.position), fish.size() * 2.9F + 3, view)) continue;
+        draw_attack_path(run, fish, std::max(.48F, visibility));
     }
 }
 
