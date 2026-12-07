@@ -265,10 +265,28 @@ float surface_wave(float x, float time) {
            2.5F * std::sin(x * .061F + time * 3.4F);
 }
 
+/// Sky heights (world units above the still waterline) of the gradient stops.
+constexpr float sky_mid_height = 90, sky_high_height = 270;
+/// Hazy daylight at the waterline, darkening upward.
+constexpr Color sky_low{136, 190, 189, 255}, sky_mid{98, 156, 168, 255}, sky_high{52, 103, 127, 255};
+
+/// One vertical strip of sky from the wave line (`ya`, `yb`) up to `top`, with per-stop opacity.
+/// Call between rlBegin(RL_TRIANGLES) and rlEnd().
+void sky_strip(float x, float step, float ya, float yb, float top, float low, float mid, float high) {
+    const auto vertex = [](float vx, float vy, Color c) { rlColor4ub(c.r, c.g, c.b, c.a); rlVertex2f(vx, vy); };
+    const auto band = [&](float upper, Color upper_color, float lower_a, float lower_b, Color lower_color) {
+        vertex(x, upper, upper_color); vertex(x, lower_a, lower_color); vertex(x + step, lower_b, lower_color);
+        vertex(x, upper, upper_color); vertex(x + step, lower_b, lower_color); vertex(x + step, upper, upper_color);
+    };
+    const float mid_y = -sky_mid_height, high_y = -sky_high_height;
+    band(mid_y, Fade(sky_mid, mid), ya, yb, Fade(sky_low, low));
+    band(high_y, Fade(sky_high, high), mid_y, mid_y, Fade(sky_mid, mid));
+    if (top < high_y) band(top, Fade(sky_high, high), high_y, high_y, Fade(sky_high, high));
+}
+
 /// The sea surface seen from just below: hazy daylight above the waterline, a moving wave line
 /// with a bright crest, and a glow that fades a few hundred units down into the water.
 void draw_surface(Rectangle view, float time) {
-    constexpr Color sky_low{128, 182, 182, 255}, sky_high{71, 134, 150, 255};
     constexpr Color crest{226, 250, 244, 255}, glow{170, 232, 226, 255};
     const float left = view.x - 40, right = view.x + view.width + 40;
     const auto wave = [time](float x) { return surface_wave(x, time); };
@@ -281,12 +299,8 @@ void draw_surface(Rectangle view, float time) {
     Vector2 previous{left, wave(left)};
     for (float x = left + step; x <= right + step; x += step) {
         const Vector2 next{x, wave(x)};
-        const Vector2 sky_a{previous.x, top}, sky_b{next.x, top};
-        // Vertical gradient per column: hazy near the waterline, deeper blue higher up.
         rlBegin(RL_TRIANGLES);
-        const auto vertex = [](Vector2 v, Color c) { rlColor4ub(c.r, c.g, c.b, c.a); rlVertex2f(v.x, v.y); };
-        vertex(sky_a, sky_high); vertex(previous, sky_low); vertex(next, sky_low);
-        vertex(sky_a, sky_high); vertex(next, sky_low); vertex(sky_b, sky_high);
+        sky_strip(previous.x, step, previous.y, next.y, top, 1, 1, 1);
         rlEnd();
         DrawLineEx(previous, next, 3.0F, Fade(crest, .85F));
         DrawLineEx({previous.x, previous.y + 7}, {next.x, next.y + 7}, 1.5F, Fade(crest, .30F));
@@ -297,7 +311,7 @@ void draw_surface(Rectangle view, float time) {
 /// Drawn after the rock: haze over any rock above the waterline (lighter, farther) and a soft bright
 /// gradient just below the wave line, so walls dissolve into the surface instead of being cut off.
 void draw_surface_haze(Rectangle view, float time) {
-    constexpr Color haze{128, 182, 182, 255}, bright{190, 238, 230, 255};
+    constexpr Color bright{190, 238, 230, 255};
     const float left = view.x - 40, right = view.x + view.width + 40;
     const float top = view.y - 40;
     constexpr float step = 14, depth = 26;
@@ -305,9 +319,7 @@ void draw_surface_haze(Rectangle view, float time) {
     rlBegin(RL_TRIANGLES);
     for (float x = left; x <= right; x += step) {
         const float ya = surface_wave(x, time), yb = surface_wave(x + step, time);
-        const Color far_a = Fade(haze, .50F), near_a = Fade(haze, .84F);
-        vertex({x, top}, far_a); vertex({x, ya}, near_a); vertex({x + step, yb}, near_a);
-        vertex({x, top}, far_a); vertex({x + step, yb}, near_a); vertex({x + step, top}, far_a);
+        sky_strip(x, step, ya, yb, top, .84F, .70F, .52F);
         const Color glow = Fade(bright, .36F), none = Fade(bright, 0);
         vertex({x, ya}, glow); vertex({x, ya + depth}, none); vertex({x + step, yb + depth}, none);
         vertex({x, ya}, glow); vertex({x + step, yb + depth}, none); vertex({x + step, yb}, glow);
