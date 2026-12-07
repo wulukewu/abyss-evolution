@@ -251,3 +251,4 @@
 - 玩家魚黑點修正（2026-12-07，fix/art-player-specks）：群魚身上的暗色小方塊／十字是貼圖網格被剔除的洞。rig 變形（鰭拍動、衝刺時的尾波）會把格子折成凹四邊形或蝴蝶結，raylib 把 quad 沿 0-2 對角拆成兩個三角形，繞向相反的那半被背面剔除而露出底下的暗色。改成單一凹角格子旋轉頂點順序讓對角線過凹角、蝴蝶結格子拆成各自定向的兩個退化 quad（`creature_art.cpp` submit）；排除了向量發光器官疊層（玩家沒有 emissive 多邊形）、暗邊、遮罩層、嘴楔、擊中粒子。同次讓 `abyss_art_sheet small|school` 支援 `--shade`／`--recolor`。
 
 - 午夜區大型掠食者可讀性（2026-12-07，fix/art-midnight-predators）：深水（deep_style>.5）且體型 >=34、與玩家關係不是可吞食的魚（angler、gulper、octopus、barracuda、squid 與 Leviathan；Leviathan 對中型魚群是 swarm 而非 danger，原條件會漏掉它）多畫一層同尺寸、上移 2-3.5 px 的暗餘燼紅 #BE4230 頂緣，只露出受光的上緣（量測：邊緣亮度約為上方 8 px 背景的 1.5 倍）；Leviathan 保留深青側緣。眼睛光暈半徑 x1.15、強度 x1.15，swarm 關係者只取 45% 以免變成粉紅光團。全幀平均亮度差在 ±2% 內（畫面物件移動造成的雜訊同量級）。僅 Leviathan 場景能做乾淨對照，其他午夜大魚場景受 demo 不確定性影響，未能取得穩定畫面。
+- 關係色修正（2026-12-07，同分支）：頂緣顏色改依關係（danger 用暗餘燼 #BE4230、swarm 用暗金 #B89242），眼睛加強只給 danger，避免把可圍攻的目標（例如對中型魚群的 Leviathan）標成「快逃」；符合第 147 行「邊緣光顏色表達關係」的規則。#29 把 Leviathan 側緣改成深青時拿掉了它的圍攻金色提示，現在由頂緣補回。
