@@ -1,0 +1,321 @@
+name: Release
+
+# Owner-triggered release pipeline: builds the three desktop packages on their
+# native runners, attaches a SHA256SUMS.txt and opens ONE draft GitHub Release.
+# Nothing is published automatically: the owner reviews, tries the packages and
+# presses Publish (publishing is also what activates the
+# releases/latest/download/... direct links used by the project website).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag name, vYYYY.MM.DD[.N]; leave empty to pick today with the next free suffix'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write # push the release tag and open the draft release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  linux-desktop:
+    name: Linux x86_64 release package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure and build desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+          cmake --preset desktop-release -DBUILD_TESTING=OFF
+          cmake --build --preset desktop-release --target abyss --parallel 3
+      - name: Package and smoke-test Linux download
+        run: |
+          mkdir -p package out
+          install -m 755 build/desktop-release/abyss package/abyss
+          cp docs/delivery/HOW_TO_RUN.txt assets/fonts/OFL.txt package/
+          tar -C package -czf out/abyss-linux-x86_64.tar.gz abyss HOW_TO_RUN.txt OFL.txt
+          tar -C out -xzf out/abyss-linux-x86_64.tar.gz
+          file out/abyss | grep -F x86-64
+          ldd out/abyss
+          out/abyss --help
+          {
+            echo "### Linux x86_64"
+            echo
+            echo "- Toolchain: $(uname -smr), $(c++ --version | head -n 1)"
+            echo "- Smoke test: \`file\`, \`ldd\` and \`abyss --help\` all passed."
+            echo "- Package size: $(wc -c < out/abyss-linux-x86_64.tar.gz) bytes."
+            echo "- Asset: \`abyss-linux-x86_64.tar.gz\`."
+          } > out/release-note-linux.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-linux-x86_64
+          path: out/abyss-linux-x86_64.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-note-linux
+          path: out/release-note-linux.md
+          if-no-files-found: error
+
+  macos-desktop:
+    name: macOS arm64 release package
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Configure and build desktop
+        run: |
+          cmake --preset desktop-release
+          cmake --build --preset desktop-release
+      - name: Package and smoke-test macOS download
+        run: |
+          mkdir -p package out
+          install -m 755 build/desktop-release/abyss package/abyss
+          cp docs/delivery/HOW_TO_RUN.txt assets/fonts/OFL.txt package/
+          (cd package && zip -9 ../out/abyss-macos-arm64.zip abyss HOW_TO_RUN.txt OFL.txt)
+          unzip -q out/abyss-macos-arm64.zip -d out
+          file out/abyss | grep -F arm64
+          otool -L out/abyss
+          out/abyss --help
+      - name: Test and record victory ticks
+        run: |
+          set -o pipefail
+          ctest --preset desktop-release -LE '^playthrough$' -j 3 | tee ctest.log
+          mkdir traces
+          : > traces/victory-ticks.txt
+          for seed in 20261130 73; do
+            build/desktop-release/abyss_playthrough --trace-grid "$seed" > "traces/$seed.trace"
+            grep "victory_tick=" "traces/$seed.trace" | tee -a traces/victory-ticks.txt
+          done
+          {
+            echo "### macOS arm64"
+            echo
+            echo "- Toolchain: $(sw_vers -productVersion), AppleClang $(c++ --version | sed -n 's/^Apple clang version \([^.]*\)\..*/\1/p' | head -n 1) ($(uname -m))"
+            echo "- Core CTest: $(grep -o '[0-9]*% tests passed.*out of [0-9]*' ctest.log | tail -n 1)."
+            echo "- Two-seed Grid victory ticks:"
+            echo '```'
+            cat traces/victory-ticks.txt
+            echo '```'
+            echo "- Asset: \`abyss-macos-arm64.zip\`."
+          } > out/release-note-macos.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-macos-arm64
+          path: out/abyss-macos-arm64.zip
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-note-macos
+          path: out/release-note-macos.md
+          if-no-files-found: error
+
+  windows-desktop:
+    name: Windows x64 release package
+    runs-on: windows-2022
+    defaults:
+      run:
+        working-directory: source with spaces
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+          path: source with spaces
+      - name: Configure and build with MSVC
+        run: |
+          cmake --version
+          cmake --preset windows-release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build --preset windows-release --parallel 4
+      - name: Package and smoke-test Windows download
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Path package,out
+          Copy-Item build/windows-release/Release/abyss.exe,docs/delivery/HOW_TO_RUN.txt,assets/fonts/OFL.txt package
+          Compress-Archive -Path package/* -DestinationPath out/abyss-windows-x64.zip
+          Expand-Archive out/abyss-windows-x64.zip out/unpacked
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $dumpbin = & $vswhere -latest -version '[17.0,18.0)' -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | Select-Object -First 1
+          $headers = & $dumpbin /headers /dependents out/unpacked/abyss.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $headers
+          if (-not ($headers -match '8664 machine \(x64\)') -or -not ($headers -match 'subsystem \(Windows GUI\)')) {
+            throw 'Expected an x64 Windows GUI executable'
+          }
+          if ($headers -match 'raylib\.dll|vcruntime\S*\.dll|msvcp\S*\.dll|ucrtbase\.dll|api-ms-win-crt-') {
+            throw 'Unexpected dynamic raylib or CRT dependency'
+          }
+          $mt = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/*/x64/mt.exe" |
+            Sort-Object FullName | Select-Object -Last 1
+          & $mt.FullName -nologo '-inputresource:out/unpacked/abyss.exe;#1' -out:out/manifest.xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $manifest = [xml](Get-Content out/manifest.xml -Raw)
+          if ($manifest.SelectSingleNode("//*[local-name()='dpiAwareness']").InnerText -ne 'PerMonitorV2') {
+            throw 'Expected a PerMonitorV2 DPI manifest in the packaged executable'
+          }
+          $license = Start-Process out/unpacked/abyss.exe -ArgumentList '--font-license' -Wait -PassThru -RedirectStandardOutput out/license.txt
+          if ($license.ExitCode -ne 0 -or (Get-Content out/license.txt -Raw) -notmatch 'SIL OPEN FONT LICENSE') {
+            throw 'The packaged executable could not read its embedded font license'
+          }
+      - name: Test and record victory ticks
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ctest --preset windows-release -LE '^playthrough$' -j 3 > ctest.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Content ctest.log | Select-Object -Last 20
+          New-Item -ItemType Directory traces
+          $ticks = @()
+          foreach ($seed in 20261130,73) {
+            & build/windows-release/Release/abyss_playthrough.exe --trace-grid $seed > "traces/$seed.trace"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $match = Select-String -SimpleMatch 'victory_tick=' -Path "traces/$seed.trace"
+            foreach ($line in $match.Line) { $ticks += "$seed -> $line" }
+          }
+          $summary = (Select-String -Path ctest.log -Pattern '\d+% tests passed.*').Line |
+            Select-Object -Last 1
+          $note = @(
+            '### Windows x64',
+            '',
+            '- Toolchain: Windows Server ' + $PSVersionTable.BuildVersion + ', MSVC x64.',
+            '- Static-link checks: x64 GUI subsystem, no dynamic raylib/CRT dependencies, PerMonitorV2 manifest, embedded font licence readable. All passed.',
+            '- Core CTest: ' + $summary + '.',
+            '- Two-seed Grid victory ticks:'
+          )
+          foreach ($t in $ticks) { $note += '- ' + $t }
+          $note += ''
+          $note += '- Asset: `abyss-windows-x64.zip`.'
+          Set-Content -Path out/release-note-windows.md -Value $note
+          Get-Content out/release-note-windows.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: abyss-windows-x64
+          path: source with spaces/out/abyss-windows-x64.zip
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-note-windows
+          path: source with spaces/out/release-note-windows.md
+          if-no-files-found: error
+
+  draft-release:
+    name: Tag, checksum and open the draft release
+    needs: [linux-desktop, macos-desktop, windows-desktop]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+      - name: Generate SHA256SUMS.txt
+        run: |
+          find dist -type f \( -name 'abyss-*.zip' -o -name 'abyss-*.tar.gz' \) -print0 | sort -z |
+            while IFS= read -r -d '' f; do
+              printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$(basename "$f")"
+            done > dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+          # Verify every entry by recomputing it from the artifact directory;
+          # each package basename must exist exactly once.
+          fail=0
+          while IFS= read -r line; do
+            hash="${line%% *}"
+            base="${line##*  }"
+            mapfile -d '' matches < <(find dist -type f -name "$base" -print0)
+            if [ "${#matches[@]}" -ne 1 ]; then
+              echo "::error::Expected exactly one $base, found ${#matches[@]}"
+              fail=1
+              continue
+            fi
+            if [ "$(sha256sum "${matches[0]}" | cut -d' ' -f1)" != "$hash" ]; then
+              echo "::error::Checksum mismatch for $base"
+              fail=1
+            fi
+          done < dist/SHA256SUMS.txt
+          exit "$fail"
+      - name: Pick the release tag
+        id: tag
+        run: |
+          set -eu
+          provided='${{ github.event.inputs.version }}'
+          if [ -n "$provided" ]; then
+            case "$provided" in
+              v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9]|v[0-9][0-9][0-9][0-9].[0-9][0-9].[0-9][0-9].[0-9]*) ;;
+              *) echo "::error::Version '$provided' does not match vYYYY.MM.DD[.N]"; exit 1 ;;
+            esac
+            if gh api "repos/$REPO/git/ref/tags/$provided" > /dev/null 2>&1; then
+              echo "::error::Tag $provided already exists"; exit 1
+            fi
+            echo "name=$provided" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="v$(date -u +%Y.%m.%d)"
+          tag=""
+          for candidate in "$base" "$base".1 "$base".2 "$base".3 "$base".4 "$base".5 \
+                           "$base".6 "$base".7 "$base".8 "$base".9; do
+            if ! gh api "repos/$REPO/git/ref/tags/$candidate" > /dev/null 2>&1; then
+              tag="$candidate"
+              break
+            fi
+          done
+          if [ -z "$tag" ]; then
+            echo "::error::All candidate tags for today ($base .. $base.9) are taken; pass the version input explicitly"
+            exit 1
+          fi
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+      - name: Push the annotated release tag
+        run: |
+          set -eu
+          sha='${{ github.sha }}'
+          payload_tag=$(jq -nc --arg tag '${{ steps.tag.outputs.name }}' --arg sha "$sha" \
+            '{tag: $tag, message: ("Release " + $tag), object: $sha, type: "commit"}')
+          tag_sha=$(gh api "repos/$REPO/git/tags" --input - <<< "$payload_tag" --jq '.sha')
+          payload_ref=$(jq -nc --arg tag '${{ steps.tag.outputs.name }}' --arg sha "$tag_sha" \
+            '{ref: ("refs/tags/" + $tag), sha: $sha}')
+          gh api "repos/$REPO/git/refs" --input - <<< "$payload_ref" > /dev/null
+      - name: Assemble the release notes
+        run: |
+          {
+            echo '**Commit:** `${{ github.sha }}`'
+            echo '**Source:** `${{ github.ref_name }}`'
+            echo
+            for f in dist/release-note-*/*.md; do
+              cat "$f"
+              echo
+            done
+            echo '## Files'
+            echo
+            echo '| Platform | File |'
+            echo '|---|---|'
+            echo '| Windows x64 | `abyss-windows-x64.zip` |'
+            echo '| Apple Silicon macOS | `abyss-macos-arm64.zip` |'
+            echo '| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64.tar.gz` |'
+            echo
+            echo 'Verify downloads against `SHA256SUMS.txt`. Filenames are version-stable; this release page is the single place that records which date-version (`${{ steps.tag.outputs.name }}`) they belong to.'
+            echo
+            echo 'The builds are neither signed nor notarized; see `HOW_TO_RUN.txt` inside each package for the SmartScreen / Gatekeeper workarounds. Direct links of the form `releases/latest/download/<filename>` start working once this draft is published.'
+          } > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Create the draft release
+        run: |
+          shopt -s nullglob
+          assets=(dist/*/abyss-*.zip dist/*/abyss-*.tar.gz dist/SHA256SUMS.txt)
+          gh release create '${{ steps.tag.outputs.name }}' "${assets[@]}" \
+            --draft \
+            --verify-tag \
+            --title 'Abyss Evolution ${{ steps.tag.outputs.name }}' \
+            --notes-file body.md

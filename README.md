@@ -118,6 +118,11 @@ Open `build/docs/html/index.html` in a browser to check the result.
 
 ## Download the desktop game
 
+Published builds live on [GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases) and can be
+downloaded without a GitHub account; `releases/latest/download/abyss-windows-x64.zip` (and the matching
+macOS and Linux filenames) always points at the newest published release. Use Actions artifacts (below)
+only for a specific branch or commit.
+
 Sign in to GitHub, open [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml),
 choose a successful run of the branch you want (usually `main`) and scroll to **Artifacts**.
 
