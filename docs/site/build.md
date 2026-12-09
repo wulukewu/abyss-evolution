@@ -8,27 +8,38 @@ the executable, so a build has no data files to copy and plays offline.
 
 ## Download a desktop build
 
-There is no packaged release yet. Every successful run of the
-[Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml) workflow attaches
-desktop builds as artifacts:
+Published releases are attached to
+[GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases): pick the latest release and grab
+the package for your platform, no GitHub account needed. Or use these direct links, which always point at
+the newest published release:
 
-1. Sign in to GitHub (artifacts are only downloadable when signed in).
-2. Open **Actions → Build and test** and choose a successful run of the branch you want, usually `main`.
-3. Scroll to **Artifacts** and download the one for your platform.
+| Platform | Direct download |
+|---|---|
+| Windows x64 | [`abyss-windows-x64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-windows-x64.zip) |
+| Apple Silicon macOS | [`abyss-macos-arm64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-arm64.zip) |
+| Ubuntu 24.04 x86_64 | [`abyss-linux-x86_64.tar.gz`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-linux-x86_64.tar.gz) |
 
-| Platform | Artifact | After unzipping the artifact |
-|---|---|---|
-| Windows x64 | `abyss-windows-x64` | Unzip the inner ZIP and double-click `abyss.exe`. |
-| Apple Silicon macOS | `abyss-macos-arm64` | Unzip the inner ZIP and run `./abyss` in that folder. |
-| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | Run `tar -xzf abyss-linux-x86_64.tar.gz`, then `./abyss`. |
-
-Each package contains a `HOW_TO_RUN.txt`. The builds are neither signed nor notarized. After checking where
+Filenames are version-stable; every release page records which date-version (`vYYYY.MM.DD[.N]`) and commit
+they were built from, together with `SHA256SUMS.txt` to verify the download. Each package contains a
+`HOW_TO_RUN.txt`. The builds are neither signed nor notarized. After checking where
 the file came from:
 
 - **Windows:** in the SmartScreen dialog choose *More info → Run anyway*.
 - **macOS:** right-click `abyss` in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss`.
 - **Ubuntu:** an X11 or XWayland session with OpenGL 3.3 is required. Missing libraries can be installed with
   `sudo apt install libgl1 libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6`.
+
+### Development builds from Actions
+
+Current packages are also produced by every full run of the
+[Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml) workflow as
+artifacts. Use this when you want the desktop build of a specific branch or commit rather than the newest
+published release:
+
+1. Sign in to GitHub (artifacts are only downloadable when signed in).
+2. Open **Actions → Build and test** and choose a successful run of the branch you want, usually `main`.
+3. Scroll to **Artifacts** and download the one for your platform (`abyss-windows-x64`,
+   `abyss-macos-arm64`, `abyss-linux-x86_64`). Artifacts expire after 90 days.
 
 ## Build from source
 

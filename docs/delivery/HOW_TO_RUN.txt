@@ -1,6 +1,7 @@
 Abyss: Evolution
 
-先解開 GitHub Actions 下載的外層 ZIP，再解開對應平台的遊戲壓縮檔。
+先解開下載的遊戲壓縮檔；若檔案取自 GitHub Actions 的 Artifacts（會多一層外層 ZIP），先解開外層 ZIP。
+GitHub Releases 上的檔案就是內層遊戲壓縮檔本身。
 執行檔已含字型及音訊。安裝完成後可離線遊玩。
 
 Windows x64：解開 abyss-windows-x64.zip，雙擊 abyss.exe。

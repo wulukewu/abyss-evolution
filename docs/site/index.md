@@ -8,7 +8,8 @@ Abyss: Evolution {#mainpage}
     <h2 class="ae-hero-title">ABYSS<span>E V O L U T I O N</span></h2>
     <p class="ae-hero-lead">Lead a school into the deep. Feed, evolve and take on the Leviathan.</p>
     <p class="ae-hero-actions">
-      <a class="ae-button ae-primary" href="play.html">How to play</a>
+      <a class="ae-button ae-primary" href="https://github.com/wulukewu/abyss-evolution/releases/latest">Download the game</a>
+      <a class="ae-button" href="play.html">How to play</a>
       <a class="ae-button" href="build.html">Download and build</a>
     </p>
   </div>
