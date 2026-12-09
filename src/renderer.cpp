@@ -744,11 +744,17 @@ void draw_agents(const UiFont& font, const Simulation& run, const ViewState& sta
             scale += .38F * pulse;
             if (run.frenzied()) {
                 tint = ColorLerp(tint, frenzy_light, .7F);
-                for (int trail = 3; trail > 0; --trail) {
-                    Agent echo = fish;
-                    echo.position = fish.position - fish.velocity * (.038F * trail);
-                    draw_creature(echo, state.time - trail * .035F, frenzy_light, .34F / trail, scale, false, 0,
-                                  Paint::flat);
+                // Echoes read as motion blur only at sprint pace: cruise-speed copies stacked up
+                // like separate fish (owner note 2026-12-09), so they fade in above cruise speed.
+                const float rush =
+                    std::sqrt(fish.velocity.x * fish.velocity.x + fish.velocity.y * fish.velocity.y);
+                if (const float gate = smooth(250.0F, 340.0F, rush); gate > 0) {
+                    for (int trail = 3; trail > 0; --trail) {
+                        Agent echo = fish;
+                        echo.position = fish.position - fish.velocity * (.038F * trail);
+                        draw_creature(echo, state.time - trail * .035F, frenzy_light,
+                                      (.34F / trail) * gate, scale, false, 0, Paint::flat);
+                    }
                 }
                 DrawCircleGradient(fish.position.x, fish.position.y, fish.body_size * 2.4F,
                                    Fade(frenzy_light, .54F), Fade(frenzy_light, 0));
