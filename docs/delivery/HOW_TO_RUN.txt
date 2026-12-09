@@ -7,7 +7,7 @@ GitHub Releases 上的檔案就是內層遊戲壓縮檔本身。
 Windows x64：解開 abyss-windows-x64.zip，雙擊 abyss.exe。
 若 SmartScreen 因未簽章而阻擋，確認來源後可選「其他資訊」→「仍要執行」。
 
-Apple Silicon macOS：解開 abyss-macos-arm64.zip，於該目錄的終端機執行 ./abyss。
+macOS（Intel 與 Apple Silicon 通用 universal2 包）：解開 abyss-macos-universal2.zip，於該目錄的終端機執行 ./abyss。
 若 Gatekeeper 因未經公證而阻擋，確認來源後可在 Finder 對 abyss 按右鍵「打開」；
 或在該目錄執行 xattr -d com.apple.quarantine ./abyss，再執行 ./abyss。
 

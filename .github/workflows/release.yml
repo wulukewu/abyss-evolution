@@ -67,7 +67,7 @@ jobs:
           if-no-files-found: error
 
   macos-desktop:
-    name: macOS arm64 release package
+    name: macOS universal2 release package
     runs-on: macos-15
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
@@ -82,11 +82,25 @@ jobs:
           mkdir -p package out
           install -m 755 build/desktop-release/abyss package/abyss
           cp docs/delivery/HOW_TO_RUN.txt assets/fonts/OFL.txt package/
-          (cd package && zip -9 ../out/abyss-macos-arm64.zip abyss HOW_TO_RUN.txt OFL.txt)
-          unzip -q out/abyss-macos-arm64.zip -d out
-          file out/abyss | grep -F arm64
-          otool -L out/abyss
-          out/abyss --help
+          (cd package && zip -9 ../out/abyss-macos-universal2.zip abyss HOW_TO_RUN.txt OFL.txt)
+          unzip -q out/abyss-macos-universal2.zip -d out
+          file out/abyss | tee smoke.log | grep -F 'universal binary with 2 architectures'
+          grep -oE 'architectures: \[[^]]*\]' smoke.log | tee -a smoke.log
+          lipo -info out/abyss | tee -a smoke.log
+          lipo -info out/abyss | grep -F 'x86_64 arm64'
+          otool -l out/abyss | awk '/minos/{print; found=1} END{if (!found) exit 1}' | tee -a smoke.log
+          otool -l out/abyss | grep -A2 'minos' | grep 'version:' | head -2 | tee -a smoke.log
+          ./out/abyss --help
+          arch -x86_64 out/abyss --help
+          {
+            echo "### macOS universal2"
+            echo
+            echo "- Toolchain: $(sw_vers -productVersion), AppleClang $(c++ --version | sed -n 's/^Apple clang version \([^.]*\)\..*/\1/p' | head -n 1)"
+            echo "- Architectures and minimum OS per slice:"
+            echo '```'
+            cat smoke.log
+            echo '```'
+          } > out/release-note-slices.md
       - name: Test and record victory ticks
         run: |
           set -o pipefail
@@ -106,18 +120,23 @@ jobs:
             echo '```'
             cat traces/victory-ticks.txt
             echo '```'
-            echo "- Asset: \`abyss-macos-arm64.zip\`."
+            echo "- Asset: \`abyss-macos-universal2.zip\`."
           } > out/release-note-macos.md
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: abyss-macos-arm64
-          path: out/abyss-macos-arm64.zip
+          name: abyss-macos-universal2
+          path: out/abyss-macos-universal2.zip
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-note-macos
           path: out/release-note-macos.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-note-slices
+          path: out/release-note-slices.md
           if-no-files-found: error
 
   windows-desktop:
@@ -302,7 +321,7 @@ jobs:
             echo '| Platform | File |'
             echo '|---|---|'
             echo '| Windows x64 | `abyss-windows-x64.zip` |'
-            echo '| Apple Silicon macOS | `abyss-macos-arm64.zip` |'
+            echo '| macOS (Intel and Apple Silicon) | `abyss-macos-universal2.zip` |'
             echo '| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64.tar.gz` |'
             echo
             echo 'Verify downloads against `SHA256SUMS.txt`. Filenames are version-stable; this release page is the single place that records which date-version (`${{ steps.tag.outputs.name }}`) they belong to.'
