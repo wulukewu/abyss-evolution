@@ -35,10 +35,12 @@
     },
     {
       "name": "desktop-release",
-      "displayName": "Desktop Release",
+      "displayName": "Desktop Release (macOS universal2, x86_64;arm64)",
       "inherits": "desktop-debug",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_OSX_ARCHITECTURES": "x86_64;arm64",
+        "CMAKE_OSX_DEPLOYMENT_TARGET": "11.0"
       }
     },
     {

@@ -3,7 +3,8 @@ Download and build {#build}
 
 \htmlonly<p class="ae-eyebrow">Getting started</p>\endhtmlonly
 
-The game runs on Windows x64, Apple Silicon macOS and Ubuntu 24.04 x86_64. Fonts and audio are embedded in
+The game runs on Windows x64, macOS (Intel and Apple Silicon, one universal2 package) and Ubuntu 24.04
+x86_64. Fonts and audio are embedded in
 the executable, so a build has no data files to copy and plays offline.
 
 ## Download a desktop build
@@ -16,7 +17,7 @@ the newest published release:
 | Platform | Direct download |
 |---|---|
 | Windows x64 | [`abyss-windows-x64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-windows-x64.zip) |
-| Apple Silicon macOS | [`abyss-macos-arm64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-arm64.zip) |
+| macOS (Intel and Apple Silicon) | [`abyss-macos-universal2.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-universal2.zip) |
 | Ubuntu 24.04 x86_64 | [`abyss-linux-x86_64.tar.gz`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-linux-x86_64.tar.gz) |
 
 Filenames are version-stable; every release page records which date-version (`vYYYY.MM.DD[.N]`) and commit
@@ -39,7 +40,7 @@ published release:
 1. Sign in to GitHub (artifacts are only downloadable when signed in).
 2. Open **Actions → Build and test** and choose a successful run of the branch you want, usually `main`.
 3. Scroll to **Artifacts** and download the one for your platform (`abyss-windows-x64`,
-   `abyss-macos-arm64`, `abyss-linux-x86_64`). Artifacts expire after 90 days.
+   `abyss-macos-universal2`, `abyss-linux-x86_64`). Artifacts expire after 90 days.
 
 ## Build from source
 
@@ -90,9 +91,10 @@ ctest --preset desktop-release --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-### Apple Silicon macOS
+### macOS (Intel and Apple Silicon)
 
-Run in a native arm64 terminal. The first time, install the tools with `xcode-select --install` and
+The release preset builds a universal2 binary (`x86_64;arm64`, minimum macOS 11). Run in a native
+terminal. The first time, install the tools with `xcode-select --install` and
 `brew install cmake ninja`.
 
 ```sh

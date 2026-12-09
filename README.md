@@ -133,7 +133,7 @@ The full tier must be green before merging; see [CI tiers](docs/DEVELOPMENT.md#c
 | Platform | Artifact | After unzipping |
 |---|---|---|
 | Windows x64 | `abyss-windows-x64` | Unzip the inner ZIP and double-click `abyss.exe`. |
-| Apple Silicon macOS | `abyss-macos-arm64` | Unzip the inner ZIP and run `./abyss` in that folder. |
+| macOS (Intel and Apple Silicon) | `abyss-macos-universal2` | Unzip the inner ZIP and run `./abyss` in that folder. |
 | Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | `tar -xzf abyss-linux-x86_64.tar.gz`, then run `./abyss`. |
 
 Each package includes `HOW_TO_RUN.txt`. The builds are neither signed nor notarized. If the system blocks
@@ -180,7 +180,7 @@ test "$(uname -m)" = arm64
 git rev-parse HEAD
 cmake --preset desktop-release
 cmake --build --preset desktop-release --parallel 4
-file build/desktop-release/abyss | grep -F arm64
+lipo -info build/desktop-release/abyss | grep -F 'x86_64 arm64'
 ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```

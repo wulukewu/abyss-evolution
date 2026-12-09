@@ -42,7 +42,7 @@ Build 只使用工作流程層級的 `paths` 過濾。PR 以相對基底分支�
 
 ## Release 工作流程
 
-[Release](../.github/workflows/release.yml) 只能由作者從 Actions 頁面手動觸發（`workflow_dispatch`），合併或推送不會自動執行。它在原生 runner 上重建三個桌面下載包（檔名固定為 `abyss-windows-x64.zip`、`abyss-macos-arm64.zip`、`abyss-linux-x86_64.tar.gz`，不嵌入版本號），macOS 與 Windows 各跑 `-LE '^playthrough$'` 核心測試並錄兩條種子的勝利刻，然後產生 `SHA256SUMS.txt`、推送註解 tag、開一個 **draft** GitHub Release。版本採日期制 `vYYYY.MM.DD[.N]`；留空輸入時自動取當天第一個未被佔用的編號。發布與否始終由作者按下 Publish 決定；publish 之前 `releases/latest/download/<檔名>` 直鏈不會生效。Actions artifacts 仍是開發者取用特定分支／commit 建置的通道（90 天後過期），兩者分工見網站的 [Download and build](site/build.md)。
+[Release](../.github/workflows/release.yml) 只能由作者從 Actions 頁面手動觸發（`workflow_dispatch`），合併或推送不會自動執行。它在原生 runner 上重建三個桌面下載包（檔名固定為 `abyss-windows-x64.zip`、`abyss-macos-universal2.zip`、`abyss-linux-x86_64.tar.gz`，不嵌入版本號；macOS 是 `x86_64;arm64` universal2、最低 macOS 11，冒煙測試以 Rosetta 實跑 x86_64 切片），macOS 與 Windows 各跑 `-LE '^playthrough$'` 核心測試並錄兩條種子的勝利刻（trace 仍在原生 arm64 錄製），然後產生 `SHA256SUMS.txt`、推送註解 tag、開一個 **draft** GitHub Release。版本採日期制 `vYYYY.MM.DD[.N]`；留空輸入時自動取當天第一個未被佔用的編號。發布與否始終由作者按下 Publish 決定；publish 之前 `releases/latest/download/<檔名>` 直鏈不會生效。Actions artifacts 仍是開發者取用特定分支／commit 建置的通道（90 天後過期），兩者分工見網站的 [Download and build](site/build.md)。
 
 ## 核心資料與更新順序
 

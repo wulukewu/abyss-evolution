@@ -35,7 +35,7 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 | App icon（視窗、Windows 執行檔、網站、README） | #25 | `tools/icon/render_icon.py`；Windows CI 建置含圖示 | 手動上傳 GitHub 分享預覽圖 |
 | 貼圖網格美術（1254 px 原檔） | #26 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | 無（作者已在 Mac 確認可接受） |
 
-**工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。Release 工作流程（手動 dispatch、日期版號 `vYYYY.MM.DD[.N]`、固定檔名三平台下載包＋`SHA256SUMS.txt`、一律先開 draft release，publish 由作者按）於 2026-12-09 由作者授權新增；首發 draft 尚未建立，已 publish 前網站的 `releases/latest/download/<檔名>` 直鏈不會生效。2026-12-02「No formal release or tag authorized」的決定自此由「可建 pipeline、publish 仍由作者逐次決定」取代。
+**工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。Release 工作流程（手動 dispatch、日期版號 `vYYYY.MM.DD[.N]`、固定檔名三平台下載包＋`SHA256SUMS.txt`、一律先開 draft release，publish 由作者按）於 2026-12-09 由作者授權新增（PR #43）；首發 draft 尚未建立，已 publish 前網站的 `releases/latest/download/<檔名>` 直鏈不會生效。2026-12-02「No formal release or tag authorized」的決定自此由「可建 pipeline、publish 仍由作者逐次決定」取代。同日作者授權 macOS 改出 universal2 包（`x86_64;arm64`、deployment target 11.0），冒煙測試含 Rosetta 實跑 x86_64 切片；Intel Mac 支援的實機試玩仍 **PENDING**（作者可先以 `arch -x86_64` Rosetta 試玩代替）。
 
 **課程期限（依課程公告；實際報告日請向老師確認）：** 課綱列 12/18 報告，L10 p.6 標示 12/19 報告／展示，目標 12/17 前準備好；投影片 12/19 00:00、IEEE 報告 12/25 00:00 截止。`docs/delivery/` 是 Phase 6 改版前原型的交付快照，期末交付資料（6D–6F）待 Phase 7 玩法定案後依現行規則重做。
 

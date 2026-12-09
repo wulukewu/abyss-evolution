@@ -22,11 +22,11 @@ ctest --preset desktop-release --no-tests=error --output-on-failure
 
 其他組態：`headless-debug`、`headless-release`、`desktop-debug` 都以同名 configure／build／test preset 即可。無圖形組態不下載 raylib；Desktop Release 保留 37 項核心測試。使用已驗證的 raylib 來源快取離線重建桌面組態時，可額外傳 `-DFETCHCONTENT_SOURCE_DIR_RAYLIB=<解開的固定版本來源目錄>`；此覆寫會繞過 FetchContent 的首次下載驗雜湊，請只用先前已校驗的同一來源。
 
-**發行方式：同平台直接執行 `abyss`。** 預設靜態連結 raylib，魚、背景、UI 都由程式產生或由 raylib 內建提供，不必隨遊戲拷貝資產目錄。純終端的候選版指令比 `.app` 容易傳入 Demo 及後端旗標；`.app` 的圖示、簽署、Gatekeeper、公證與跨機搬移這次未實作或驗證。原生 Mac 按下列方式核對架構及連結：
+**發行方式：同平台直接執行 `abyss`。** 預設靜態連結 raylib，魚、背景、UI 都由程式產生或由 raylib 內建提供，不必隨遊戲拷貝資產目錄。純終端的候選版指令比 `.app` 容易傳入 Demo 及後端旗標；`.app` 的圖示、簽署、Gatekeeper、公證與跨機搬移這次未實作或驗證。原生 Mac 按下列方式核對架構及連結（desktop-release preset 現為 universal2：`x86_64;arm64`、最低 macOS 11；若你在特定架構重建，`lipo -thin` 後的切片可個別核對）：
 
 ```sh
 test "$(uname -m)" = arm64
-file build/desktop-release/abyss | grep -F arm64
+lipo -info build/desktop-release/abyss | grep -F 'x86_64 arm64'
 otool -L build/desktop-release/abyss
 ```
 
