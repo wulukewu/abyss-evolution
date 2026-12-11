@@ -54,8 +54,8 @@ struct Settings {
 /**
  * @brief Per-user settings file location.
  *
- * macOS ~/Library/Application Support/AbyssEvolution/settings.ini, Windows %APPDATA%\AbyssEvolution\settings.ini,
- * otherwise $XDG_CONFIG_HOME or ~/.config/abyss-evolution/settings.ini.
+ * macOS `~/Library/Application Support/AbyssEvolution/settings.ini`, Windows `%APPDATA%\AbyssEvolution\settings.ini`,
+ * otherwise `$XDG_CONFIG_HOME` or `~/.config/abyss-evolution/settings.ini`.
  *
  * @return The path, or an empty path when no home directory can be determined.
  */

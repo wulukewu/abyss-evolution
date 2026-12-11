@@ -12,7 +12,7 @@
  * is unaffected: art is presentation only.
  *
  * Natural-paint creatures are drawn as textured grid meshes: the original generated image
- * (assets/art/textures/<species>.png, same normalized sprite space as the vectors) is
+ * (`assets/art/textures/<species>.png`, same normalized sprite space as the vectors) is
  * mapped on a regular grid over the sprite whose vertices go through the same CreatureRig
  * deformation as the traced polygons, so swimming, fins, jaws and squash all apply. The traced vector
  * data still provides the flat paint (rim light, outlines), the emissive organ polygons and the fallback

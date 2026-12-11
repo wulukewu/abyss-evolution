@@ -10,7 +10,7 @@
  * colours for distance. Presentation only; gameplay areas are unaffected.
  *
  * Props are drawn as textured quads cut from the original generated images
- * (assets/art/textures/<prop>.png, the same normalized space as the vectors): a single quad, or a stack of
+ * (`assets/art/textures/<prop>.png`, the same normalized space as the vectors): a single quad, or a stack of
  * horizontal strips when the prop sways so the top bends. Tint and silhouette use the white mask texture.
  * The traced polygons remain the fallback and the look selected by set_textured_art(false).
  */
