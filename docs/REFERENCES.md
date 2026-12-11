@@ -96,9 +96,31 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 
 作者定案巨獸戰、結算項目、展示場景及節奏目標。OpenCode 的 AI 助手協助實作、回歸測試及 Linux/Xvfb 驗證。沒有新增遊戲依賴或素材；巨獸吼聲和戰鬥音樂沿用上表，截圖是實際視窗擷取後轉成 PNG。真人正式通關與課程交付仍由作者驗收。
 
+## Phase 7E 生態互動與操作
+
+作者定案生態互動（掠食者強化）與滑鼠操作改善。OpenCode 的 AI 助手協助實作、回歸測試及 Linux/Xvfb 驗證（PR #9；驗證紀錄見 PHASE_7.md 的 7E 節）。沒有新增遊戲依賴或素材。
+
 ## Phase 7F 狂熱與狀態提示
 
 OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb 畫面。沿用 7C 已嵌入的音效及 raylib 程序繪圖，未新增外部素材或函式庫。
+
+## Phase 7G 地形與節奏
+
+海盆地形、持續型狂熱、魚群上限隨等級成長與節奏調整由作者定案（PR #22）。OpenCode 的 AI 助手協助實作與驗證：完整 CTest 67/67；新手危險改用 30 個種子與主線比較作為回歸判準（作者決定的驗證方式，見 PHASE_7.md 的 7G 驗證紀錄）。地形手感、峽谷導航與狂熱／大魚群觀感屬作者 Mac 實機確認事項。沒有新增外部素材或函式庫。
+
+## Phase 7 驗收後收尾（2026-12-05 至 2026-12-09）
+
+2026-12-06 作者在 Mac 試玩整合後的 main 判可接受後，以下批次依作者的個別授權繼續收尾；皆為小步 PR、full-tier CI 全綠：
+
+- 暫停／勝利／全滅雙欄卡片與設定存檔（PR #23）、app icon 以 `tools/icon/render_icon.py` 程序化產生（PR #25）、貼圖網格美術（PR #26，詳見下方美術方向節）。作者於 Mac 確認整合版可接受。
+- 美術修正與收尾：獨立審查五項修正（PR #29）、玩家魚貼圖凹四邊形被 face culling 剔除的黑點修正（PR #30）、午夜大型掠食者頂緣光與眼睛加強（PR #32）、美術最終收尾：預警線上層化、食物全深度暖金、暮光掠食者壓暗、天空漸層、礁影與光束等（PR #35）。第三次獨立審查約 4/5 後判定報酬遞減、停手。
+- macOS Dock 圖示改為執行期以 Objective-C++ 設定 unbundled 執行檔的 `NSApplication.applicationIconImage`（PR #34；OBJCXX 需在頂層 enable_language）。
+- 操作與玩法調整：F 全螢幕切換、H 碰撞幾何顯示（PR #36）；升級不暫停並自動套用固定特質（L2 Swift Fins 至 L7 Tight School）＋食物鏈橫幅（PR #37）；簡報、報告與 demo 腳本同步該玩法（PR #38，效能數據仍引用既有量測並註明未重測）。
+- UI 一致性：ui_metrics 版面尺度（邊距 12／間距 8／固定圓角、主 44 次 38 按鈕）（PR #39）、七階 ui_type 字級並整理世界標記避讓 HUD（PR #40）。
+- 建置與穩定性：修 Clang `-Wcomment` 對藝術註解中星號序列的警告（PR #41）；對局中按 Q 改為先確認再退出，標題／Game Over／場景選單維持直接退出（PR #42）。
+- 狂熱殘影改為速度閘門：低於 250 u/s 不畫、250–340 u/s 平滑淡入、衝刺全程保留三層動態模糊；只動呈現層，不影響模擬決定性（PR #45，作者於 Mac 回報巡航速度殘影像多條魚排隊）。
+
+以上批次未新增任何第三方函式庫、字型、圖片或音效。Playthrough/novice 測試群的驗證在 Linux 容器以 headless-release 重跑通過（Debug 版容器內撞 CTest TIMEOUT 屬環境效能限制）。作者隨批次的部分 Mac 實機抽查與最終整體確認仍待完成。
 
 ## Documentation toolchain
 
@@ -106,8 +128,15 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 |---|---|
 | [Doxygen](https://www.doxygen.nl/) 1.9.8 | 從 `docs/site/` 的英文導覽頁與 `include/`、`src/` 標頭註解產生專案網站（首頁為 `docs/site/index.md`），由 `.github/workflows/docs.yml` 建置並部署到 GitHub Pages。授權：[GPL-2.0](https://www.doxygen.nl/license.html)。 |
 | [Graphviz](https://graphviz.org/)（Ubuntu 24.04 內建版本） | Doxygen 的 `dot` 外掛，產生類別關係圖與呼叫／被呼叫圖。授權：[EPL-1.0](https://graphviz.org/license/)。 |
+| [PptxGenJS](https://github.com/gitbrent/PptxGenJS)（npm，由 `docs/final/slides/build_slides.js` 使用） | 產生期末簡報 pptx；PDF 由下方 LibreOffice 渲染。授權：[MIT](https://github.com/gitbrent/PptxGenJS/blob/master/LICENSE)。 |
+| [LibreOffice](https://www.libreoffice.org/)（headless `soffice`） | 將簡報 pptx 轉成 PDF。授權：MPL-2.0。 |
+| [Pillow](https://python-pillow.org/)（Python） | app icon 工具 `tools/icon/render_icon.py`（點陣輸出）與簡報截圖裁切 `docs/final/slides/crop_images.py` 使用；美術管線的既有引用見上方。授權：MIT-CMU。 |
+| [resvg_py](https://pypi.org/project/resvg-py/)（Python 綁定 [resvg](https://github.com/linebender/resvg)） | `tools/icon/render_icon.py` 將 SVG 圖示轉為點陣圖。授權：Apache-2.0 或 MIT（resvg 自 0.45 起；更早版本為 MPL-2.0）。 |
+| LaTeX 工具鏈（IEEEtran 文件類別、TikZ／pgfplots、latexmk） | 排版 IEEE 雙欄報告 `abyss-evolution-report.tex`（僅離線排版執行檔外文件）。皆為 TeX Live 自由散布套件，授權依各套件發行聲明（LPPL／GPL 家族）。 |
 
 兩者皆僅在開發機與 CI 作為**建置工具**執行，其輸出為靜態網頁；本遊戲不散布也不連結它們，執行檔無任何新增依賴。
+
+交付文件的建置映像（Node＋PptxGenJS＋LibreOffice＋Python／Pillow＋TeX Live）於作者環境組裝時，其 Dockerfile 留在工作階段暫存目錄、未提交至本倉庫；重建請以上方與 `docs/final/slides/README.md`、`docs/final/report/README.md` 的離線指令為準。
 
 - 2026-12-06 網站整理：導覽頁改為全英文（`docs/site/`），頁首、頁尾與樣式表（`docs/site/theme/`）以 Doxygen 1.9.8 的 `doxygen -w html` 範本修改，配色取自 `src/ui_palette.hpp`。網頁字型沿用遊戲已嵌入的 Inter（`assets/fonts/Inter.ttf`，SIL OFL 1.1 允許隨網頁散布，授權檔同目錄）。`docs/site/img/` 的截圖是本專案 `desktop-release` 在 Ubuntu 24.04 容器的 Xvfb 中實際執行（`--seed=73 --no-audio`，一般開局加 `--no-hints`，部分場景用 `--demo-mode`）擷取後裁切；裁掉展示模式右上角的效能疊層，因為 Xvfb 軟體繪圖的 FPS 不代表實機效能。OpenCode 中的 AI 助手（Claude）協助撰寫英文頁、樣式與截圖驗證。
 
