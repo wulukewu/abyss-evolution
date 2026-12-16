@@ -86,10 +86,18 @@ closes the picker. The same scene with the same `--seed` rebuilds the same start
 
 | Key | Demo use |
 |---|---|
+| **F1** | Show or hide a panel listing every demo key. |
 | **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
 | **F5** | Fill the growth bar during play: the school levels up at once and the food chain banner shows. |
 | **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |
 | **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight. |
+| **F8** | Start Frenzy now, as if the school had just eaten 15 meals in a row. |
+| **F9** | Refill stamina. |
+| **F10** | Fast-forward: 1×, 2× or 4× simulation steps per frame; the demo bar shows the rate above 1×. |
+| **F12** | Leave the Leviathan at 1 HP, so the school's next bite wins the game. |
+
+On a Mac keyboard hold **fn** with the F keys (or turn on "Use F1, F2, etc. keys as standard function keys").
+F11 is skipped because macOS uses it for Show Desktop.
 
 Demo timing restarts after every switch or scene load. Desktop FPS and tick times are for presentation only;
 use `abyss_benchmark` for measurements. These shortcuts do nothing in a normal run.

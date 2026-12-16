@@ -131,6 +131,28 @@ void DemoRun::add_fish(Simulation& run) {
     run.statistics_.peak_population = std::max(run.statistics_.peak_population, run.population_);
 }
 
+void DemoRun::start_frenzy(Simulation& run) {
+    if (run.game_over()) return;
+    run.feeding_combo_ = std::max(run.feeding_combo_, Simulation::frenzy_threshold);
+    run.last_meal_tick_ = run.tick_;
+    run.frenzy_ticks_ = std::max(run.frenzy_ticks_, Simulation::frenzy_duration + run.effects_.frenzy_bonus);
+}
+
+void DemoRun::refill_stamina(Simulation& run) {
+    if (run.game_over()) return;
+    run.stamina_ = run.effects_.sprint_capacity;
+}
+
+bool DemoRun::weaken_leviathan(Simulation& run) {
+    if (run.game_over()) return false;
+    for (auto& fish : run.world_.agents) {
+        if (fish.species != Species::leviathan || !fish.wild_health) continue;
+        *fish.wild_health = std::min(*fish.wild_health, leviathan_last_health);
+        return true;
+    }
+    return false;
+}
+
 void DemoRun::move_school(Simulation& run, Vec2 center) {
     const auto offset = center - run.school_center();
     for (auto& fish : run.world_.agents) {
