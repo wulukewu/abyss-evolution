@@ -7,6 +7,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="description" content="Abyss: Evolution, a 2D ocean survival game in C++20 with a deterministic agent simulation, uniform-grid search and a thread pool."/>
 <meta name="theme-color" content="#040A0F"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Abyss: Evolution"/>
+<meta property="og:title" content="$title"/>
+<meta property="og:description" content="Lead a school into the deep. Feed, evolve and take on the Leviathan. A 2D ocean survival game in C++20 with a deterministic agent simulation."/>
+<meta property="og:image" content="https://wulukewu.github.io/abyss-evolution/social-preview.png"/>
+<meta property="og:image:width" content="1280"/>
+<meta property="og:image:height" content="640"/>
+<meta property="og:image:alt" content="Abyss: Evolution app icon, a green fish in a deep-sea canyon, next to the title and tagline"/>
+<meta name="twitter:card" content="summary_large_image"/>
 <link rel="icon" type="image/png" href="$relpath^favicon.png"/>
 <title>$title | Abyss: Evolution</title>
 <link href="$relpath^tabs.css" rel="stylesheet" type="text/css"/>
@@ -43,13 +52,23 @@ $extrastylesheet
 (function () {
   var file = location.pathname.split('/').pop().replace(/\.html$/, '') || 'index';
   var links = document.querySelectorAll('#ae-bar .ae-links a[data-page]');
+  var guide = false;
   for (var i = 0; i < links.length; ++i) {
     if (links[i].getAttribute('data-page') === file) {
       links[i].className += ' ae-current';
       document.body.className += ' ae-guide';
+      guide = true;
     }
   }
-  if (file === 'index') document.body.className += ' ae-guide ae-home';
+  if (file === 'index') {
+    document.body.className += ' ae-guide ae-home';
+    /* The main page title equals the project name; avoid "Abyss: Evolution | Abyss: Evolution". */
+    document.title = 'Abyss: Evolution';
+  } else if (!guide) {
+    /* Every generated page (classes, namespaces, files, indexes) belongs to the API reference. */
+    var api = document.querySelector('#ae-bar .ae-links a[data-page="api"]');
+    if (api) api.className += ' ae-current';
+  }
 })();
 </script>
 <!-- end header part -->
