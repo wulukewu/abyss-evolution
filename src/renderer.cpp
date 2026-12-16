@@ -1354,24 +1354,63 @@ void draw_execution_info(const UiFont& font, const Simulation& run, const ViewSt
     font.text(timing.c_str(), x, top + 27, ui_type::small, interface_muted);
 }
 
-constexpr const char* demo_keys = "F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth";
+constexpr const char* demo_keys = "F1 All keys   F2 Scenes   F4 Backend   F5 Growth   F6 Fish   F7 Depth";
 constexpr float demo_bar_between = 20;  ///< Gap between the DEMO label and the shortcut list.
 
+/// Shortcut list on the demo bar, with the fast-forward rate appended while it is above 1x.
+std::string demo_bar_text(unsigned speed) {
+    return speed > 1 ? std::string(demo_keys) + TextFormat("   SPEED %ux", speed) : std::string(demo_keys);
+}
+
 /// Demo shortcut bar, centred: in the (empty) top row of front pages, otherwise at the bottom margin.
-Rectangle demo_bar_bounds(const UiFont& font, Vector2 size, bool top_row) {
+Rectangle demo_bar_bounds(const UiFont& font, Vector2 size, bool top_row, unsigned speed) {
     constexpr float height = ui_metrics::top_row_height;
     const float width = 2 * ui_metrics::panel_padding + font.width("DEMO", ui_type::body) + demo_bar_between +
-                        font.width(demo_keys, ui_type::small);
+                        font.width(demo_bar_text(speed).c_str(), ui_type::small);
     return {(size.x - width) * .5F, top_row ? ui_metrics::top_row_y : size.y - ui_metrics::margin - height, width,
             height};
 }
 
-void draw_demo_bar(const UiFont& font, Vector2 size, bool top_row) {
-    const auto bar = demo_bar_bounds(font, size, top_row);
+void draw_demo_bar(const UiFont& font, Vector2 size, bool top_row, unsigned speed) {
+    const auto bar = demo_bar_bounds(font, size, top_row, speed);
     draw_panel(bar);
     const float x = bar.x + ui_metrics::panel_padding;
     font.text("DEMO", x, bar.y + 7, ui_type::body, violet);
-    font.text(demo_keys, x + font.width("DEMO", ui_type::body) + demo_bar_between, bar.y + 8, ui_type::small);
+    font.text(demo_bar_text(speed).c_str(), x + font.width("DEMO", ui_type::body) + demo_bar_between, bar.y + 8,
+              ui_type::small);
+}
+
+/// Every demo-mode backdoor key with what it does, in the order the F1 panel lists them.
+constexpr std::array<std::array<const char*, 2>, 12> demo_help_rows{{
+    {"F1", "Show or hide this list"},
+    {"F2", "Demo scenes, then 1-6 to pick one"},
+    {"F4", "Switch backend: grid, parallel, brute"},
+    {"F5", "Level up now"},
+    {"F6", "Add up to 5 fish to the school"},
+    {"F7", "Jump to the next depth zone"},
+    {"F8", "Start Frenzy now"},
+    {"F9", "Refill stamina"},
+    {"F10", "Fast-forward: 1x, 2x, 4x"},
+    {"F12", "Leviathan to 1 HP: one more bite wins"},
+    {"H / M", "Show hitboxes / mute"},
+    {"F", "Full screen"},
+}};
+
+/// F1 panel listing every demo shortcut, centred on the canvas above the play view.
+void draw_demo_help(const UiFont& font, Vector2 size) {
+    constexpr float row = 26, width = 420, key_column = 70;
+    const float height = 2 * ui_metrics::panel_padding + 34 + row * static_cast<float>(demo_help_rows.size());
+    const Rectangle panel{(size.x - width) * .5F, (size.y - height) * .5F, width, height};
+    draw_panel(panel);
+    const float x = panel.x + ui_metrics::panel_padding;
+    float y = panel.y + ui_metrics::panel_padding;
+    font.text("DEMO KEYS", x, y, ui_type::large, violet);
+    y += 34;
+    for (const auto& [key, action] : demo_help_rows) {
+        font.text(key, x, y, ui_type::body, violet);
+        font.text(action, x + key_column, y, ui_type::body, interface_text);
+        y += row;
+    }
 }
 
 /// Whether the bottom-centre Leviathan panel is on screen for this boss state.
@@ -1493,7 +1532,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
                 zones.add(draw_guide_hint(font, state.hint, frame.size, bottom));
             }
         }
-        if (state.demo) zones.add(demo_bar_bounds(font, frame.size, false));
+        if (state.demo) zones.add(demo_bar_bounds(font, frame.size, false, state.demo_speed));
         if ((state.demo || state.developer_info) && !is_modal(state.menu)) zones.add(execution_bounds(frame.size));
         draw_world_markers(font, run, state, frame.size, *pass, zones);
         if (state.developer_info && !state.demo && !is_modal(state.menu)) {
@@ -1515,7 +1554,8 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
     rlPopMatrix();
     if (state.demo) {
         if (!is_modal(state.menu)) draw_execution_info(font, run, state, frame.size, front);
-        draw_demo_bar(font, frame.size, front);
+        draw_demo_bar(font, frame.size, front, state.demo_speed);
+        if (state.demo_help && !front && !is_modal(state.menu)) draw_demo_help(font, frame.size);
     }
 }
 

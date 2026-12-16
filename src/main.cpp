@@ -412,6 +412,26 @@ void play(const Options& options) {
                     if (options.trace) trace_state(run, "demo_growth");
                 }
             }
+            if (IsKeyPressed(KEY_F1)) view.demo_help = !view.demo_help;
+            if (IsKeyPressed(KEY_F8)) {
+                const bool was_frenzied = run.frenzied();
+                DemoRun::start_frenzy(run);
+                if (!was_frenzied && run.frenzied()) audio.play(SoundCue::frenzy_start);
+                if (options.trace) trace_state(run, "demo_frenzy");
+            }
+            if (IsKeyPressed(KEY_F9)) {
+                DemoRun::refill_stamina(run);
+                if (options.trace) trace_state(run, "demo_stamina");
+            }
+            if (IsKeyPressed(KEY_F10)) {
+                view.demo_speed = view.demo_speed >= 4 ? 1 : view.demo_speed * 2;
+                if (options.trace) std::cout << "demo_speed=" << view.demo_speed << std::endl;
+            }
+            if (IsKeyPressed(KEY_F12)) {
+                const bool weakened = DemoRun::weaken_leviathan(run);
+                if (weakened) audio.play(SoundCue::leviathan_hit);
+                if (options.trace) std::cout << "demo_leviathan=" << (weakened ? "weakened" : "absent") << std::endl;
+            }
         }
 
         if (view.menu == Menu::playing) {
@@ -422,7 +442,12 @@ void play(const Options& options) {
                 const auto point = GetScreenToWorld2D(mouse, frame.world_camera(camera));
                 input.target = Vec2{point.x, point.y};
             }
-            accumulator += elapsed;
+            if (view.demo_speed > 1) {
+                // Fast-forward runs more fixed steps per frame; cap the backlog so a slow frame cannot snowball.
+                accumulator = std::min(accumulator + elapsed * view.demo_speed, 8.0 * Simulation::step_seconds);
+            } else {
+                accumulator += elapsed;
+            }
             for (unsigned steps = 0; accumulator >= Simulation::step_seconds && steps < 8; ++steps) {
                 const bool won = run.won();
                 const bool sprinting = run.sprinting();

@@ -31,6 +31,8 @@ struct ViewState {
     bool hitboxes = false;                 ///< Debug flag drawing collision geometry outlines.
     bool developer_info = false;           ///< Debug flag drawing FPS/tick diagnostics.
     bool demo = false;                     ///< Whether the run is a labelled demo scene with demo-only shortcuts.
+    bool demo_help = false;                ///< Demo only: F1 list of every backdoor key is open.
+    unsigned demo_speed = 1;               ///< Demo only: simulation steps per real-time step (F10: 1, 2 or 4).
     std::optional<AgentId> leviathan;      ///< Id of the Leviathan when present, used for boss cues and music.
     int fps = 0;                           ///< Last measured frames per second when enabled.
     std::optional<double> last_tick_ms;    ///< Duration of the most recent simulation step in ms (dev view only).

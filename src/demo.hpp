@@ -32,6 +32,20 @@ public:
     static void add_fish(Simulation& run);
     /** @brief Move to the next depth band. @param run Active demo simulation. */
     static void change_depth(Simulation& run);
+    /** @brief Start Frenzy now, as if the school had just eaten frenzy_threshold meals in a row.
+     * An active Frenzy is topped back up to its full starting duration.
+     * @param run Active demo simulation.
+     */
+    static void start_frenzy(Simulation& run);
+    /** @brief Fill the sprint stamina bar to its current capacity. @param run Active demo simulation. */
+    static void refill_stamina(Simulation& run);
+    /** @brief Leave the Leviathan with leviathan_last_health hit points so one more bite wins.
+     * @param run Active demo simulation.
+     * @return True when a living Leviathan was found.
+     */
+    static bool weaken_leviathan(Simulation& run);
+    /// Hit points weaken_leviathan() leaves; below one bite of any adult school member.
+    static constexpr float leviathan_last_health = 1.0F;
 
 private:
     static void move_school(Simulation& run, Vec2 center);
