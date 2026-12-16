@@ -42,7 +42,8 @@ while the Leviathan is off screen.
   can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
   (yellow ring); fish **160% or larger** are a long shot (red ring): each fish's bite lands only rarely (4% at
   160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish.
-  The Leviathan is the exception: it cannot be hurt until the school is big enough to gang up on it.
+  The Leviathan takes long shots too, but only eight fish fit on it at once, so before the final level a
+  school barely scratches it (about 17 minutes of nonstop biting at level 5) while its lunges cost six fish each.
   A thin bar over a fish your school is biting shows how much health it has left; the Leviathan's bar sits
   under the status strip while it is on screen. A predator chasing you pulses red, and
   dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators

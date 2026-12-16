@@ -61,10 +61,9 @@ void Simulation::resolve_combat(TickProfile* profile) {
             const auto relation = food_relation(from.size(), victim.size());
             if (from.player() && victim.species == Species::leviathan) {
                 // Only so many mouths fit on the Leviathan; a bite beyond that glances off.
+                // Below the final level each of those mouths is also only a long shot (next block).
                 if (boss_bites == leviathan_bite_slots) return true;
                 ++boss_bites;
-                auto& rest = next_agents_[j].sated_ticks;
-                rest = std::min(rest, leviathan_bitten_rest);
             }
             if (from.player() && relation == FoodRelation::danger) {
                 // Long shot: the mouth is on a red-ring fish, but most bites glance off.
@@ -72,6 +71,10 @@ void Simulation::resolve_combat(TickProfile* profile) {
                 if (roll >= long_shot_chance(from.size(), victim.size())) return true;
                 // A bite that lands wakes a resting predator, which then turns on the school.
                 if (species_parameters(victim.species).diet != Diet::peaceful) next_agents_[j].sated_ticks = 0;
+            }
+            if (from.player() && victim.species == Species::leviathan) {
+                auto& rest = next_agents_[j].sated_ticks;
+                rest = std::min(rest, leviathan_bitten_rest);
             }
             const bool instant = victim.player() || relation == FoodRelation::swallow;
             const bool counter = from.player() && victim.size() > from.size() &&
@@ -99,7 +102,6 @@ void Simulation::resolve_combat(TickProfile* profile) {
             if (profile) profile->contact_candidates += nearby.count;
             // Pick the first touching eligible victim, in stable ID order. Fish the bite can
             // really hurt come first; a red-ring fish is only tried when nothing else is touching.
-            // The Leviathan never takes long shots: it stays out of reach until the final level.
             const auto bite_first = [&](bool long_shot) {
                 for (std::size_t n = 0; n < nearby.count; ++n) {
                     const auto j = nearby[n];
@@ -107,7 +109,6 @@ void Simulation::resolve_combat(TickProfile* profile) {
                     const auto offset = victim.position - from.position;
                     if (!victim.player() && length_squared(offset) <= reach * reach &&
                         (food_relation(from.size(), victim.size()) == FoodRelation::danger) == long_shot &&
-                        !(long_shot && victim.species == Species::leviathan) &&
                         visible_to(victim, from.position) && attempt(j)) return true;
                 }
                 return false;

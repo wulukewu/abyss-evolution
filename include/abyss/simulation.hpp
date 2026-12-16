@@ -141,9 +141,9 @@ struct SpeciesParameters {
  * Every touching school fish rolls once per tick. The chance is 4% at exactly
  * 160% and falls with the square of the size ratio (about 2.7% at 200%, 1.1% at
  * 300%, 0.4% at 500%), so a big school can wear a red-ring fish down while its
- * lunges cost many fish. A landed bite deals normal swarm damage. The Leviathan
- * is exempt: combat never rolls a long shot against it, so it stays out of reach
- * until the school is big enough to gang up on it.
+ * lunges cost many fish. A landed bite deals normal swarm damage. Long shots on
+ * the Leviathan also share its leviathan_bite_slots, so before the final level it
+ * loses well under 1% of its health a minute: visible, never worth it.
  *
  * @param attacker_size Body size of the biting school fish.
  * @param victim_size   Body size of the fish being bitten.

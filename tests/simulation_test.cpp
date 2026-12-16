@@ -253,7 +253,7 @@ void long_shot_bites() {
         (bitten ? hit : miss) = true;
     }
     require(hit && miss, "Both outcomes occur across seeds");
-    // The Leviathan is exempt; a same-sized ordinary predator in the same spot is not.
+    // The Leviathan takes long shots like any red-ring fish (its bite slots only matter for crowds).
     unsigned boss_bites = 0, control_bites = 0;
     for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
         for (const auto species : {Species::leviathan, Species::gulper}) {
@@ -265,7 +265,8 @@ void long_shot_bites() {
             (species == Species::leviathan ? boss_bites : control_bites) += static_cast<unsigned>(school_bites);
         }
     }
-    require(boss_bites == 0 && control_bites > 0, "Only the Leviathan is immune to long shots");
+    require(boss_bites > 0 && control_bites > 0 && boss_bites * 2 > control_bites && control_bites * 2 > boss_bites,
+            "A lone fish lands long shots on the Leviathan at the ordinary rate");
 }
 
 void health_capacity() {
