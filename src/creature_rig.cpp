@@ -8,8 +8,10 @@ namespace abyss {
 
 /// One flapping fin: a capsule from its base (anchor) to its tip, in normalized sprite coordinates.
 struct FinSpec {
-    float ax, ay;        ///< Base of the fin on the body (stays fixed).
-    float tx, ty;        ///< Free tip of the fin.
+    float ax;            ///< Base x of the fin on the body (stays fixed).
+    float ay;            ///< Base y of the fin on the body.
+    float tx;            ///< Free tip x of the fin.
+    float ty;            ///< Free tip y of the fin.
     float half_width;    ///< Capsule radius; vertices fade out smoothly toward this distance.
     float amplitude;     ///< Tip displacement as a fraction of fin length.
     float rate;          ///< Flap frequency multiplier.
@@ -17,8 +19,10 @@ struct FinSpec {
 
 /// Lower-jaw hinge: the mouth line runs from the hinge to the mouth tip; everything below it swings.
 struct JawSpec {
-    float hx, hy;        ///< Hinge point.
-    float mx, my;        ///< Front end of the mouth line (decides the line direction and length).
+    float hx;            ///< Hinge point x.
+    float hy;            ///< Hinge point y.
+    float mx;            ///< Front end x of the mouth line (with my, decides the line direction and length).
+    float my;            ///< Front end y of the mouth line.
     float closed;        ///< Jaw angle when idle in radians (positive swings the chin down).
     float open;          ///< Jaw angle at full gape.
     float softness;      ///< Width of the soft weight band below the mouth line, sprite units.
@@ -28,11 +32,13 @@ struct JawSpec {
 
 /// Angler lure stalk: everything above the head line swings about a pivot at the stalk root.
 struct LureSpec {
-    float px, py;        ///< Pivot at the stalk root on top of the head.
+    float px;            ///< Pivot x at the stalk root on top of the head.
+    float py;            ///< Pivot y at the stalk root.
     float line_y;        ///< Head top line height at x = px; vertices above it belong to the stalk and bulb.
     float slope;         ///< How fast the head top line descends toward the nose (sprite y per sprite x).
     float amplitude;     ///< Peak swing angle in radians.
-    float bulb_x, bulb_y;///< Centre of the glowing bulb at rest (warm emissive patch of the trace).
+    float bulb_x;        ///< Centre x of the glowing bulb at rest (warm emissive patch of the trace).
+    float bulb_y;        ///< Centre y of the glowing bulb at rest.
 };
 
 /// Which procedural rule an upright (non-mirrored) species uses.
@@ -44,13 +50,13 @@ struct RigSpec {
     float amplitude = 1;       ///< Body wave amplitude multiplier.
     float pivot = .55F;        ///< Normalized x about which lunge squash and stretch scale.
     unsigned windup_ticks = 30;///< Windup duration the attack progress is normalized against.
-    int fin_count = 0;
-    std::array<FinSpec, CreatureRig::max_fins> fins{};
-    bool has_jaw = false;
-    JawSpec jaw{};
-    bool has_lure = false;
-    LureSpec lure{};
-    UprightKind upright = UprightKind::generic;
+    int fin_count = 0;         ///< Number of leading entries of fins in use.
+    std::array<FinSpec, CreatureRig::max_fins> fins{}; ///< Flapping fins; only the first fin_count are valid.
+    bool has_jaw = false;      ///< Whether jaw describes a hinged lower jaw.
+    JawSpec jaw{};             ///< Lower-jaw hinge, valid when has_jaw is set.
+    bool has_lure = false;     ///< Whether lure describes an angler lure stalk.
+    LureSpec lure{};           ///< Lure stalk, valid when has_lure is set.
+    UprightKind upright = UprightKind::generic; ///< Procedural rule for upright species.
 };
 
 namespace {

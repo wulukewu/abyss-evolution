@@ -1,6 +1,8 @@
 /**
- * @file
+ * @file simulation.hpp
  * @brief Fixed-timestep ocean simulation and its public state and controls.
+ *
+ * Public model of the whole game: species, agents, world objects and the Simulation stepping engine.
  */
 #pragma once
 
@@ -14,12 +16,13 @@
 #include <memory>
 #include <random>
 
-namespace abyss {
-
 /**
- * @file simulation.hpp
- * @brief Public model of the whole game: species, agents, world objects and the Simulation stepping engine.
+ * @brief Everything in Abyss: Evolution: the simulation core (abyss_core) and the desktop game.
+ *
+ * The headers in include/abyss/ form the graphics-free simulation library; the headers in src/
+ * hold the raylib renderer, interface, audio and art used by the game executable.
  */
+namespace abyss {
 
 class ThreadPool;
 using AgentId = std::uint32_t; ///< Identity assigned from 1 upward in creation order; 0 means "no agent" (e.g. plankton prey).
@@ -62,7 +65,8 @@ struct EvolutionEffects {
     unsigned sprint_capacity = 300;     ///< Maximum stamina in ticks regenerated while not sprinting.
     float feed_gain = 1.0F;             ///< Stamina recovery multiplier granted by every meal.
     unsigned frenzy_bonus = 0;          ///< Extra Frenzy duration in ticks added when Frenzy begins.
-    bool operator==(const EvolutionEffects&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const EvolutionEffects&) const = default;
 };
 
 /**
@@ -173,7 +177,8 @@ struct Attack {
     unsigned ticks = 0;                    ///< Ticks elapsed or remaining within the phase (phase-dependent).
     Vec2 heading{};                        ///< Lunge direction locked in during windup, used for the warning line.
     unsigned prey_remaining = 0;           ///< Victims still available to this lunge.
-    bool operator==(const Attack&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const Attack&) const = default;
 };
 
 /**
@@ -240,7 +245,8 @@ struct Agent {
      * @return Pose composed of position, facing and effective size().
      */
     [[nodiscard]] Pose pose() const noexcept { return {position, facing, size()}; }
-    bool operator==(const Agent&) const = default; ///< Exact member-wise equality for replay checks.
+    /** @brief Exact member-wise equality for replay checks. @return True when every member compares equal. */
+    bool operator==(const Agent&) const = default;
 };
 
 /**
@@ -266,7 +272,8 @@ struct BiteEvent {
     float damage;        ///< Damage dealt (nominal when instantly lethal).
     Vec2 position;       ///< Victim position where the bite landed.
     bool lethal;         ///< True when this bite claimed the kill credit first.
-    bool operator==(const BiteEvent&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const BiteEvent&) const = default;
 };
 
 /**
@@ -278,7 +285,8 @@ struct MealEvent {
     Vec2 position;   ///< Location of the meal for cue placement.
     float breeding;  ///< Breeding bar points actually gained this bite (after multipliers).
     float growth;    ///< Growth points credited toward the next level.
-    bool operator==(const MealEvent&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const MealEvent&) const = default;
 };
 
 /**
@@ -288,7 +296,8 @@ struct DeathEvent {
     AgentId agent;    ///< The departed agent.
     Species species;  ///< Its species, convenient for audio and HUD filtering.
     Vec2 position;    ///< Where it died, for effects placement.
-    bool operator==(const DeathEvent&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const DeathEvent&) const = default;
 };
 
 /**
@@ -318,7 +327,8 @@ struct Food {
     [[nodiscard]] bool active() const noexcept {
         return scraps ? lifetime != 0 && portions != 0 : cooldown_ticks == 0;
     }
-    bool operator==(const Food&) const = default; ///< Exact member-wise equality for replay checks.
+    /** @brief Exact member-wise equality for replay checks. @return True when every member compares equal. */
+    bool operator==(const Food&) const = default;
 };
 
 /**
@@ -341,7 +351,8 @@ struct Hotspot {
      * @return Abundance divided by the full value.
      */
     [[nodiscard]] float richness() const noexcept { return static_cast<float>(abundance) / full_abundance; }
-    bool operator==(const Hotspot&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const Hotspot&) const = default;
 };
 
 /**
@@ -357,7 +368,8 @@ struct InkCloud {
     static constexpr unsigned duration = 240;
     Vec2 center;              ///< Emission point fixed at release time.
     unsigned ticks = duration; ///< Ticks remaining before removal.
-    bool operator==(const InkCloud&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const InkCloud&) const = default;
 };
 
 /**
@@ -384,7 +396,11 @@ struct World {
      * @return Depth fraction in [0, 1] given an inside-bounds position.
      */
     [[nodiscard]] float depth_at(Vec2 position) const noexcept { return position.y / size.y; }
-    bool operator==(const World&) const = default; ///< Deep member-wise equality across all vectors.
+    /**
+     * @brief Deep member-wise equality across all vectors.
+     * @return True when every member, including each element of every vector, compares equal.
+     */
+    bool operator==(const World&) const = default;
 };
 
 /**
@@ -425,7 +441,8 @@ struct Progress {
      * @param milestone Milestone bit to record.
      */
     void record(Milestone milestone) noexcept;
-    bool operator==(const Progress&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
+    bool operator==(const Progress&) const = default;
 };
 
 /**
@@ -441,6 +458,7 @@ struct RunStatistics {
     std::uint64_t losses = 0;        ///< Player fish lost to predation over the run.
     std::uint64_t kills = 0;         ///< Prey killed or swallowed by the player school.
     std::vector<Upgrade> upgrades;   ///< Traits gained, in level order (repeats included).
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
     bool operator==(const RunStatistics&) const = default;
 };
 
@@ -544,7 +562,10 @@ public:
     ~Simulation();
     /** @brief Move construction transfers backend resources cheaply. */
     Simulation(Simulation&&) noexcept;
-    /** @brief Move assignment mirrors the constructor's ownership transfer. */
+    /**
+     * @brief Move assignment mirrors the constructor's ownership transfer.
+     * @return This simulation, now owning the moved-from state.
+     */
     Simulation& operator=(Simulation&&) noexcept;
     /** @brief Copying is disabled: the simulation is uniquely owned and huge. */
     Simulation(const Simulation&) = delete;
@@ -570,7 +591,10 @@ public:
      * @param execution Backend, grid size and workers; population limit must remain unchanged.
      */
     void set_execution(Execution execution);
-    /** @brief Effective backend configuration after constructor normalization. */
+    /**
+     * @brief Effective backend configuration after constructor normalization.
+     * @return The normalized execution settings in use.
+     */
     [[nodiscard]] const Execution& execution() const noexcept { return execution_; }
     /**
      * @brief Full-state equality against another live simulation.
@@ -591,9 +615,12 @@ public:
      * @return 64-bit digest value valid for comparing two simulations bitwise.
      */
     [[nodiscard]] std::uint64_t digest() const;
-    /** @brief Number of completed ticks since construction (or restart). */
+    /** @brief Number of completed ticks since construction (or restart). @return Completed tick count. */
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
-    /** @brief Read-only view of the full world snapshot. */
+    /**
+     * @brief Read-only view of the full world snapshot.
+     * @return Reference to the current world state, valid until the next step().
+     */
     [[nodiscard]] const World& world() const noexcept { return world_; }
     /**
      * @brief Binary-search lookup of an agent by id.
@@ -601,18 +628,21 @@ public:
      * @return Pointer into world().agents, or nullptr when absent.
      */
     [[nodiscard]] const Agent* find_agent(AgentId id) const noexcept;
-    /** @brief Number of surviving school members right now. */
+    /** @brief Number of surviving school members right now. @return Count of living school members. */
     [[nodiscard]] std::size_t population() const noexcept { return population_; }
     /**
      * @brief Centroid of all living school members.
      * @return Mean player position, or `{0, 0}` when nobody remains.
      */
     [[nodiscard]] Vec2 school_center() const noexcept;
-    /** @brief Whether the entire school has been eaten. */
+    /** @brief Whether the entire school has been eaten. @return True once the population reaches zero. */
     [[nodiscard]] bool game_over() const noexcept { return population_ == 0; }
-    /** @brief Whether the victory milestone (Leviathan eaten) has latched. */
+    /**
+     * @brief Whether the victory milestone (Leviathan eaten) has latched.
+     * @return True after the Leviathan has been eaten.
+     */
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
-    /** @brief Whether sprint thrust is currently active this tick. */
+    /** @brief Whether sprint thrust is currently active this tick. @return True while sprint thrust is applied. */
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
     /**
      * @brief Spread-formation blend factor in [0, 1].
@@ -638,9 +668,12 @@ public:
      * @return Remaining stamina in ticks, bounded by the school's capacity.
      */
     [[nodiscard]] unsigned stamina() const noexcept { return stamina_; }
-    /** @brief Shared reproduction bar amount toward breeding_goal. */
+    /** @brief Shared reproduction bar amount toward breeding_goal. @return Current bar amount toward breeding_goal. */
     [[nodiscard]] float breeding() const noexcept { return world_.breeding; }
-    /** @brief Accumulated growth points toward the next level-up. */
+    /**
+     * @brief Accumulated growth points toward the next level-up.
+     * @return Growth points gained since the last level-up.
+     */
     [[nodiscard]] float growth() const noexcept { return growth_; }
     /**
      * @brief Read the feeding chain used for growth, stamina, and Frenzy.
@@ -662,7 +695,10 @@ public:
      * @return Multiplier between 1.0 and 1.5 clamped by combo depth (10% per step up to 5 steps).
      */
     [[nodiscard]] float growth_multiplier() const noexcept;
-    /** @brief Current evolution level starting at 1 and capped by max_level. */
+    /**
+     * @brief Current evolution level starting at 1 and capped by max_level.
+     * @return Level number, from 1 up to max_level.
+     */
     [[nodiscard]] unsigned level() const noexcept { return level_; }
     /**
      * @brief Current school capacity; automatic births stop once population() reaches it.
@@ -672,7 +708,7 @@ public:
     [[nodiscard]] std::size_t school_capacity() const noexcept {
         return std::min(player_limit, base_school_capacity + school_capacity_per_level * (level_ - 1));
     }
-    /** @brief Body size scale shared by every school member right now. */
+    /** @brief Body size scale shared by every school member right now. @return Body size multiplier of the school. */
     [[nodiscard]] float body_size() const noexcept { return body_size_; }
     /**
      * @brief Growth still required for the next level.
@@ -691,21 +727,27 @@ public:
      * @return True when it became swallowable at this level but was not edible one level earlier.
      */
     [[nodiscard]] bool newly_edible(Species species) const noexcept;
-    /** @brief Stacked stat multipliers accumulated through the traits gained. */
+    /** @brief Stacked stat multipliers accumulated through the traits gained. @return The combined trait effects. */
     [[nodiscard]] const EvolutionEffects& effects() const noexcept { return effects_; }
-    /** @brief Achievement journal for HUD display. */
+    /** @brief Achievement journal for HUD display. @return Reference to the milestone journal. */
     [[nodiscard]] const Progress& progress() const noexcept { return progress_; }
     /** @brief Read cumulative statistics; tick() and level() supply the current time and level.
      * @return Statistics for this run.
      */
     [[nodiscard]] const RunStatistics& statistics() const noexcept { return statistics_; }
-    /** @brief Bites emitted during the most recent completed step (cleared next call). */
+    /**
+     * @brief Bites emitted during the most recent completed step (cleared next call).
+     * @return Bite events of the last step.
+     */
     [[nodiscard]] const std::vector<BiteEvent>& last_bites() const noexcept { return bites_; }
-    /** @brief Meals absorbed during the most recent completed step. */
+    /** @brief Meals absorbed during the most recent completed step. @return Meal events of the last step. */
     [[nodiscard]] const std::vector<MealEvent>& last_meals() const noexcept { return meals_; }
-    /** @brief Deaths recorded during the most recent completed step. */
+    /** @brief Deaths recorded during the most recent completed step. @return Death events of the last step. */
     [[nodiscard]] const std::vector<DeathEvent>& last_deaths() const noexcept { return deaths_; }
-    /** @brief Id of the fish born during the most recent completed step, if any. */
+    /**
+     * @brief Id of the fish born during the most recent completed step, if any.
+     * @return Id of the newborn fish, or std::nullopt when no fish was born.
+     */
     [[nodiscard]] std::optional<AgentId> last_birth() const noexcept { return birth_; }
 
 private:

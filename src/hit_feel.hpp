@@ -149,7 +149,7 @@ public:
     }
     /** @brief Drop all effects (menus, restarts). */
     void clear() { punch_ = 0; lockout_ = 0; flashes_ = {}; }
-    /** @brief Current punch scalar in [0, punch_cap]. */
+    /** @brief Current punch scalar in [0, punch_cap]. @return Punch strength in [0, punch_cap]. */
     [[nodiscard]] float punch() const noexcept { return punch_; }
     /**
      * @brief Copy the live flashes (strength > 0) into `out`.

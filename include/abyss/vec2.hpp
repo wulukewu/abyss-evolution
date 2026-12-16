@@ -18,7 +18,8 @@ namespace abyss {
 struct Vec2 {
     float x = 0.0F; ///< Horizontal component; grows toward the eastern ocean edge.
     float y = 0.0F; ///< Vertical component; grows downward with depth.
-    bool operator==(const Vec2&) const = default; ///< Exact member-wise equality.
+    /** @brief Exact member-wise equality. @return True when both components compare equal. */
+    bool operator==(const Vec2&) const = default;
 };
 
 /**

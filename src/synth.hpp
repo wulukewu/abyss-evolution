@@ -86,6 +86,7 @@ struct Sweep {
 }  // namespace detail
 
 /// The school lands a bite on something big: 110 ms, 150->60 Hz thump plus a bright 3 ms-attack crunch.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip team_bite() {
     detail::Noise noise{0x1234567U};
     detail::Sweep body;
@@ -98,6 +99,7 @@ inline Clip team_bite() {
 }
 
 /// A predator bites a school member: 170 ms, dissonant 95->45 Hz drop with a gritty low-passed crunch.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip predator_bite() {
     detail::Noise noise{0x7654321U};
     detail::Sweep body, tritone;
@@ -111,6 +113,7 @@ inline Clip predator_bite() {
 }
 
 /// Frenzy begins: 520 ms, rising 180->900 Hz sweep with a fifth above, over a sub hit at the start.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip frenzy_start() {
     detail::Sweep lead, fifth, sub;
     return detail::make(.52F, .9F, [&](float t) {
@@ -124,6 +127,7 @@ inline Clip frenzy_start() {
 }
 
 /// Frenzy ends: 450 ms, falling 700->140 Hz sweep through a closing low-pass, soft exhale.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip frenzy_end() {
     detail::Noise noise{0x2468ACEU};
     detail::Sweep fall;
@@ -136,6 +140,8 @@ inline Clip frenzy_end() {
 }
 
 /// Combo step tick: 70 ms soft bell, pitch rising a pentatonic step per `step` (0..combo_steps-1) from 523 Hz.
+/// @param step Current combo step; steps past combo_steps - 1 reuse the top pitch.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip combo_tick(unsigned step) {
     constexpr std::array<float, combo_steps> semitones{0, 2, 4, 7, 9, 12, 14, 16};
     const float hz = 523.25F * std::pow(2.0F, semitones[std::min(step, combo_steps - 1)] / 12.0F);
@@ -148,6 +154,7 @@ inline Clip combo_tick(unsigned step) {
 }
 
 /// Level up: 650 ms bright arpeggio C5-E5-G5-C6 (60 ms apart), each note a decaying bell.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip level_up() {
     constexpr std::array<float, 4> notes{523.25F, 659.25F, 783.99F, 1046.5F};
     return detail::make(.65F, .8F, [&](float t) {
@@ -164,6 +171,7 @@ inline Clip level_up() {
 }
 
 /// Leviathan hit: 600 ms, 70->28 Hz boom with a low-passed noise slam and a long rumble tail.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip leviathan_hit() {
     detail::Noise noise{0x1357BDFU};
     detail::Sweep boom;
@@ -176,6 +184,7 @@ inline Clip leviathan_hit() {
 }
 
 /// Leviathan lunge whoosh: 380 ms, band-swept noise rising then falling (peak at 120 ms), no tonal core.
+/// @return The clip, peak-normalized, at sample_rate.
 inline Clip leviathan_lunge() {
     detail::Noise noise{0x0BADF00DU};
     detail::LowPass a, b;

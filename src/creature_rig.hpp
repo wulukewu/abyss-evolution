@@ -56,9 +56,15 @@ public:
      */
     [[nodiscard]] Vector2 deform(Vector2 p, int jaw_side = 0) const;
 
-    /** @brief Jaw opening currently applied, as a rotation of the lower jaw in radians (0 = art rest pose). */
+    /**
+     * @brief Jaw opening currently applied, as a rotation of the lower jaw in radians (0 = art rest pose).
+     * @return Jaw rotation in radians.
+     */
     [[nodiscard]] float jaw_angle() const noexcept { return jaw_angle_; }
-    /** @brief Length stretch factor currently applied along the body (1 = rest, <1 squash, >1 stretch). */
+    /**
+     * @brief Length stretch factor currently applied along the body (1 = rest, <1 squash, >1 stretch).
+     * @return Stretch factor along the body.
+     */
     [[nodiscard]] float stretch() const noexcept { return stretch_; }
 
     /// Wedge between the lips swept by the lower jaw, in deformed normalized sprite coordinates.
@@ -81,7 +87,14 @@ public:
 
     /// The measured regions of one species in normalized sprite coordinates, for mesh layout and alignment checks.
     struct Regions {
-        struct Capsule { float ax, ay, tx, ty, radius; };            ///< Free fin, tentacle or leg: base, tip, radius.
+        /// Free fin, tentacle or leg: a capsule from its base to its tip.
+        struct Capsule {
+            float ax;     ///< Base x.
+            float ay;     ///< Base y.
+            float tx;     ///< Tip x.
+            float ty;     ///< Tip y.
+            float radius; ///< Capsule radius.
+        };
         std::vector<Capsule> fins;                                   ///< Free capsule regions of the species.
         std::optional<std::array<float, 4>> mouth_line;              ///< Jaw hinge (x, y) then mouth tip (x, y).
         std::optional<Vector2> lure_pivot;                           ///< Angler stalk root.

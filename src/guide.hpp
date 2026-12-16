@@ -55,7 +55,7 @@ public:
         enabled_ = enabled;
     }
 
-    /** @brief Hint to draw this frame (alpha zero when none). */
+    /** @brief Hint to draw this frame (alpha zero when none). @return Reference to the current hint. */
     [[nodiscard]] const GuideHint& hint() const noexcept { return hint_; }
 
     /** @brief Forget the previous run's baselines after a restart or demo-scene switch (hints stay "seen"). */
