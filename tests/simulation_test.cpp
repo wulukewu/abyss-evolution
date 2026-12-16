@@ -253,6 +253,19 @@ void long_shot_bites() {
         (bitten ? hit : miss) = true;
     }
     require(hit && miss, "Both outcomes occur across seeds");
+    // The Leviathan is exempt; a same-sized ordinary predator in the same spot is not.
+    unsigned boss_bites = 0, control_bites = 0;
+    for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
+        for (const auto species : {Species::leviathan, Species::gulper}) {
+            auto giant = fish(2, {318, 200}, species, 110);
+            giant.sated_ticks = 600;
+            Simulation run(fixture({fish(1, {300, 200}), giant}), seed);
+            run.step({Vec2{330, 200}});
+            const auto school_bites = std::ranges::count(run.last_bites(), AgentId{1}, &BiteEvent::attacker);
+            (species == Species::leviathan ? boss_bites : control_bites) += static_cast<unsigned>(school_bites);
+        }
+    }
+    require(boss_bites == 0 && control_bites > 0, "Only the Leviathan is immune to long shots");
 }
 
 void health_capacity() {
@@ -264,7 +277,8 @@ void health_capacity() {
                 "Wild fish spawn at full health bar");
         ++wild;
     }
-    require(wild > 0 && wild_health_capacity(Species::leviathan, 200) == 420, "Leviathan keeps its fixed pool");
+    require(wild > 0 && wild_health_capacity(Species::leviathan, 200) == Simulation::leviathan_health,
+            "Leviathan keeps its fixed pool");
 }
 
 void cooperative_combat() {
@@ -1122,6 +1136,32 @@ void leviathan_lunge() {
             run.find_agent(2)->position == recovery.position, "The school can bite during the recovery");
 }
 
+void leviathan_crowding() {
+    // A ring of school fish closes on a small test boss: only leviathan_bite_slots bites land per tick,
+    // while an ordinary fish of the same size takes every bite. A bite also cuts the boss's rest short.
+    const auto bites_on = [](Species species) {
+        auto boss = fish(50, {320, 400}, species, 20);
+        boss.wild_health = 1000;
+        boss.sated_ticks = 600;
+        std::vector<Agent> agents;
+        for (AgentId id = 1; id <= 14; ++id) {
+            const float angle = 6.2831853F * static_cast<float>(id) / 14.0F;
+            agents.push_back(fish(id, {320 + 12 * std::cos(angle), 400 + 12 * std::sin(angle)}));
+        }
+        agents.push_back(boss);
+        Simulation run(fixture(agents));
+        run.step({Vec2{320, 400}});
+        const auto count = std::ranges::count(run.last_bites(), AgentId{50}, &BiteEvent::victim);
+        return std::pair{static_cast<unsigned>(count), run.find_agent(50)->sated_ticks};
+    };
+    const auto [boss_bites, boss_rest] = bites_on(Species::leviathan);
+    const auto [plain_bites, plain_rest] = bites_on(Species::gulper);
+    require(plain_bites > Simulation::leviathan_bite_slots, "The ring reaches more mouths than the boss allows");
+    require(boss_bites == Simulation::leviathan_bite_slots, "Only leviathan_bite_slots bites land per tick");
+    require(boss_rest <= Simulation::leviathan_bitten_rest && plain_rest > Simulation::leviathan_bitten_rest,
+            "Biting the Leviathan cuts its rest short");
+}
+
 void victory_and_continuation() {
     auto boss = fish(7, {320, 858}, Species::leviathan, 19);
     boss.wild_health = 0.55F;
@@ -1389,7 +1429,7 @@ constexpr std::array tests{
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"school_follows_canyon", school_follows_canyon}, Test{"school_rests_on_wall", school_rests_on_wall}, Test{"hotspot_layout", hotspot_layout},
-    Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"hotspot_patrol", hotspot_patrol}, Test{"leviathan_crowding", leviathan_crowding}, Test{"victory_and_continuation", victory_and_continuation},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},
     Test{"bite_geometry", bite_geometry},

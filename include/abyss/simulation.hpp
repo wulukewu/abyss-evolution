@@ -141,7 +141,9 @@ struct SpeciesParameters {
  * Every touching school fish rolls once per tick. The chance is 4% at exactly
  * 160% and falls with the square of the size ratio (about 2.7% at 200%, 1.1% at
  * 300%, 0.4% at 500%), so a big school can wear a red-ring fish down while its
- * lunges cost many fish. A landed bite deals normal swarm damage.
+ * lunges cost many fish. A landed bite deals normal swarm damage. The Leviathan
+ * is exempt: combat never rolls a long shot against it, so it stays out of reach
+ * until the school is big enough to gang up on it.
  *
  * @param attacker_size Body size of the biting school fish.
  * @param victim_size   Body size of the fish being bitten.
@@ -527,6 +529,12 @@ public:
     static constexpr unsigned leviathan_miss_recovery = 72;
     /** @brief Maximum fish the Leviathan can take in one lunge. */
     static constexpr unsigned leviathan_appetite = 6;
+    /// Full health of the Leviathan, sized so a max-level school needs several lunge cycles to win.
+    static constexpr float leviathan_health = 12000.0F;
+    /// School bites that can land on the Leviathan in one tick; the rest find no room on its body.
+    static constexpr unsigned leviathan_bite_slots = 8;
+    /// Longest rest a bitten Leviathan keeps: it shakes the school off and turns on it again.
+    static constexpr unsigned leviathan_bitten_rest = 60;
     /// Opening grace period in ticks during which predators avoid the nursery.
     static constexpr unsigned nursery_ticks = 12 * 60;
     /// Radius around the nursery where hostile spawning is avoided.

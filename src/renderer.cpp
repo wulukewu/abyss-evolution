@@ -1316,8 +1316,9 @@ void draw_wound_bars(const Simulation& run, const ViewState& state, const WorldP
     }
 }
 
-/// Placeholder boss bar under the status strip; the art branch owns the final look. Cue: the Leviathan's
-/// remaining health, for the player, whenever it is on screen; high salience during the final fight.
+/// Placeholder boss bar under the status strip (and under the Frenzy/combo meter when that is up); the art
+/// branch owns the final look. Cue: the Leviathan's remaining health, for the player, whenever it is on
+/// screen; high salience during the final fight.
 void draw_boss_bar(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass,
                    Vector2 size, UiZones& zones) {
     if (!state.leviathan) return;
@@ -1326,15 +1327,19 @@ void draw_boss_bar(const UiFont& font, const Simulation& run, const ViewState& s
     if (!CheckCollisionCircleRec(point(boss->position), boss->size() * 1.2F, pass.view)) return;
     const float fill = std::clamp(*boss->wild_health / wild_health_capacity(boss->species, boss->body_size),
                                   0.0F, 1.0F);
-    constexpr float width = 360, height = 8, label_gap = 4;
+    constexpr float height = 8, label_gap = 4;
+    const float width = std::min(320.0F, size.x * .3F);
     const char* label = "LEVIATHAN";
-    const float x = (size.x - width) * .5F, top = ui_metrics::below_top_row;
-    const float bar_y = top + ui_type::small + label_gap;
+    const float x = (size.x - width) * .5F;
+    // Stack below whatever already sits under the status strip instead of drawing over it.
+    const auto slot = zones.clear({x - 2, ui_metrics::below_top_row, width + 4, ui_type::small + label_gap + height + 2},
+                                  size.y);
+    zones.add(slot);
+    const float top = slot.y, bar_y = top + ui_type::small + label_gap;
     font.text(label, (size.x - font.width(label, ui_type::small, .75F)) * .5F, top, ui_type::small,
               ui_palette::ember, .75F);
     DrawRectangleRounded({x - 2, bar_y - 2, width + 4, height + 4}, 1, 6, Fade(ui_palette::ink, .82F));
     if (fill > 0) DrawRectangleRounded({x, bar_y, width * fill, height}, 1, 6, ui_palette::ember);
-    zones.add({x - 2, top, width + 4, bar_y + height + 2 - top});
 }
 
 /// Whether a menu is a dimmed card over the world; the HUD is hidden behind it.

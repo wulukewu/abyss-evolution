@@ -42,6 +42,7 @@ while the Leviathan is off screen.
   can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
   (yellow ring); fish **160% or larger** are a long shot (red ring): each fish's bite lands only rarely (4% at
   160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish.
+  The Leviathan is the exception: it cannot be hurt until the school is big enough to gang up on it.
   A thin bar over a fish your school is biting shows how much health it has left; the Leviathan's bar sits
   under the status strip while it is on screen. A predator chasing you pulses red, and
   dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
@@ -65,7 +66,8 @@ while the Leviathan is off screen.
   Twilight Zone; below the Midnight Zone a winding canyon leads to the Leviathan's abyss. Follow it down and
   defeat the Leviathan together; when you point behind the rock, the school follows open water and slides
   along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
-  lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
+  lunge misses, counterattack. Only eight fish can bite it at once, a bite cuts its rest after a meal short,
+  and it takes several lunge cycles to wear down, so a bigger school buys survivors rather than speed. The victory summary shows the time, peak school size, losses, final level,
   kills and traits gained; press **Continue** or **Enter** to keep exploring. The run ends when the whole
   school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
