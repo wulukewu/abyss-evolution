@@ -300,7 +300,13 @@ a.el { font-weight: 500; }
 .navpath li.navelem a { color: var(--ae-muted); text-shadow: none; }
 .navpath li.navelem a:hover { color: var(--ae-mint); }
 .navpath li.footer { color: var(--ae-muted); font-size: 12px; }
-.navpath li.footer a { color: var(--ae-muted); }
+.navpath li.footer a {
+  color: var(--ae-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--ae-edge);
+  text-underline-offset: 2px;
+}
+.navpath li.footer a:hover { color: var(--ae-mint); }
 
 /* ---------------------------------------------------- Headers & text ------- */
 
@@ -680,6 +686,8 @@ body:not(.ae-guide) div.dotgraph img { filter: invert(0.88) hue-rotate(180deg) s
 @media (max-width: 1100px) {
   .ae-links a { padding: 8px 8px; letter-spacing: 0.1em; }
   .ae-search #MSearchBox { width: 160px; }
+  /* Keep the footer on one line next to the breadcrumb on narrower screens. */
+  .ae-footer-course { display: none; }
 }
 
 @media (max-width: 900px) {

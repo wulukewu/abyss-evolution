@@ -88,6 +88,7 @@ HTML_EXTRA_FILES       = assets/fonts/Inter.ttf \
                          docs/site/img/shot-sunlight.jpg \
                          docs/site/img/shot-twilight.jpg \
                          docs/site/img/shot-midnight.jpg \
+                         docs/site/img/social-preview.png \
                          docs/delivery/figures/population-speedup.svg
 HTML_COLORSTYLE        = DARK
 HTML_COLORSTYLE_HUE    = 190
