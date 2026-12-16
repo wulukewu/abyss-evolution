@@ -1,10 +1,16 @@
+/**
+ * @file demo.hpp
+ * @brief Demo-mode scenes: labeled presets that jump straight to a moment of a run for presentations.
+ */
 #pragma once
 
 #include "abyss/simulation.hpp"
 
 namespace abyss {
 
+/// Preset moments a demo run can start from, in the order the demo menu lists them.
 enum class DemoScene { opening, twilight, evolution, leviathan, extinction, status };
+/// Menu labels of the demo scenes, indexed by DemoScene.
 inline constexpr std::array demo_scene_names{
     "Opening", "Twilight swarm", "About to evolve", "Leviathan battle", "Extinction",
     "Status effects"

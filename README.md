@@ -107,11 +107,14 @@ members, UML diagrams, and call and caller graphs, which need Graphviz). The loo
 colors (`src/ui_palette.hpp`) and the Inter font; the theme lives in `docs/site/theme/`, and the screenshots
 are real captures of the game running under Xvfb on Linux. When you change gameplay, controls or the build,
 update the matching guide page too. Pull requests also upload an HTML artifact for preview and print
-`build/docs/warnings.log` in the job log. To regenerate the same site locally:
+`build/docs/warnings.log` in the job log, and a strict check (`tools/docs/check_docs.sh`) fails the workflow when a
+symbol, parameter or return value is left undocumented. The site theme is written for Doxygen 1.9.8, the version
+Ubuntu 24.04 ships and CI uses. To regenerate the same site locally:
 
 ```sh
 doxygen Doxyfile                       # writes build/docs/html/
 cmake --preset headless-debug && cmake --build build/headless-debug --target docs   # the docs target exists only when CMake finds Doxygen
+tools/docs/check_docs.sh               # strict pass: fails on undocumented symbols
 ```
 
 Open `build/docs/html/index.html` in a browser to check the result.

@@ -54,6 +54,21 @@ jobs:
         with:
           path: build/docs/html
 
+  check-docs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6 # v6.x
+
+      - name: Install Doxygen and Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen graphviz
+
+      # The site build uses EXTRACT_ALL, which hides undocumented symbols from the
+      # warning log; this strict pass fails the check instead.
+      - name: Check for undocumented symbols
+        run: tools/docs/check_docs.sh
+
   deploy-docs:
     needs: build-docs
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

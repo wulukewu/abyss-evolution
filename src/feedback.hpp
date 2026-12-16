@@ -47,7 +47,10 @@ public:
      * @return The latched Impact, resetting internal state to Impact::none.
      */
     [[nodiscard]] Impact take_impact() noexcept;
-    /** @brief Ring-buffer view of recorded cues for the renderer to age-filter. */
+    /**
+     * @brief Ring-buffer view of recorded cues for the renderer to age-filter.
+     * @return Span over the recorded cues.
+     */
     [[nodiscard]] std::span<const Feedback> entries() const noexcept { return cues_; }
 
 private:

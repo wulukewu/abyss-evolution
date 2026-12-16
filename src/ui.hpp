@@ -12,8 +12,9 @@
 
 namespace abyss {
 
-/// Logical design resolution every layout coordinate is authored against.
+/// Logical design width; with canvas_height, the resolution every layout coordinate is authored against.
 inline constexpr int canvas_width = 960;
+/// Logical design height; see canvas_width.
 inline constexpr int canvas_height = 600;
 /// Base ink color behind panels and page backgrounds.
 inline constexpr Color interface_ink = ui_palette::ink;

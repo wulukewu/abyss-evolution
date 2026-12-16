@@ -39,7 +39,9 @@ EXCLUDE_PATTERNS       = */build/* \
 # Windows-only resource accessor whose declaration lives in a CMake-generated header
 # outside the repository, so Doxygen cannot resolve it (prevents "not declared" noise).
 EXCLUDE                = src/embedded_resource.cpp
-EXCLUDE_SYMBOLS        =
+# Private helpers of the sound synthesizer (oscillators, envelopes, filters); the
+# public cue functions in abyss::synth stay documented.
+EXCLUDE_SYMBOLS        = abyss::synth::detail
 EXAMPLE_PATH           =
 
 # ------------------------------------------------------------ Documentation --

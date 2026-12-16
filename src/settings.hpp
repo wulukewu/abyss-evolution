@@ -27,6 +27,7 @@ struct Settings {
     bool screen_shake = true;  ///< Whether the render-only hit punch and screen shake play.
     bool hints = true;         ///< Whether onboarding hints appear.
     bool fullscreen = false;   ///< Borderless fullscreen requested.
+    /** @brief Exact member-wise equality. @return True when every member compares equal. */
     bool operator==(const Settings&) const = default;
 };
 

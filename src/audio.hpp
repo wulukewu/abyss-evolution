@@ -70,9 +70,12 @@ public:
      * @param muted  Mute flag (the master bus is silenced while set).
      */
     void set_levels(float master, float music, float sfx, bool muted);
-    /** @brief Current software mute flag (device availability independent). */
+    /**
+     * @brief Current software mute flag (device availability independent).
+     * @return True while audio is muted by the player.
+     */
     [[nodiscard]] bool muted() const noexcept { return muted_; }
-    /** @brief Whether a functioning audio device with loaded assets exists. */
+    /** @brief Whether a functioning audio device with loaded assets exists. @return True when sound can play. */
     [[nodiscard]] bool available() const noexcept { return ready_; }
 
 private:
