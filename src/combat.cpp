@@ -14,6 +14,10 @@ FoodRelation food_relation(float attacker_size, float victim_size) noexcept {
     return FoodRelation::swarm;
 }
 
+float wild_health_capacity(Species species, float body_size) noexcept {
+    return species == Species::leviathan ? 420.0F : 0.85F * body_size;
+}
+
 float long_shot_chance(float attacker_size, float victim_size) noexcept {
     if (food_relation(attacker_size, victim_size) != FoodRelation::danger) return 0;
     const float reach = 1.6F * attacker_size / victim_size;

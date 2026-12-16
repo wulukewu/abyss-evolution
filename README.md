@@ -41,7 +41,9 @@ while the Leviathan is off screen.
 - Swim through golden plankton, or let your fish's mouths touch prey. Fish at **80% of your size or smaller**
   can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
   (yellow ring); fish **160% or larger** are a long shot (red ring): each fish's bite lands only rarely (4% at
-  160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish. A predator chasing you pulses red, and
+  160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish.
+  A thin bar over a fish your school is biting shows how much health it has left; the Leviathan's bar sits
+  under the status strip while it is on screen. A predator chasing you pulses red, and
   dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
   that come close when their size allows. After eating a fish a predator backs off for about three seconds,
   and for the first 12 seconds of a run predators avoid the spawn area.

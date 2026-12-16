@@ -221,6 +221,7 @@ void play(const Options& options) {
     CombatFeedback feedback;
     HitFeel hit_feel;
     std::array<AgentFlash, 12> flash_buffer{};
+    std::array<AgentFlash, 16> wound_buffer{};
     float hit_hold = 0;
     bool left_used_by_menu = false;
     bool right_used_by_menu = false;
@@ -544,6 +545,7 @@ void play(const Options& options) {
                       << " zoom=" << pv.zoom << " steer_x=" << steer.x << " steer_y=" << steer.y << std::endl;
         }
         view.flashes = std::span<const AgentFlash>(flash_buffer.data(), hit_feel.active_flashes(flash_buffer));
+        view.wounds = std::span<const AgentFlash>(wound_buffer.data(), hit_feel.active_wounds(wound_buffer));
         view.feedback = feedback.entries();
         view.shake = std::max(0.0F, view.shake - 5 * elapsed);
         view.loss_flash = std::max(0.0F, view.loss_flash - 6 * elapsed);

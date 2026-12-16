@@ -1,7 +1,7 @@
 /**
  * @file hit_feel.hpp
  * @brief Presentation-only "hit feel": turns one published simulation step into audio triggers, a short
- *        camera punch and brief white-hot body flashes.
+ *        camera punch, brief white-hot body flashes and the wound timers behind health bars.
  *
  * observe() only reads the Simulation (bite/meal/death event lists, boss attack phase, Frenzy flag) after a
  * step and compares it with a small StepContext captured before the step. All state kept here is
@@ -74,6 +74,10 @@ public:
     static constexpr float punch_seconds = .15F;
     /// Upper bound of the punch scalar (the renderer scales it to a few pixels and ~1% zoom).
     static constexpr float punch_cap = 2.0F;
+    /// How long a health bar stays up after the school's last bite on that fish.
+    static constexpr float wound_seconds = 2.5F;
+    /// Closing part of wound_seconds over which the health bar fades out.
+    static constexpr float wound_fade_seconds = .6F;
 
     /**
      * @brief Inspect the step that just ran and trigger punches/flashes.
@@ -89,6 +93,7 @@ public:
             if (!attacker) continue;
             const auto* victim = run.find_agent(bite.victim);
             if (attacker->player()) {
+                if (victim && !victim->player()) add_wound(victim->id);
                 if (!victim) {
                     // A kill: the body is gone, so judge by the recorded death (the existing kill shake covers it).
                     for (const auto& death : run.last_deaths()) {
@@ -146,9 +151,10 @@ public:
         lockout_ = std::max(0.0F, lockout_ - seconds);
         punch_ = std::max(0.0F, punch_ - seconds * punch_cap / punch_seconds);
         for (auto& flash : flashes_) flash.left = std::max(0.0F, flash.left - seconds);
+        for (auto& wound : wounds_) wound.left = std::max(0.0F, wound.left - seconds);
     }
     /** @brief Drop all effects (menus, restarts). */
-    void clear() { punch_ = 0; lockout_ = 0; flashes_ = {}; }
+    void clear() { punch_ = 0; lockout_ = 0; flashes_ = {}; wounds_ = {}; }
     /** @brief Current punch scalar in [0, punch_cap]. @return Punch strength in [0, punch_cap]. */
     [[nodiscard]] float punch() const noexcept { return punch_; }
     /**
@@ -160,6 +166,22 @@ public:
         std::size_t n = 0;
         for (const auto& flash : flashes_) {
             if (flash.left > 0 && n < out.size()) out[n++] = {flash.id, flash.left / flash_seconds};
+        }
+        return n;
+    }
+
+    /**
+     * @brief Copy the fish the school bit recently (health bar shown) into `out`.
+     *
+     * Strength stays 1 until the last wound_fade_seconds, then fades to 0.
+     *
+     * @param out Destination storage.
+     * @return Number of entries written.
+     */
+    std::size_t active_wounds(std::span<AgentFlash> out) const noexcept {
+        std::size_t n = 0;
+        for (const auto& wound : wounds_) {
+            if (wound.left > 0 && n < out.size()) out[n++] = {wound.id, std::min(1.0F, wound.left / wound_fade_seconds)};
         }
         return n;
     }
@@ -181,10 +203,20 @@ private:
         *weakest = {id, flash_seconds};
     }
 
+    /// Refresh (or claim the oldest slot for) the health-bar timer of a fish the school just bit.
+    void add_wound(AgentId id) {
+        for (auto& slot : wounds_) {
+            if (slot.id == id) { slot.left = wound_seconds; return; }
+        }
+        auto oldest = std::ranges::min_element(wounds_, {}, &Slot::left);
+        *oldest = {id, wound_seconds};
+    }
+
     float punch_ = 0;
     float lockout_ = 0;
     bool lunge_landed_ = false;
     std::array<Slot, 12> flashes_{};
+    std::array<Slot, 16> wounds_{};
 };
 
 }  // namespace abyss

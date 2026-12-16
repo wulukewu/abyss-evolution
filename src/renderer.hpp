@@ -43,6 +43,7 @@ struct ViewState {
     float shake = 0;                       ///< Screen-shake amplitude decaying over frames ([0, ~1]).
     float punch = 0;                       ///< Short camera punch scalar from HitFeel (render-only offset/zoom).
     std::span<const AgentFlash> flashes;   ///< Bodies drawn white-hot this frame (HitFeel), strength 0..1.
+    std::span<const AgentFlash> wounds;    ///< Fish the school bit recently, given a health bar (HitFeel), fade 0..1.
     float loss_flash = 0;                  ///< Red flash strength shown after a school member dies.
     float stamina_fill = 1;                ///< Displayed stamina fraction, eased upward for refill.
     bool hold_picture = false;             ///< Whether to replay the frozen impact frame instead of redrawing.

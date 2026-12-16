@@ -50,7 +50,7 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_playthrough PRIVATE abyss_core Threads::Threads)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
-                                feeding_contention food_regeneration exact_ratios long_shot_bites cooperative_combat
+                                feeding_contention food_regeneration exact_ratios long_shot_bites health_capacity cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge leviathan_lunge pack_hunt wild_responses species_signatures
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap school_capacity_scaling school_capacity_growth_beyond_thirty large_school_moves growth_and_size

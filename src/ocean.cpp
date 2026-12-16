@@ -270,7 +270,7 @@ void Simulation::add_wild(Species species, Vec2 position, float direction, std::
     const Vec2 heading{static_cast<float>(rotation.cos), static_cast<float>(rotation.sin)};
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
         heading * (parameters.speed * 0.45F), parameters.size, heading,
-        species == Species::leviathan ? 420.0F : 0.85F * parameters.size, 0, world_.depth_at(position)});
+        wild_health_capacity(species, parameters.size), 0, world_.depth_at(position)});
     world_.agents.back().hotspot = hotspot;
 }
 

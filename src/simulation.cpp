@@ -54,7 +54,7 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
             ++population_;
         } else {
             if (!agent.wild_health) {
-                agent.wild_health = agent.species == Species::leviathan ? 420.0F : 0.85F * agent.body_size;
+                agent.wild_health = wild_health_capacity(agent.species, agent.body_size);
             }
             if (!std::isfinite(*agent.wild_health) || *agent.wild_health <= 0) {
                 throw std::invalid_argument("Invalid wild health");

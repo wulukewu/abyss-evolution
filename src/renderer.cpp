@@ -1291,6 +1291,52 @@ void draw_leviathan_marker(const UiFont& font, const Simulation& run, const View
     font.text(label, text.x, text.y, ui_type::small, Fade(tint, strength), .75F);
 }
 
+/// Placeholder health bars; the art branch owns the final look. Cue: how much is left of a fish the school
+/// is biting, for the player only, shown about 2.5 s after each bite, low urgency (progress, not a warning).
+/// The fill colour repeats the fish's ring: gold for gang-up prey, ember for a red-ring long shot.
+void draw_wound_bars(const Simulation& run, const ViewState& state, const WorldPass& pass) {
+    for (const auto& wound : state.wounds) {
+        const auto* fish = run.find_agent(wound.id);
+        if (!fish || !fish->wild_health || fish->species == Species::leviathan) continue;
+        if (!CheckCollisionCircleRec(point(fish->position), fish->size() * 1.5F, pass.view)) continue;
+        const float seen = pass.light.visibility(fish->position);
+        if (seen < .04F) continue;
+        const float fill = std::clamp(*fish->wild_health / wild_health_capacity(fish->species, fish->body_size),
+                                      0.0F, 1.0F);
+        const auto relation = food_relation(run.body_size(), fish->size());
+        const Color tint = relation == FoodRelation::danger ? ui_palette::ember
+                         : relation == FoodRelation::swarm ? ui_palette::gold : ui_palette::mint;
+        const float alpha = wound.strength * std::max(.55F, seen);
+        const auto head = GetWorldToScreen2D(point(fish->position - Vec2{0, fish->size() * .95F}), pass.camera);
+        const float width = std::clamp(fish->size() * 1.5F * pass.camera.zoom, 26.0F, 84.0F);
+        constexpr float height = 4;
+        const Rectangle bar{head.x - width * .5F, head.y - 10 - height, width, height};
+        DrawRectangleRec({bar.x - 1, bar.y - 1, bar.width + 2, bar.height + 2}, Fade(ui_palette::ink, .78F * alpha));
+        DrawRectangleRec({bar.x, bar.y, bar.width * fill, bar.height}, Fade(tint, alpha));
+    }
+}
+
+/// Placeholder boss bar under the status strip; the art branch owns the final look. Cue: the Leviathan's
+/// remaining health, for the player, whenever it is on screen; high salience during the final fight.
+void draw_boss_bar(const UiFont& font, const Simulation& run, const ViewState& state, const WorldPass& pass,
+                   Vector2 size, UiZones& zones) {
+    if (!state.leviathan) return;
+    const auto* boss = run.find_agent(*state.leviathan);
+    if (!boss || !boss->wild_health) return;
+    if (!CheckCollisionCircleRec(point(boss->position), boss->size() * 1.2F, pass.view)) return;
+    const float fill = std::clamp(*boss->wild_health / wild_health_capacity(boss->species, boss->body_size),
+                                  0.0F, 1.0F);
+    constexpr float width = 360, height = 8, label_gap = 4;
+    const char* label = "LEVIATHAN";
+    const float x = (size.x - width) * .5F, top = ui_metrics::below_top_row;
+    const float bar_y = top + ui_type::small + label_gap;
+    font.text(label, (size.x - font.width(label, ui_type::small, .75F)) * .5F, top, ui_type::small,
+              ui_palette::ember, .75F);
+    DrawRectangleRounded({x - 2, bar_y - 2, width + 4, height + 4}, 1, 6, Fade(ui_palette::ink, .82F));
+    if (fill > 0) DrawRectangleRounded({x, bar_y, width * fill, height}, 1, 6, ui_palette::ember);
+    zones.add({x - 2, top, width + 4, bar_y + height + 2 - top});
+}
+
 /// Whether a menu is a dimmed card over the world; the HUD is hidden behind it.
 bool is_modal(Menu menu) noexcept {
     return menu == Menu::paused || menu == Menu::restart || menu == Menu::victory || menu == Menu::extinct ||
@@ -1308,7 +1354,9 @@ void draw_world_overlay(const UiFont& font, const Simulation& run, const ViewSta
         draw_screen_rim(size, Fade(Color{132, 10, 37, 255}, pulse + .42F * state.loss_flash));
     }
     if (!run.game_over() && !is_modal(state.menu)) {
+        draw_wound_bars(run, state, pass);
         draw_hud(font, run, state, pass.pulse, pass.in_kelp, pass.depth, size.x, zones);
+        draw_boss_bar(font, run, state, pass, size, zones);
     }
 }
 

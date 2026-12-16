@@ -255,6 +255,18 @@ void long_shot_bites() {
     require(hit && miss, "Both outcomes occur across seeds");
 }
 
+void health_capacity() {
+    Simulation run(Simulation::default_seed);
+    std::size_t wild = 0;
+    for (const auto& fish : run.world().agents) {
+        if (fish.player()) continue;
+        require(fish.wild_health && *fish.wild_health == wild_health_capacity(fish.species, fish.body_size),
+                "Wild fish spawn at full health bar");
+        ++wild;
+    }
+    require(wild > 0 && wild_health_capacity(Species::leviathan, 200) == 420, "Leviathan keeps its fixed pool");
+}
+
 void cooperative_combat() {
     auto prey = fish(9, {318, 200}, Species::lanternfish, 15);
     prey.wild_health = 0.55F;
@@ -1358,7 +1370,7 @@ constexpr std::array tests{
     Test{"player_movement", player_movement}, Test{"brute_force_neighbors", brute_force_neighbors},
     Test{"boids_forces", boids_forces_test}, Test{"schooling_tick", schooling_tick},
     Test{"foraging_tether", foraging_tether}, Test{"feeding_contention", feeding_contention},
-    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios}, Test{"long_shot_bites", long_shot_bites},
+    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios}, Test{"long_shot_bites", long_shot_bites}, Test{"health_capacity", health_capacity},
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},

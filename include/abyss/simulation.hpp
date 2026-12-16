@@ -150,6 +150,18 @@ struct SpeciesParameters {
 [[nodiscard]] float long_shot_chance(float attacker_size, float victim_size) noexcept;
 
 /**
+ * @brief Full hit points of a wild fish: 420 for the Leviathan, otherwise 0.85 x body size.
+ *
+ * Wild fish never heal or change size after spawning, so this is also the denominator
+ * for health bars.
+ *
+ * @param species   Species of the fish.
+ * @param body_size Body size of the fish.
+ * @return Hit points a fresh fish of that species and size starts with.
+ */
+[[nodiscard]] float wild_health_capacity(Species species, float body_size) noexcept;
+
+/**
  * @brief Zone-scaled hunt tuning applied while predators engage the school.
  */
 struct PredatorTuning {
