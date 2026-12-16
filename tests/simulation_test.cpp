@@ -210,11 +210,49 @@ void exact_ratios() {
     require(food_relation(10, below(16)) == FoodRelation::swarm &&
             food_relation(10, 16) == FoodRelation::danger &&
             food_relation(10, above(16)) == FoodRelation::danger, "Exact 1.6 threshold");
-    for (auto [size, bites, meals] : {std::array{11.2F, 1.0F, 1.0F}, std::array{22.4F, 0.0F, 0.0F}}) {
-        Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, size)}));
+    Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, 11.2F)}));
+    run.step({Vec2{330, 200}});
+    require(run.last_bites().size() == 1 && run.last_meals().size() == 1, "Ratio gates actual contact");
+}
+
+void long_shot_bites() {
+    require(long_shot_chance(10, std::nextafter(16.0F, 0.0F)) == 0 && long_shot_chance(10, 8) == 0,
+            "Only danger-sized fish need a long shot");
+    near(long_shot_chance(10, 16), .04F, "Long shot is 4% at the danger threshold");
+    near(long_shot_chance(10, 32), .01F, "Long shot falls with the square of the size ratio");
+    // Danger contact rolls per bite: most glance off, a few land normal swarm damage, none kill.
+    unsigned landed = 0;
+    for (std::uint32_t seed = 1; seed <= 1000; ++seed) {
+        Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, 22.4F)}), seed);
         run.step({Vec2{330, 200}});
-        require(run.last_bites().size() == bites && run.last_meals().size() == meals, "Ratio gates actual contact");
+        require(run.last_meals().empty() && run.find_agent(2), "A long shot never swallows");
+        for (const auto& bite : run.last_bites()) {
+            require(bite.victim == 2 && !bite.lethal, "Landed long shot is a normal bite");
+            near(bite.damage, run.find_agent(1)->size() * 0.022F, "Landed long shot deals swarm damage");
+            ++landed;
+        }
     }
+    require(landed >= 20 && landed <= 65, "Long shots land near the advertised 4% rate");
+    // A fish the bite can hurt is always preferred over a red-ring fish touching the same mouth.
+    for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+        auto prey = fish(9, {318, 200}, Species::lanternfish, 15);
+        prey.wild_health = 100;
+        Simulation run(fixture({fish(1, {300, 200}), fish(3, {318, 200}, Species::shoal, 22.4F), prey}), seed);
+        run.step({Vec2{330, 200}});
+        require(run.last_bites().size() == 1 && run.last_bites()[0].victim == 9, "Real prey beats a long shot");
+    }
+    // Landing a bite on a resting predator ends its rest; a glancing bite does not.
+    bool hit = false, miss = false;
+    for (std::uint32_t seed = 1; seed <= 3000 && !(hit && miss); ++seed) {
+        auto hunter = fish(2, {318, 200}, Species::shallow_hunter, 23);
+        hunter.sated_ticks = 120;
+        Simulation run(fixture({fish(1, {300, 200}), hunter}), seed);
+        run.step({Vec2{330, 200}});
+        const bool bitten = !run.last_bites().empty();
+        require((run.find_agent(2)->sated_ticks == 0) == bitten, "Only a landed bite provokes a resting predator");
+        (bitten ? hit : miss) = true;
+    }
+    require(hit && miss, "Both outcomes occur across seeds");
 }
 
 void cooperative_combat() {
@@ -1320,7 +1358,7 @@ constexpr std::array tests{
     Test{"player_movement", player_movement}, Test{"brute_force_neighbors", brute_force_neighbors},
     Test{"boids_forces", boids_forces_test}, Test{"schooling_tick", schooling_tick},
     Test{"foraging_tether", foraging_tether}, Test{"feeding_contention", feeding_contention},
-    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios},
+    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios}, Test{"long_shot_bites", long_shot_bites},
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},

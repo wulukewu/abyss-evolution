@@ -125,14 +125,29 @@ struct SpeciesParameters {
  * @brief Classify the combat stance between two fish purely from their sizes.
  *
  * Thresholds: prey at or under 80% of attacker size can be swallowed whole,
- * over that up to 160% must be gang-bitten, and beyond 160% bites are too weak
- * to matter. The same three buckets drive HUD rings and AI aggression.
+ * over that up to 160% must be gang-bitten, and from 160% up the school's bites
+ * only land as rare long shots (see long_shot_chance()). The same three buckets
+ * drive HUD rings and AI aggression.
  *
  * @param attacker_size Body size of the biting side.
  * @param victim_size   Body size of the receiving side.
  * @return swallow, swarm or danger verdict.
  */
 [[nodiscard]] FoodRelation food_relation(float attacker_size, float victim_size) noexcept;
+
+/**
+ * @brief Chance that one school fish's bite on a danger-sized fish actually lands.
+ *
+ * Every touching school fish rolls once per tick. The chance is 4% at exactly
+ * 160% and falls with the square of the size ratio (about 2.7% at 200%, 1.1% at
+ * 300%, 0.4% at 500%), so a big school can wear a red-ring fish down while its
+ * lunges cost many fish. A landed bite deals normal swarm damage.
+ *
+ * @param attacker_size Body size of the biting school fish.
+ * @param victim_size   Body size of the fish being bitten.
+ * @return Probability in [0, 1]; 0 unless food_relation() says danger.
+ */
+[[nodiscard]] float long_shot_chance(float attacker_size, float victim_size) noexcept;
 
 /**
  * @brief Zone-scaled hunt tuning applied while predators engage the school.

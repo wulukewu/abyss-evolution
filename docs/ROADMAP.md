@@ -34,6 +34,7 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 | 暫停、勝利、全滅雙欄卡片與設定存檔 | #23 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | Mac 設定路徑、全螢幕 |
 | App icon（視窗、Windows 執行檔、網站、README） | #25 | `tools/icon/render_icon.py`；Windows CI 建置含圖示 | 手動上傳 GitHub 分享預覽圖 |
 | 貼圖網格美術（1254 px 原檔） | #26 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | 無（作者已在 Mac 確認可接受） |
+| 以小搏大：紅圈大魚改為低機率咬中（1.6 倍 4%，隨體型比平方遞減），咬中會喚醒休息中的掠食者 | #49（待合併） | `long_shot_bites` 測試；4000 種子實測命中率 4.2%／2.7%／1.3%（1.6／2／3 倍） | 作者實機試玩手感與數值 |
 
 **工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。Release 工作流程（手動 dispatch、日期版號 `vYYYY.MM.DD[.N]`、固定檔名三平台下載包＋`SHA256SUMS.txt`、一律先開 draft release，publish 由作者按）於 2026-12-09 由作者授權新增（PR #43）；首發 draft 尚未建立，已 publish 前網站的 `releases/latest/download/<檔名>` 直鏈不會生效。2026-12-02「No formal release or tag authorized」的決定自此由「可建 pipeline、publish 仍由作者逐次決定」取代。同日作者授權 macOS 改出 universal2 包（`x86_64;arm64`、deployment target 11.0），冒煙測試含 Rosetta 實跑 x86_64 切片；Intel Mac 支援的實機試玩仍 **PENDING**（作者可先以 `arch -x86_64` Rosetta 試玩代替）。
 
