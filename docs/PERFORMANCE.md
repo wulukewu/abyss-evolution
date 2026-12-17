@@ -87,9 +87,9 @@ Ubuntu 22.04.5 LTS、Linux 5.15.0-204、x86_64 KVM；客體顯示 Xeon E5-2660 v
 
 ---
 
-## 2026-12-06 目前版本重測（Phase 7 之後）
+## 2026-12-06 重測（Phase 7 之後，程式碼提交 `7ba78ae`）
 
-上方 Phase 4 章節是 2026-12-01 在歷史提交 `1f8bc41` 的紀錄，數字與檔案原樣保留，**不代表目前版本**。本節以同一份協議在目前 `main`（程式碼提交 `7ba78ae`）重測，供課程報告與簡報引用目前數字。
+上方 Phase 4 章節是 2026-12-01 在歷史提交 `1f8bc41` 的紀錄，數字與檔案原樣保留，**不代表目前版本**。本節以同一份協議在當時的 `main`（程式碼提交 `7ba78ae`）重測，供課程報告與簡報引用。之後加入的自動特質、長射咬擊與巨獸回歸（#50）未重測。
 
 ### 平台與方法
 
@@ -106,7 +106,7 @@ python3 benchmarks/run_suite.py ./abyss_benchmark results   # 約 177 秒牆鐘
 
 [原始試次](evidence/phase-7-perf/trials.csv) · [彙整](evidence/phase-7-perf/summary.csv) · [環境](evidence/phase-7-perf/environment.json) · [加速圖](evidence/phase-7-perf/speedup.svg)
 
-![V1 與 V2 相對 V0 的加速（目前版本）](evidence/phase-7-perf/speedup.svg)
+![V1 與 V2 相對 V0 的加速（2026-12-06 重測）](evidence/phase-7-perf/speedup.svg)
 
 ### 情境相對 Phase 4 的變動
 
@@ -115,7 +115,7 @@ python3 benchmarks/run_suite.py ./abyss_benchmark results   # 約 177 秒牆鐘
 - 合成配置（均勻、群聚、密集、可擴充性、格寬敏感度）的定義、種子、暖機與刻數完全未改，仍是 2400×1800 世界與 235 個食物槽；但模擬規則已隨 Phase 7 改變，因此「同一情境、不同程式碼」的比較只說明整體端到端變化，不能歸因於單一改動。
 - 全部情境、五個 trial、各後端最終摘要皆一致（`run_suite.py` 在不一致時會中止，本輪完整跑完）。共 140 組彙整列（含格寬敏感度）。
 
-### 目前主要結果（µs／刻，五個 trial 平均時間的中位數）
+### 重測主要結果（µs／刻，五個 trial 平均時間的中位數）
 
 最後一欄為 V2／8 的 P95 中位數。
 

@@ -35,7 +35,7 @@ National Central University}}
 \maketitle
 
 \begin{abstract}
-Abyss: Evolution is a 2D single-player ocean survival game written in C++20, in which the player leads a school of fish up a size-based food chain. Its custom agent-based engine has three interchangeable back ends: exhaustive search, a uniform spatial grid, and a grid with a persistent thread pool. Only per-creature steering and movement run in parallel; interactions between creatures are resolved centrally in a fixed order, so the back ends are required to produce identical state on every tick. In the standard game world of about 5{,}900 agents, on an 8-vCPU virtual machine, the mean tick time (median of five trials) fell from 46.1\,ms (exhaustive) to 8.33\,ms (grid) and 2.91\,ms (eight workers). The eight-worker version is thus 15.8 times faster than exhaustive search but 2.9 times faster than the sequential grid. At small populations and under some clustered layouts, indexing or threading was a net cost. Correctness was checked by comparing full simulation state across back ends after every tick, by 68 automated tests, and by requiring identical state-digest traces from four platform toolchains.
+Abyss: Evolution is a 2D single-player ocean survival game written in C++20, in which the player leads a school of fish up a size-based food chain. Its custom agent-based engine has three interchangeable back ends: exhaustive search, a uniform spatial grid, and a grid with a persistent thread pool. Only per-creature steering and movement run in parallel; interactions between creatures are resolved centrally in a fixed order, so the back ends are required to produce identical state on every tick. In the standard game world of about 5{,}900 agents, on an 8-vCPU virtual machine, the mean tick time (median of five trials) fell from 46.1\,ms (exhaustive) to 8.33\,ms (grid) and 2.91\,ms (eight workers). The eight-worker version is thus 15.8 times faster than exhaustive search but 2.9 times faster than the sequential grid. At small populations and under some clustered layouts, indexing or threading was a net cost. Correctness was checked by comparing full simulation state across back ends after every tick, by 72 automated tests, and by requiring identical state-digest traces from four platform toolchains.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -65,7 +65,7 @@ The submitted proposal is the baseline of this work. Section~\ref{sec:design} st
 The mouse steers the whole school, which starts with three fish. Left click or Space sprints at the cost of a shared stamina bar, and right click or Tab spreads the formation. Eating plankton and smaller fish fills two bars. A full breeding bar (50 points) produces one new fish, up to a capacity that grows with the level. A full growth bar raises the level, which enlarges every fish (Table~\ref{tab:levels}) and, without pausing, applies one fixed trait per level from 2 to 7: Swift Fins (speed), Fertile (breeding), Glow Eyes (perception), Tight School (damage to larger predators), Burst (longer Frenzy, more stamina per meal), and Tight School again. Growth from a meal of size $s$ by a school of body size $B$ is $s\,f^2 m$, where $f=\min(1, s/0.8B)$ makes small food progressively less valuable and the chain multiplier $m$ rises from 1.0 by 0.1 per consecutive meal to at most 1.5.
 
 
-One ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$, defines the food chain. If $\rho \le 0.8$ the victim is swallowed in one bite; if $\rho \ge 1.6$ it is a danger that a school fish cannot attack; in between, several fish can wear it down by repeated bites. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Burst trait). The Leviathan has size 110 and 420 hit points, so by the ratio rule only a level-7 school can damage it. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run, after which play may continue; losing every fish ends it.
+One ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$, defines the food chain. If $\rho \le 0.8$ the victim is swallowed in one bite; if $\rho \ge 1.6$ it is a danger on which a school fish lands only rare long shots, $0.04\,(1.6/\rho)^2$ per bite; in between, several fish can wear it down by repeated bites. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Burst trait). The Leviathan has size 110 and 12{,}000 hit points; at most eight school bites land on it per tick, and below level 7 only as long shots. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run; play may continue while new ones rise every 60\,s, up to three. Losing every fish ends it.
 
 The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time, and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Fig.~\ref{fig:screens} shows two scenes.
 
@@ -160,7 +160,7 @@ Name & Responsibility \\
 \end{tabular}
 \end{table}
 
-The proposal's developer overlay is shown with F3 or \code{-{}-dev-info}, and always in demonstration mode. It reports the back end, worker count, number of agents, frame rate, and the average and latest tick time. The other proposed deliverables are a reproducible benchmark (\code{abyss\_benchmark}, driven by \code{benchmarks/run\_suite.py}) and documented source: public headers carry Doxygen comments, from which continuous integration builds a documentation site.
+The proposal's developer overlay is shown with F3 or \code{-{}-dev-info}, and by default in demonstration mode (F3 hides it). It reports the back end, worker count, number of agents, frame rate, and the average and latest tick time. The other proposed deliverables are a reproducible benchmark (\code{abyss\_benchmark}, driven by \code{benchmarks/run\_suite.py}) and documented source: public headers carry Doxygen comments, from which continuous integration builds a documentation site.
 
 \section{Simulation Model}
 
@@ -226,7 +226,7 @@ During movement the committed agents, grids, and hunt orders are read-only. \cod
 
 After the barrier the main thread resolves everything that involves more than one creature:
 \begin{enumerate}
-\item Attackers are visited in ID order, and contact is tested on the motion between each pair's old and new poses. A school fish bites at most one target per tick: the first eligible contact in ID order. A wild predator can bite school fish only during a lunge, possibly several; otherwise it can bite only the wild creature it is pursuing (jellyfish sting instead). The first lethal claim on a victim wins, damage on tough victims accumulates, and a creature killed in this tick can still bite.
+\item Attackers are visited in ID order, and contact is tested on the motion between each pair's old and new poses. A school fish bites at most one target per tick: the first eligible contact in ID order, long shots last. A wild predator can bite school fish only during a lunge, possibly several; otherwise it can bite only the wild creature it is pursuing (jellyfish sting instead). The first lethal claim on a victim wins, damage on tough victims accumulates, and a creature killed in this tick can still bite.
 \item Kill rewards, deaths, and species effects (ink, inflation) are applied.
 \item Each active food slot goes to the nearest touching surviving school fish; ties go to the lowest ID.
 \item The dead are removed, at most one fish is born, the buffers are swapped, and then wildlife replenishment, level-ups, and milestones are applied.
@@ -244,10 +244,10 @@ The three back ends are compared within one executable, but replay traces are al
 
 The exhaustive back end serves as the oracle. \code{same\_state} compares the world, generator state, IDs, tick, player state, progress, statistics, and event lists. The optimization tests apply it, together with a state digest, after \emph{every} tick; the full playthroughs apply \code{same\_state} after every tick. A hand-built fixture with simultaneous bites and meals is run for the grid and for 1, 2, 4, and 8 workers at cell sizes 64, 128, and 256. Moving uniform, clustered, and single-cell layouts and the standard game world compare brute force, grid, and four workers. Another test switches back ends during a run, and grid neighbor sets are checked against exhaustive ones at cell edges.
 
-Table~\ref{tab:tests} groups the 68 CTest tests. In two seeded full games, a scripted player must win within 5--7 minutes of simulated time, reach the maximum level and all milestones, and continue for 240 ticks, with the three back ends in lockstep. Four non-adaptive ``novice'' routes must survive 3{,}600 ticks on five seeds, while a patrol route over 30 seeds must still lose at least 233 fish in total with no more than three loss-free seeds, so that the opening does not become harmless. The author adopted this criterion after letting continued hunting sustain Frenzy lowered the losses on five fixed seeds to 25, below the earlier minimum of 28. In the evasion test, reacting to a lunge warning must at least halve the losses.
+Table~\ref{tab:tests} groups the 72 CTest tests. In two seeded full games, a scripted player must win within 5--7 minutes of simulated time, reach the maximum level and all milestones, and continue for 240 ticks, with the three back ends in lockstep. Four non-adaptive ``novice'' routes must survive 3{,}600 ticks on five seeds, while a patrol route over 30 seeds must still lose at least 233 fish in total with no more than three loss-free seeds, so that the opening does not become harmless. The author adopted this criterion after letting continued hunting sustain Frenzy lowered the losses on five fixed seeds to 25, below the earlier minimum of 28. In the evasion test, reacting to a lunge warning must at least halve the losses.
 
 \begin{table}[t]
-\caption{CTest Suite (68 Tests)}
+\caption{CTest Suite (72 Tests)}
 \label{tab:tests}
 \centering
 \footnotesize
@@ -255,7 +255,7 @@ Table~\ref{tab:tests} groups the 68 CTest tests. In two seeded full games, a scr
 \toprule
 Group & Tests \\
 \midrule
-Functional rules, synthesized audio, settings file & 56 \\
+Functional rules, synthesized audio, settings file & 60 \\
 Seeded replay & 1 \\
 Grid, back-end equivalence, thread pool, switching & 4 \\
 Full playthroughs (two seeds, three back ends) & 2 \\
@@ -265,13 +265,13 @@ Lunge evasion & 1 \\
 \end{tabular}
 \end{table}
 
-For the final code commit (\code{39d47fd}), the continuous-integration run passed all 68 tests on Linux, macOS arm64, and Windows x64. It also required identical per-tick digest traces of both full games, using the grid back end, from four toolchains: Linux with glibc, Linux with musl, macOS arm64, and Windows x64 with MSVC.
+For the final code commit (\code{0ab91af}), the continuous-integration run passed all 72 tests on Linux, macOS arm64, and Windows x64. It also required identical per-tick digest traces of both full games, using the grid back end, from four toolchains: Linux with glibc, Linux with musl, macOS arm64, and Windows x64 with MSVC.
 
 Sanitizers were run manually, before the basin and canyon were added: AddressSanitizer with UndefinedBehaviorSanitizer on the suite as it stood after the species-behavior phase (54 of 54 tests passed), and ThreadSanitizer on the four optimization tests after the later difficulty tuning. The large comparisons were cut to fixed prefixes of 1{,}200 and 120 ticks, respectively. These runs are not part of continuous integration and were not repeated on the final commit. They cover only executed paths and do not prove the absence of data races.
 
 \subsection{Performance}
 
-Measurements used the headless benchmark on an Ubuntu 22.04.5 KVM virtual machine (Intel Xeon E5-2660 v2 at 2.20\,GHz, 8 vCPUs), GCC 11.4.0 with \code{-O3 -DNDEBUG -ffp-contract=off}, and commit \code{7ba78ae}. Its simulation sources equal the final ones except for automatic traits (fewer random draws); it was not re-measured. Each setting used seed 42 and the same predetermined input sequence; the reported value is the median over five trials of the mean tick time. V0 denotes exhaustive search, V1 the sequential grid, and V2 the grid with the thread pool. The whole matrix is reproduced by
+Measurements used the headless benchmark on an Ubuntu 22.04.5 KVM virtual machine (Intel Xeon E5-2660 v2 at 2.20\,GHz, 8 vCPUs), GCC 11.4.0 with \code{-O3 -DNDEBUG -ffp-contract=off}, and commit \code{7ba78ae}. Automatic traits, long shots and the returning Leviathan were added later; the final commit was not re-measured. Each setting used seed 42 and the same predetermined input sequence; the reported value is the median over five trials of the mean tick time. V0 denotes exhaustive search, V1 the sequential grid, and V2 the grid with the thread pool. The whole matrix is reproduced by
 \begin{center}\scriptsize\code{python3 benchmarks/run\_suite.py ./abyss\_benchmark results}\end{center}
 and one setting, here V2 on the standard world, by
 \begin{center}\scriptsize\code{./abyss\_benchmark parallel normal 0 8 128 30 180 5 42}\end{center}
