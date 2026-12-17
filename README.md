@@ -161,6 +161,21 @@ them, check where the file came from, then on Windows choose *More info → Run 
 macOS right-click the file in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss` in a
 terminal and try again.
 
+## Quick commands (macOS and Linux)
+
+A small `Makefile` wraps the `desktop-release` preset for everyday use; the first run configures the build.
+
+| Command | Does |
+|---|---|
+| `make` | Build the desktop game |
+| `make run` | Build, then play |
+| `make demo` | Build, then play in demo mode with the backdoor keys |
+| `make test` | Build, then run CTest |
+
+Pass game flags with `ARGS`, for example `make demo ARGS=--no-audio`, and another preset with `PRESET`, for
+example `make test PRESET=headless-release` on a machine without a desktop. `make help` lists the targets.
+The sections below give the full cmake commands each platform uses.
+
 ## Ubuntu: headless build and tests
 
 You need a C++20 compiler, CMake 3.22 or newer and Ninja. After installing the tools, run from the
