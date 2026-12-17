@@ -10,15 +10,42 @@ the executable, so a build has no data files to copy and plays offline.
 ## Download a desktop build
 
 Published releases are attached to
-[GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases): pick the latest release and grab
-the package for your platform, no GitHub account needed. Or use these direct links, which always point at
-the newest published release:
+[GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases), no GitHub account needed. The
+package for the system you are browsing from is marked; every button points at the newest published
+release.
 
-| Platform | Direct download |
-|---|---|
-| Windows x64 | [`abyss-windows-x64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-windows-x64.zip) |
-| macOS (Intel and Apple Silicon) | [`abyss-macos-universal2.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-universal2.zip) |
-| Ubuntu 24.04 x86_64 | [`abyss-linux-x86_64.tar.gz`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-linux-x86_64.tar.gz) |
+\htmlonly
+<p class="ae-release" data-ae-release>Latest release <a data-ae-release-link href="https://github.com/wulukewu/abyss-evolution/releases/latest"><span data-ae-release-tag>on GitHub</span></a> <span class="ae-release-date" data-ae-release-date></span></p>
+<div class="ae-platforms">
+  <article class="ae-platform" data-ae-platform="windows" style="--d: 0">
+    <span class="ae-platform-badge">Recommended for you</span>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 6v18M4 15h24M11 28h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <h3>Windows</h3>
+    <p class="ae-platform-req">64-bit (x64)</p>
+    <a class="ae-button ae-primary" href="https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-windows-x64.zip">Download <span data-ae-size></span></a>
+    <p class="ae-platform-file"><code>abyss-windows-x64.zip</code></p>
+    <p class="ae-platform-how">Unzip and double-click <code>abyss.exe</code>. If SmartScreen appears, choose <em>More info &rarr; Run anyway</em>.</p>
+  </article>
+  <article class="ae-platform" data-ae-platform="macos" style="--d: 1">
+    <span class="ae-platform-badge">Recommended for you</span>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="6" y="7" width="20" height="14" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 25h26l-2 2H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    <h3>macOS</h3>
+    <p class="ae-platform-req">Intel and Apple Silicon, macOS 11 or newer</p>
+    <a class="ae-button ae-primary" href="https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-universal2.zip">Download <span data-ae-size></span></a>
+    <p class="ae-platform-file"><code>abyss-macos-universal2.zip</code></p>
+    <p class="ae-platform-how">Unzip, then right-click <code>abyss</code> in Finder and choose <em>Open</em> the first time.</p>
+  </article>
+  <article class="ae-platform" data-ae-platform="linux" style="--d: 2">
+    <span class="ae-platform-badge">Recommended for you</span>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 13l4 3-4 3M15 20h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h3>Linux</h3>
+    <p class="ae-platform-req">Ubuntu 24.04 x86_64, X11 or XWayland</p>
+    <a class="ae-button ae-primary" href="https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-linux-x86_64.tar.gz">Download <span data-ae-size></span></a>
+    <p class="ae-platform-file"><code>abyss-linux-x86_64.tar.gz</code></p>
+    <p class="ae-platform-how">Run <code>tar -xzf abyss-linux-x86_64.tar.gz</code>, then <code>./abyss</code>.</p>
+  </article>
+</div>
+\endhtmlonly
 
 Filenames are version-stable; every release page records which date-version (`vYYYY.MM.DD[.N]`) and commit
 they were built from, together with `SHA256SUMS.txt` to verify the download. Each package contains a
