@@ -75,7 +75,7 @@ while the Leviathan is off screen.
   The run ends when the whole school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
-  switches full screen, **H** shows collision geometry and **F3** toggles developer information.
+  switches full screen, **H** shows collision geometry and **F3** toggles developer information (in demo mode it hides the whole demo overlay instead).
 
 The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game draws at the native pixel
 resolution of the framebuffer and fits the view of the ocean to the aspect ratio; the top row shows the
@@ -95,6 +95,7 @@ closes the picker. The same scene with the same `--seed` rebuilds the same start
 | Key | Demo use |
 |---|---|
 | **F1** | Show or hide a panel listing every demo key. |
+| **F3** | Hide or show the DEMO bar and the developer overlay together, for clean footage; every demo key keeps working. |
 | **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
 | **F5** | Fill the growth bar during play: the school levels up at once and the food chain banner shows. |
 | **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |
@@ -159,6 +160,21 @@ Each package includes `HOW_TO_RUN.txt`. The builds are neither signed nor notari
 them, check where the file came from, then on Windows choose *More info → Run anyway* in SmartScreen; on
 macOS right-click the file in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss` in a
 terminal and try again.
+
+## Quick commands (macOS and Linux)
+
+A small `Makefile` wraps the `desktop-release` preset for everyday use; the first run configures the build.
+
+| Command | Does |
+|---|---|
+| `make` | Build the desktop game |
+| `make run` | Build, then play |
+| `make demo` | Build, then play in demo mode with the backdoor keys |
+| `make test` | Build, then run CTest |
+
+Pass game flags with `ARGS`, for example `make demo ARGS=--no-audio`, and another preset with `PRESET`, for
+example `make test PRESET=headless-release` on a machine without a desktop. `make help` lists the targets.
+The sections below give the full cmake commands each platform uses.
 
 ## Ubuntu: headless build and tests
 
