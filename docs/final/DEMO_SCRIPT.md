@@ -18,6 +18,7 @@
 | 左鍵或 Space | 衝刺（耗體力；Frenzy 期間免費） |
 | 右鍵或 Tab | 散開隊形 |
 | F2，再按 1 到 6 | 選示範場景：1 Opening、2 Twilight swarm、3 About to evolve、4 Leviathan battle、5 Extinction、6 Status effects |
+| F3 | 隱藏或顯示底部 DEMO 按鍵列和右上開發者面板（錄純遊玩畫面用，後門鍵照常有效） |
 | F4 | 即時切換後端：brute、grid、parallel |
 | F5 | 補滿成長條，立刻升一級（不暫停），下方出現食物鏈更新橫幅 |
 | F6 | 加最多 5 隻魚（受目前等級的魚群上限限制） |

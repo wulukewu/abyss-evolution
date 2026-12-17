@@ -75,7 +75,7 @@ while the Leviathan is off screen.
   The run ends when the whole school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
-  switches full screen, **H** shows collision geometry and **F3** toggles developer information.
+  switches full screen, **H** shows collision geometry and **F3** toggles developer information (in demo mode it hides the whole demo overlay instead).
 
 The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game draws at the native pixel
 resolution of the framebuffer and fits the view of the ocean to the aspect ratio; the top row shows the
@@ -95,6 +95,7 @@ closes the picker. The same scene with the same `--seed` rebuilds the same start
 | Key | Demo use |
 |---|---|
 | **F1** | Show or hide a panel listing every demo key. |
+| **F3** | Hide or show the DEMO bar and the developer overlay together, for clean footage; every demo key keeps working. |
 | **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
 | **F5** | Fill the growth bar during play: the school levels up at once and the food chain banner shows. |
 | **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |

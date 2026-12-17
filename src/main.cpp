@@ -303,7 +303,16 @@ void play(const Options& options) {
         }
         const Vector2 origin = frame.menu_origin_for(view.menu, options.demo, run);
         view.mouse = {mouse.x - origin.x, mouse.y - origin.y};
-        if (!options.demo && IsKeyPressed(KEY_F3)) view.developer_info = !view.developer_info;
+        if (IsKeyPressed(KEY_F3)) {
+            // Outside demo mode F3 toggles the developer panel; in demo mode it hides the whole
+            // demo overlay (DEMO bar and panel) for clean footage, and the backdoor keys keep working.
+            if (options.demo) {
+                view.demo_hud = !view.demo_hud;
+                if (options.trace) std::cout << "demo_hud=" << view.demo_hud << std::endl;
+            } else {
+                view.developer_info = !view.developer_info;
+            }
+        }
         if (options.demo && IsKeyPressed(KEY_F4)) {
             auto execution = run.execution();
             execution.backend = static_cast<Backend>(

@@ -1434,9 +1434,10 @@ void draw_demo_bar(const UiFont& font, Vector2 size, bool top_row, unsigned spee
 }
 
 /// Every demo-mode backdoor key with what it does, in the order the F1 panel lists them.
-constexpr std::array<std::array<const char*, 2>, 12> demo_help_rows{{
+constexpr std::array<std::array<const char*, 2>, 13> demo_help_rows{{
     {"F1", "Show or hide this list"},
     {"F2", "Demo scenes, then 1-6 to pick one"},
+    {"F3", "Hide or show the DEMO bar and dev panel"},
     {"F4", "Switch backend: grid, parallel, brute"},
     {"F5", "Level up now"},
     {"F6", "Add up to 5 fish to the school"},
@@ -1560,6 +1561,9 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
     frame_projection(frame.width, frame.height, frame.size);
     ClearBackground(interface_ink);
     const bool front = is_front_page(state.menu);
+    // In demo mode F3 hides the DEMO bar and developer panel together; elsewhere F3 drives the panel.
+    const bool demo_hud = state.demo && state.demo_hud;
+    const bool execution_panel = state.demo ? state.demo_hud : state.developer_info;
     if (!front && scene && pass) {
         if (layers) {
             const Vector2 pixels{static_cast<float>(frame.width), static_cast<float>(frame.height)};
@@ -1573,7 +1577,7 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
         draw_world_overlay(font, run, state, frame.size, *pass, zones);
         if (state.menu == Menu::playing && !run.game_over()) {
             // Bottom-centre stack, upwards from the demo bar: Leviathan warning, then banner or hint.
-            float bottom = frame.size.y - (state.demo ? ui_metrics::demo_bar_space : ui_metrics::margin);
+            float bottom = frame.size.y - (demo_hud ? ui_metrics::demo_bar_space : ui_metrics::margin);
             if (scene->near_boss && leviathan_warning_shown(*scene->boss)) {
                 zones.add(draw_leviathan_warning(font, *scene->boss, frame.size, bottom));
                 bottom -= leviathan_warning_height + ui_metrics::stack_gap;
@@ -1585,8 +1589,8 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
                 zones.add(draw_guide_hint(font, state.hint, frame.size, bottom));
             }
         }
-        if (state.demo) zones.add(demo_bar_bounds(font, frame.size, false, state.demo_speed));
-        if ((state.demo || state.developer_info) && !is_modal(state.menu)) zones.add(execution_bounds(frame.size));
+        if (demo_hud) zones.add(demo_bar_bounds(font, frame.size, false, state.demo_speed));
+        if (execution_panel && !is_modal(state.menu)) zones.add(execution_bounds(frame.size));
         draw_world_markers(font, run, state, frame.size, *pass, zones);
         if (state.developer_info && !state.demo && !is_modal(state.menu)) {
             draw_execution_info(font, run, state, frame.size);
@@ -1605,9 +1609,11 @@ void draw_scene(const UiFont& font, const Simulation& run, const ViewState& stat
     }
     draw_buttons(font, layout(state.menu, run), state.mouse);
     rlPopMatrix();
-    if (state.demo) {
+    if (demo_hud) {
         if (!is_modal(state.menu)) draw_execution_info(font, run, state, frame.size, front);
         draw_demo_bar(font, frame.size, front, state.demo_speed);
+    }
+    if (state.demo) {
         if (state.demo_help && !front && !is_modal(state.menu)) draw_demo_help(font, frame.size);
     }
 }
