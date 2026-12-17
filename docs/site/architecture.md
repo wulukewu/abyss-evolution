@@ -158,6 +158,6 @@ single-seed results and not a prediction of the game's frame rate.
 | Collision geometry | `include/abyss/geometry.hpp` | abyss::Pose, abyss::FishGeometry |
 | Combat, food and evolution | `src/combat.cpp`, `src/hunting.cpp`, `src/resources.cpp`, `src/evolution.cpp` | abyss::Attack, abyss::EvolutionEffects |
 | Thread pool | `src/thread_pool.hpp`, `src/thread_pool.cpp` | abyss::ThreadPool |
-| Desktop loop and menus | `src/main.cpp`, `src/ui.hpp`, `src/demo.hpp` | abyss::DemoRun |
+| Desktop loop and menus | `src/main.cpp`, `src/ui.hpp`, `src/pause_menu.hpp`, `src/settings.hpp`, `src/demo.hpp` | abyss::DemoRun, abyss::Settings |
 | Drawing and effects | `src/renderer.hpp`, `src/terrain.hpp`, `src/creature_art.hpp`, `src/postfx.hpp` | abyss::CreatureArt, abyss::CombatFeedback |
 | Audio | `src/audio.hpp` | abyss::GameAudio |
