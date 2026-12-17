@@ -42,7 +42,8 @@ bool Simulation::same_state(const Simulation& other) const {
         frenzy_ticks_ == other.frenzy_ticks_ &&
         level_ == other.level_ &&
         effects_ == other.effects_ && progress_ == other.progress_ && statistics_ == other.statistics_ &&
-        bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_ && birth_ == other.birth_;
+        bites_ == other.bites_ && meals_ == other.meals_ && deaths_ == other.deaths_ && birth_ == other.birth_ &&
+        leviathan_lairs_ == other.leviathan_lairs_ && leviathan_return_ == other.leviathan_return_;
 }
 
 std::uint64_t Simulation::digest() const {
@@ -57,6 +58,8 @@ std::uint64_t Simulation::digest() const {
     for (auto upgrade : statistics_.upgrades) out.add(upgrade);
     out.fields(effects_.speed, effects_.breeding_gain, effects_.perception, effects_.counter_damage,
         effects_.sprint_capacity, effects_.feed_gain, effects_.frenzy_bonus);
+    for (const auto id : leviathan_lairs_) out.add(id);
+    out.add(leviathan_return_);
     out.add(world_.hotspots.size());
     for (const auto& spot : world_.hotspots) out.fields(spot.center, spot.radius, spot.zone, spot.abundance);
     out.add(world_.ink.size());

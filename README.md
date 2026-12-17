@@ -69,8 +69,10 @@ while the Leviathan is off screen.
   along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
   lunge misses, counterattack. Only eight fish can bite it at once, a bite cuts its rest after a meal short,
   and it takes several lunge cycles to wear down, so a bigger school buys survivors rather than speed. The victory summary shows the time, peak school size, losses, final level,
-  kills and traits gained; press **Continue** or **Enter** to keep exploring. The run ends when the whole
-  school is gone.
+  kills and traits gained; press **Continue** or **Enter** to keep exploring. After that win the abyss
+  slowly refills: a minute later a new Leviathan rises in one of three lairs along the abyss floor, then another
+  every minute (and a minute after each one you eat) up to three at once, never right next to your school.
+  The run ends when the whole school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
   switches full screen, **H** shows collision geometry and **F3** toggles developer information.

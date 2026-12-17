@@ -152,7 +152,8 @@ struct SpeciesParameters {
 [[nodiscard]] float long_shot_chance(float attacker_size, float victim_size) noexcept;
 
 /**
- * @brief Full hit points of a wild fish: 420 for the Leviathan, otherwise 0.85 x body size.
+ * @brief Full hit points of a wild fish: Simulation::leviathan_health for the Leviathan, otherwise
+ * 0.85 x body size.
  *
  * Wild fish never heal or change size after spawning, so this is also the denominator
  * for health bars.
@@ -535,6 +536,14 @@ public:
     static constexpr unsigned leviathan_bite_slots = 8;
     /// Longest rest a bitten Leviathan keeps: it shakes the school off and turns on it again.
     static constexpr unsigned leviathan_bitten_rest = 60;
+    /// Most Leviathans the abyss holds once the first has been eaten; each keeps its own lair.
+    static constexpr std::size_t leviathan_limit = 3;
+    /// Ticks after victory, and after each later Leviathan dies, before another one rises (60 s).
+    static constexpr unsigned leviathan_return_ticks = 60 * 60;
+    /// Horizontal distance between neighbouring Leviathan lairs on the abyss floor.
+    static constexpr float leviathan_lair_spacing = 2000.0F;
+    /// A new Leviathan does not rise at an empty lair while any school fish is this close to it.
+    static constexpr float leviathan_rise_clearance = 1200.0F;
     /// Opening grace period in ticks during which predators avoid the nursery.
     static constexpr unsigned nursery_ticks = 12 * 60;
     /// Radius around the nursery where hostile spawning is avoided.
@@ -585,7 +594,7 @@ public:
      * @brief Adopt a caller-built world verbatim after full validation.
      *
      * Validates sizes, finiteness, id uniqueness and ordering, hotspot fit and
-     * zone agreement, population limits and exactly-at-most-one Leviathan;
+     * zone agreement, population limits and at most leviathan_limit Leviathans;
      * anything failing raises std::invalid_argument without partial adoption.
      *
      * @param world     Prepared snapshot; agent order may be resorted internally.
@@ -677,6 +686,17 @@ public:
      * @return True after the Leviathan has been eaten.
      */
     [[nodiscard]] bool won() const noexcept { return progress_.reached(Milestone::victory); }
+    /**
+     * @brief Lair a Leviathan returns to between attacks.
+     *
+     * The first Leviathan (and any id that holds no lair) uses the original lair at the centre of
+     * the abyss floor. Leviathans that rise after victory get the lairs leviathan_lair_spacing to
+     * its left and right, kept inside the open water.
+     *
+     * @param id Id of a Leviathan.
+     * @return Lair position in world units.
+     */
+    [[nodiscard]] Vec2 leviathan_home(AgentId id) const noexcept;
     /** @brief Whether sprint thrust is currently active this tick. @return True while sprint thrust is applied. */
     [[nodiscard]] bool sprinting() const noexcept { return sprint_active_; }
     /**
@@ -818,6 +838,7 @@ private:
     void eat(AgentId eater, AgentId prey, Vec2 position, float size, float breeding);
     void update_population();
     void replenish_population();
+    void return_leviathans();
     void update_evolution();
     void update_progress() noexcept;
     [[nodiscard]] Vec2 sample_in(Zone zone);
@@ -870,6 +891,8 @@ private:
     Progress progress_;
     RunStatistics statistics_;
     std::uint64_t tick_ = 0;
+    std::array<AgentId, leviathan_limit> leviathan_lairs_{}; ///< Leviathan holding each lair; 0 is empty.
+    unsigned leviathan_return_ = 0;                           ///< Ticks counted toward the next return.
 };
 
 }  // namespace abyss

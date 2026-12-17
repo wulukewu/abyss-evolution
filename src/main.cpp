@@ -209,10 +209,19 @@ void play(const Options& options) {
     view.menu = options.quick ? Menu::playing : Menu::title;
     view.developer_info = options.developer || options.demo;
     view.demo = options.demo;
+    // After victory more Leviathans rise; boss cues, music and the bar follow the one nearest the school.
     const auto identify_leviathan = [&] {
-        const auto& fish = run.world().agents;
-        const auto boss = std::ranges::find(fish, Species::leviathan, &Agent::species);
-        view.leviathan = boss != fish.end() ? std::optional{boss->id} : std::nullopt;
+        const auto center = run.school_center();
+        view.leviathan.reset();
+        double nearest = 0;
+        for (const auto& fish : run.world().agents) {
+            if (fish.species != Species::leviathan) continue;
+            const double distance = length_squared(fish.position - center);
+            if (!view.leviathan || distance < nearest) {
+                view.leviathan = fish.id;
+                nearest = distance;
+            }
+        }
     };
     identify_leviathan();
     // Hints guide the first run of a session; labelled demos stay clean unless --hints asks for them.
@@ -432,6 +441,7 @@ void play(const Options& options) {
                 const bool was_frenzied = run.frenzied();
                 const auto level = run.level();
                 const auto size = run.body_size();
+                if (won) identify_leviathan();
                 const auto* boss = view.leviathan ? run.find_agent(*view.leviathan) : nullptr;
                 const auto boss_phase = boss ? boss->attack.phase : AttackPhase::idle;
                 const auto start = view.developer_info ? std::chrono::steady_clock::now()

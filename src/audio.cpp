@@ -117,7 +117,7 @@ void GameAudio::update(const Simulation& run, float seconds) {
     auto active = static_cast<std::size_t>(zone_at(run.world().depth_at(center)));
     // A wider exit threshold avoids oscillating between battle and ambient music.
     const float range = near_boss_ ? 950.0F : 750.0F;
-    near_boss_ = active == static_cast<std::size_t>(Zone::midnight) && !run.won() &&
+    near_boss_ = active == static_cast<std::size_t>(Zone::midnight) &&
         std::any_of(run.world().agents.begin(), run.world().agents.end(), [&](const Agent& fish) {
             return fish.species == Species::leviathan && length_squared(fish.position - center) < range * range;
         });

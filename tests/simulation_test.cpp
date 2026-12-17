@@ -52,7 +52,8 @@ void invariants(const Simulation& simulation) {
             bosses += agent.species == Species::leviathan;
         }
     }
-    require(players == simulation.population() && players <= Simulation::player_limit && bosses <= 1, "Population");
+    require(players == simulation.population() && players <= Simulation::player_limit &&
+            bosses <= (simulation.won() ? Simulation::leviathan_limit : 1), "Population");
     require(simulation.breeding() >= 0 && simulation.breeding() <= Simulation::breeding_goal, "Breeding range");
     require(std::isfinite(simulation.growth()) && simulation.growth() >= 0, "Growth range");
     for (const auto& food : world.food) require(is_finite(food.position), "Finite plankton position");
@@ -1182,6 +1183,88 @@ void victory_and_continuation() {
     }), "No second boss");
 }
 
+void leviathan_return() {
+    const auto bosses = [](const Simulation& run) {
+        std::vector<const Agent*> found;
+        for (const auto& agent : run.world().agents) {
+            if (agent.species == Species::leviathan) found.push_back(&agent);
+        }
+        return found;
+    };
+    // Before victory nothing returns, however long the run.
+    Simulation waiting(fixture({fish(1, {120, 120}), fish(9, {450, 859}, Species::leviathan, 20)}));
+    advance(waiting, Simulation::leviathan_return_ticks + 60, {Vec2{120, 120}});
+    require(bosses(waiting).size() <= 1, "No Leviathan rises before victory");
+
+    // A wide, deep test ocean: the lairs sit at x = 4000 (the original) and 2000 / 6000.
+    const Vec2 lair{4000, 4000 * species_parameters(Species::leviathan).preferred_depth};
+    auto boss = fish(7, lair, Species::leviathan, 19);
+    boss.wild_health = 0.55F;
+    std::vector<Agent> agents{fish(1, lair + Vec2{-20, -6}), fish(2, lair + Vec2{-19, 4}),
+                              fish(3, lair + Vec2{-40, 0}), fish(4, lair + Vec2{-30, -12}), boss};
+    Simulation run(World{{8000, 4000}, agents}, 73, {Backend::grid});
+    const PlayerInput stay{lair};
+    run.step({lair + Vec2{40, 0}});
+    require(run.won() && bosses(run).empty(), "Eating the Leviathan wins and leaves the abyss empty");
+
+    advance(run, Simulation::leviathan_return_ticks - 1, stay);
+    require(bosses(run).empty(), "The abyss stays empty for leviathan_return_ticks");
+    run.step(stay);
+    auto risen = bosses(run);
+    require(risen.size() == 1, "One Leviathan rises after leviathan_return_ticks");
+    const auto& first = *risen.front();
+    require(first.body_size == species_parameters(Species::leviathan).size &&
+            first.wild_health == Simulation::leviathan_health, "A returning Leviathan is full size and health");
+    require(length_squared(first.position - run.leviathan_home(first.id)) < 1 &&
+            std::abs(first.position.x - lair.x) > Simulation::leviathan_rise_clearance,
+            "It rises at a side lair, not on the school parked over the original one");
+
+    advance(run, Simulation::leviathan_return_ticks, stay);
+    require(bosses(run).size() == 1, "Leviathans come back one at a time");
+    run.step(stay);
+    risen = bosses(run);
+    require(risen.size() == 2 && run.leviathan_home(risen[0]->id).x != run.leviathan_home(risen[1]->id).x,
+            "A second Leviathan rises at the other side lair");
+    advance(run, Simulation::leviathan_return_ticks * 2, stay);
+    require(bosses(run).size() == 2, "The lair under the school stays empty");
+
+    // Leave the original lair: its Leviathan rises once the school is clear of it.
+    const PlayerInput leave{Vec2{lair.x, 900}};
+    unsigned waited = 0;
+    while (bosses(run).size() == 2 && waited < 60 * 60) {
+        run.step(leave);
+        ++waited;
+    }
+    risen = bosses(run);
+    require(risen.size() == Simulation::leviathan_limit && run.population() > 0, "The third lair fills once clear");
+    for (const auto& agent : run.world().agents) {
+        if (agent.player()) {
+            require(length_squared(agent.position - run.leviathan_home(risen.back()->id)) >=
+                    Simulation::leviathan_rise_clearance * Simulation::leviathan_rise_clearance,
+                    "No Leviathan rises within leviathan_rise_clearance of a school fish");
+        }
+    }
+    advance(run, Simulation::leviathan_return_ticks * 2, leave);
+    require(bosses(run).size() == Simulation::leviathan_limit, "Never more than leviathan_limit Leviathans");
+    invariants(run);
+
+    // Caller-built worlds may hold up to leviathan_limit Leviathans, each with its own lair.
+    std::vector<Agent> crowd{fish(1, {100, 100})};
+    for (AgentId id = 10; id < 10 + Simulation::leviathan_limit + 1; ++id) {
+        crowd.push_back(fish(id, {2000.0F * static_cast<float>(id - 9), 3800}, Species::leviathan));
+    }
+    bool rejected = false;
+    try {
+        Simulation too_many(World{{8000, 4000}, crowd});
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    crowd.pop_back();
+    Simulation three(World{{8000, 4000}, crowd});
+    require(rejected && three.leviathan_home(10).x == lair.x && three.leviathan_home(11).x == 2000 &&
+            three.leviathan_home(12).x == 6000, "World validation allows leviathan_limit Leviathans in separate lairs");
+}
+
 void long_running_world() {
     Simulation run(73, {Backend::grid});
     for (unsigned i = 0; i < 800; ++i) {
@@ -1431,6 +1514,7 @@ constexpr std::array tests{
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"school_follows_canyon", school_follows_canyon}, Test{"school_rests_on_wall", school_rests_on_wall}, Test{"hotspot_layout", hotspot_layout},
     Test{"hotspot_patrol", hotspot_patrol}, Test{"leviathan_crowding", leviathan_crowding}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"leviathan_return", leviathan_return},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},
     Test{"bite_geometry", bite_geometry},
