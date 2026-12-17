@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace abyss {
@@ -78,6 +79,9 @@ void triangle(Vector2 a, Color ca, Vector2 b, Color cb, Vector2 c, Color cc) {
 struct Face {
     std::vector<Vec2> edge;
     Vec2 into_rock;
+    /// Unit normal into the rock at each edge point, continuous along the whole outline (so two faces
+    /// agree where they meet); {0, 0} at break markers.
+    std::vector<Vec2> inward{};
 };
 
 /// Depth where a side wall meets the abyss floor: the first sampled depth whose wall point lies
@@ -91,51 +95,145 @@ float junction_depth(const World& world, bool left) {
     return world.size.y;
 }
 
+/// How far (world units) each face's rock fill reaches from its edge toward solid rock.
+constexpr float rock_reach = 9000;
+
+/// Fixed arc-length parameter along the whole basin outline (left wall down, floor across, right wall
+/// up), measured once on a fine fixed grid from the waterline. The edge wobble is keyed to it, so the
+/// rock keeps its shape whatever part of the world is in view and however coarsely it is sampled.
+class OutlineLength {
+public:
+    explicit OutlineLength(const World& world)
+        : left_join_(junction_depth(world, true)), right_join_(junction_depth(world, false)),
+          left_end_(basin_span(world, left_join_).left), right_end_(basin_span(world, right_join_).right) {
+        Vec2 previous{basin_span(world, 0).left, 0};
+        float travelled = 0;
+        const auto walk = [&](Vec2 point) {
+            travelled += std::sqrt(static_cast<float>(length_squared(point - previous)));
+            previous = point;
+            return travelled;
+        };
+        for (float y = 0; y <= left_join_; y += fine) left_.push_back(walk({basin_span(world, y).left, y}));
+        walk({left_end_, left_join_});
+        for (float x = left_end_; x <= right_end_; x += fine) floor_.push_back(walk({x, basin_floor(world, x)}));
+        walk({right_end_, right_join_});
+        for (float y = right_join_; y >= 0; y -= fine) right_.push_back(walk({basin_span(world, y).right, y}));
+        right_top_ = travelled;
+    }
+
+    [[nodiscard]] float left_join() const { return left_join_; }
+    [[nodiscard]] float right_join() const { return right_join_; }
+    [[nodiscard]] float left_end() const { return left_end_; }
+    [[nodiscard]] float right_end() const { return right_end_; }
+
+    /// Arc length at a left-wall point of depth `y`; above the waterline the wall rises straight up.
+    [[nodiscard]] float left_wall(float y) const { return y < 0 ? y : sample(left_, y / fine); }
+    /// Arc length at a floor point at world `x`.
+    [[nodiscard]] float floor(float x) const { return sample(floor_, (x - left_end_) / fine); }
+    /// Arc length at a right-wall point of depth `y`.
+    [[nodiscard]] float right_wall(float y) const {
+        return y < 0 ? right_top_ - y : sample(right_, (right_join_ - y) / fine);
+    }
+
+private:
+    static constexpr float fine = 4;
+
+    static float sample(const std::vector<float>& table, float at) {
+        if (table.empty()) return 0;
+        const float clamped = std::clamp(at, 0.0F, static_cast<float>(table.size() - 1));
+        const auto i = static_cast<std::size_t>(clamped);
+        const auto j = std::min(i + 1, table.size() - 1);
+        return table[i] + (table[j] - table[i]) * (clamped - static_cast<float>(i));
+    }
+
+    float left_join_, right_join_, left_end_, right_end_;
+    float right_top_ = 0;
+    std::vector<float> left_, floor_, right_;
+};
+
+/// The outline parameter for this world, rebuilt only when the world's size changes (the basin
+/// layout is fixed, so its size identifies it).
+const OutlineLength& outline_length(const World& world) {
+    static Vec2 cached_size{-1, -1};
+    static std::optional<OutlineLength> cached;
+    if (!cached || cached_size.x != world.size.x || cached_size.y != world.size.y) {
+        cached.emplace(world);
+        cached_size = world.size;
+    }
+    return *cached;
+}
+
 /// Sample the visible rock boundary that can touch a world rectangle as three faces (left wall,
 /// abyss floor, right wall) joined into one continuous outline. The visible edge wobbles along
 /// the outline's normal by an arc-length noise, so bends and the wall-floor seams stay smooth.
+/// `step` is the sampling distance in world units; keep it independent of the camera zoom so the
+/// sample points (and with them the drawn silhouette) stay put while the camera eases.
 std::array<Face, 3> faces(const World& world, Rectangle region, float step, std::uint32_t seed, float amp) {
     std::array<Face, 3> out{Face{{}, {-1, 0}}, Face{{}, {0, 1}}, Face{{}, {1, 0}}};
-    const float left_join = junction_depth(world, true), right_join = junction_depth(world, false);
-    const auto left_end = basin_span(world, left_join).left, right_end = basin_span(world, right_join).right;
+    const auto& length = outline_length(world);
+    const float left_join = length.left_join(), right_join = length.right_join();
+    const auto left_end = length.left_end(), right_end = length.right_end();
     // Walls continue above the surface line so no layer shows a horizontal cut there.
     const float top = std::min(region.y - step, -step);
     std::vector<Vec2> chain;
+    std::vector<float> along;
     std::array<std::size_t, 2> joins{};
-    for (float y = std::floor(top / step) * step; y < left_join; y += step) chain.push_back({basin_span(world, y).left, y});
+    for (float y = std::floor(top / step) * step; y < left_join; y += step) {
+        chain.push_back({basin_span(world, y).left, y});
+        along.push_back(length.left_wall(y));
+    }
     chain.push_back({left_end, left_join});
+    along.push_back(length.floor(left_end));
     joins[0] = chain.size() - 1;
     for (float x = std::floor(left_end / step) * step + step; x < right_end; x += step) {
         chain.push_back({x, basin_floor(world, x)});
+        along.push_back(length.floor(x));
     }
     chain.push_back({right_end, right_join});
+    along.push_back(length.right_wall(right_join));
     joins[1] = chain.size() - 1;
     for (float y = std::floor(right_join / step) * step; y >= top; y -= step) {
-        if (y < right_join) chain.push_back({basin_span(world, y).right, y});
+        if (y >= right_join) continue;
+        chain.push_back({basin_span(world, y).right, y});
+        along.push_back(length.right_wall(y));
     }
     // Arc-length noise along the outline's normal: one continuous wobble across all three faces.
-    std::vector<Vec2> edge(chain.size());
-    float travelled = 0;
+    std::vector<Vec2> edge(chain.size()), inward(chain.size());
     for (std::size_t i = 0; i < chain.size(); ++i) {
-        if (i > 0) travelled += std::sqrt(static_cast<float>(length_squared(chain[i] - chain[i - 1])));
         const auto before = chain[i == 0 ? 0 : i - 1], after = chain[i + 1 < chain.size() ? i + 1 : i];
         Vec2 tangent = after - before;
-        const float length = std::sqrt(static_cast<float>(length_squared(tangent)));
-        tangent = length > 0 ? tangent * (1 / length) : Vec2{0, 1};
+        const float tangent_length = std::sqrt(static_cast<float>(length_squared(tangent)));
+        tangent = tangent_length > 0 ? tangent * (1 / tangent_length) : Vec2{0, 1};
+        // The outline runs down the left wall, across the floor and up the right wall, so this
+        // normal always points into the rock.
         const Vec2 normal{-tangent.y, tangent.x};
-        edge[i] = chain[i] + normal * (rough(travelled / amp, seed) * .6F * amp);
+        inward[i] = normal;
+        edge[i] = chain[i] + normal * (rough(along[i] / amp, seed) * .6F * amp);
     }
     const float margin = 120 * amp;
     const Rectangle grown{region.x - margin, region.y - margin, region.width + 2 * margin, region.height + 2 * margin};
-    const auto visible = [&](Vec2 a, Vec2 b) {
-        return std::max(a.x, b.x) >= grown.x && std::min(a.x, b.x) <= grown.x + grown.width &&
-               std::max(a.y, b.y) >= grown.y && std::min(a.y, b.y) <= grown.y + grown.height;
+    // A segment matters when the rock it fills (edge pushed `rock_reach` toward solid rock) can reach
+    // the region, not only when the edge itself does: a wall bending out of view still fills the view.
+    const auto visible = [&](Vec2 a, Vec2 b, Vec2 into) {
+        const Vec2 reach = into * rock_reach;
+        const float min_x = std::min({a.x, b.x, a.x + reach.x, b.x + reach.x});
+        const float max_x = std::max({a.x, b.x, a.x + reach.x, b.x + reach.x});
+        const float min_y = std::min({a.y, b.y, a.y + reach.y, b.y + reach.y});
+        const float max_y = std::max({a.y, b.y, a.y + reach.y, b.y + reach.y});
+        return max_x >= grown.x && min_x <= grown.x + grown.width && max_y >= grown.y &&
+               min_y <= grown.y + grown.height;
     };
     const auto take = [&](std::size_t first, std::size_t last, Face& face) {
         for (std::size_t i = first; i <= last; ++i) {
-            const bool near = (i > first && visible(edge[i - 1], edge[i])) || (i < last && visible(edge[i], edge[i + 1]));
-            if (near) face.edge.push_back(edge[i]);
-            else if (!face.edge.empty() && face.edge.back().x != -1e30F) face.edge.push_back({-1e30F, 0});  // break
+            const bool near = (i > first && visible(edge[i - 1], edge[i], face.into_rock)) ||
+                              (i < last && visible(edge[i], edge[i + 1], face.into_rock));
+            if (near) {
+                face.edge.push_back(edge[i]);
+                face.inward.push_back(inward[i]);
+            } else if (!face.edge.empty() && face.edge.back().x != -1e30F) {
+                face.edge.push_back({-1e30F, 0});  // break
+                face.inward.push_back({0, 0});
+            }
         }
     };
     take(0, joins[0], out[0]);
@@ -145,9 +243,11 @@ std::array<Face, 3> faces(const World& world, Rectangle region, float step, std:
     const auto same = [](Vec2 a, Vec2 b) { return a.x == b.x && a.y == b.y; };
     if (!out[0].edge.empty() && same(out[0].edge.back(), edge[joins[0]])) {
         out[0].edge.push_back({edge[joins[0]].x, world.size.y + 9000});
+        out[0].inward.push_back(out[0].into_rock);
     }
     if (!out[2].edge.empty() && same(out[2].edge.front(), edge[joins[1]])) {
         out[2].edge.insert(out[2].edge.begin(), {edge[joins[1]].x, world.size.y + 9000});
+        out[2].inward.insert(out[2].inward.begin(), out[2].into_rock);
     }
     return out;
 }
@@ -160,30 +260,52 @@ struct RockPaint {
     float depth_fade; ///< Rock body depth (drawing units) over which edge fades to body.
 };
 
-/// Fill the rock behind one face and stroke its lit rim.
-void draw_face(const Face& face, const Projection& project, const RockPaint& paint, float far,
-               const TerrainLight* light) {
-    if (face.edge.size() < 2) return;
-    rlBegin(RL_TRIANGLES);
-    for (std::size_t i = 1; i < face.edge.size(); ++i) {
-        const auto a = face.edge[i - 1], b = face.edge[i];
-        if (a.x == -1e30F || b.x == -1e30F) continue;
-        const Vec2 band = face.into_rock * (paint.depth_fade / project.scale);
-        const Vec2 deep = face.into_rock * far;
-        const auto pa = project(a), pb = project(b);
-        const auto ma = project(a + band), mb = project(b + band);
+bool is_break(Vec2 p) { return p.x == -1e30F; }
+
+/// The closing segment below a wall-floor junction runs straight down inside the rock: never lit.
+bool buried(Vec2 a, Vec2 b) { return std::abs(b.y - a.y) > 5000; }
+
+/// Solid rock behind one face: from the end of the lit band out to `far` toward solid rock (and the
+/// whole of any buried closing segment), all in the body colour.
+void fill_body(const Face& face, const Projection& project, const RockPaint& paint, float far) {
+    const auto& edge = face.edge;
+    const float fade = paint.depth_fade / project.scale;
+    const Vec2 deep = face.into_rock * far;
+    for (std::size_t i = 1; i < edge.size(); ++i) {
+        const auto a = edge[i - 1], b = edge[i];
+        if (is_break(a) || is_break(b)) continue;
         const auto fa = project(a + deep), fb = project(b + deep);
-        triangle(pa, paint.edge, pb, paint.edge, mb, paint.body);
-        triangle(pa, paint.edge, mb, paint.body, ma, paint.body);
+        const bool closing = buried(a, b);
+        const auto ma = closing ? project(a) : project(a + face.inward[i - 1] * fade);
+        const auto mb = closing ? project(b) : project(b + face.inward[i] * fade);
         triangle(ma, paint.body, mb, paint.body, fb, paint.body);
         triangle(ma, paint.body, fb, paint.body, fa, paint.body);
     }
-    rlEnd();
+}
+
+/// The lit band just inside one face's edge, fading from the edge colour to the body colour. It runs
+/// along each point's outline normal into the rock (shared by both segments, and by both faces at a
+/// wall-floor join), so it keeps one thickness along slopes and around corners.
+void fill_band(const Face& face, const Projection& project, const RockPaint& paint) {
+    const auto& edge = face.edge;
+    const float fade = paint.depth_fade / project.scale;
+    for (std::size_t i = 1; i < edge.size(); ++i) {
+        const auto a = edge[i - 1], b = edge[i];
+        if (is_break(a) || is_break(b) || buried(a, b)) continue;
+        const auto pa = project(a), pb = project(b);
+        const auto ma = project(a + face.inward[i - 1] * fade), mb = project(b + face.inward[i] * fade);
+        triangle(pa, paint.edge, pb, paint.edge, mb, paint.body);
+        triangle(pa, paint.edge, mb, paint.body, ma, paint.body);
+    }
+}
+
+/// Stroke the lit rim along one face's upward-facing edges.
+void draw_rim(const Face& face, const Projection& project, const RockPaint& paint, const TerrainLight* light) {
     if (paint.rim.a == 0) return;
     for (std::size_t i = 1; i < face.edge.size(); ++i) {
         const auto a = face.edge[i - 1], b = face.edge[i];
-        if (a.x == -1e30F || b.x == -1e30F) continue;
-        if (std::abs(b.y - a.y) > 5000) continue;  // closing segment buried in the rock: no rim
+        if (is_break(a) || is_break(b)) continue;
+        if (buried(a, b)) continue;  // closing segment buried in the rock: no rim
         Vec2 d = b - a;
         const float length = std::sqrt(static_cast<float>(length_squared(d)));
         if (length <= 0) continue;
@@ -203,6 +325,17 @@ void draw_face(const Face& face, const Projection& project, const RockPaint& pai
         if (lit < .05F) continue;
         DrawLineEx(project(a), project(b), paint.rim_width * lit, Fade(paint.rim, lit * paint.rim.a / 255.0F));
     }
+}
+
+/// Fill and rim one layer's three faces. Every face's body goes down before any lit band, so no
+/// face's solid fill covers the band of the face it joins at a wall-floor corner.
+void draw_faces(const std::array<Face, 3>& outline, const Projection& project, const RockPaint& paint, float far,
+                const TerrainLight* light) {
+    rlBegin(RL_TRIANGLES);
+    for (const auto& face : outline) fill_body(face, project, paint, far);
+    for (const auto& face : outline) fill_band(face, project, paint);
+    rlEnd();
+    for (const auto& face : outline) draw_rim(face, project, paint, light);
 }
 
 /// Rock colours by depth of the camera: teal cliffs in daylight, near black in the midnight zone.
@@ -332,9 +465,9 @@ bool draw_terrain_backdrop(const World& world, Rectangle view, Vector2 size) {
         const Color edge = by_depth(depth, layer.sun, layer.dusk, layer.night);
         const RockPaint paint{edge, scaled(edge, .82F), scaled(edge, 1.12F), 1.6F, 40};
         // Far layers get proportionally larger wobble so they do not look ruler-straight when shrunk.
-        for (const auto& face : faces(world, region, 18 / scale, layer.seed, 1 / layer.parallax)) {
-            draw_face(face, project, paint, 9000, nullptr);
-        }
+        // The sampling step follows the layer, not the camera zoom, so the silhouette holds still.
+        draw_faces(faces(world, region, 30 / layer.parallax, layer.seed, 1 / layer.parallax), project, paint,
+                   rock_reach, nullptr);
         draw_layer_props(world, project, region, layer.parallax, edge);
     }
     // After the far canyon walls, whose flat fill would otherwise cover most of the reef.
@@ -352,8 +485,9 @@ bool draw_terrain(const World& world, Rectangle view, const TerrainLight& light,
                                                              {34, 74, 80, 255}),
                           3.0F, 110};
     const Projection identity{};
-    const float step = std::max(24.0F, view.width / 70);
-    for (const auto& face : faces(world, view, step, 7, 1)) draw_face(face, identity, paint, 9000, &light);
+    // A fixed step: tying it to the view width resampled the rock every frame while the camera zoom eased.
+    constexpr float step = 24;
+    draw_faces(faces(world, view, step, 7, 1), identity, paint, rock_reach, &light);
     return true;
 }
 
