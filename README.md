@@ -1,233 +1,407 @@
-<p align="center"><img src="assets/icon/abyss-256.png" width="128" height="128" alt="Abyss: Evolution icon"/></p>
+<p align="center">
+  <img src="docs/site/img/social-preview.png" alt="Abyss: Evolution — lead a school of fish from the sunlit shallows down to the Leviathan's abyss" width="100%"/>
+</p>
 
-# Abyss: Evolution
+<p align="center">
+  <a href="https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml"><img src="https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml/badge.svg?branch=main" alt="Build and test"/></a>
+  <a href="https://github.com/wulukewu/abyss-evolution/actions/workflows/docs.yml"><img src="https://github.com/wulukewu/abyss-evolution/actions/workflows/docs.yml/badge.svg?branch=main" alt="Docs"/></a>
+  <a href="https://github.com/wulukewu/abyss-evolution/releases/latest"><img src="https://img.shields.io/github/v/release/wulukewu/abyss-evolution?label=release&color=2fb898" alt="Latest release"/></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus&logoColor=white" alt="C++20"/>
+  <img src="https://img.shields.io/badge/raylib-5.5-1f1f1f" alt="raylib 5.5"/>
+  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-5a6b7b" alt="Windows, macOS and Linux"/>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-9c96d0" alt="MIT license"/></a>
+</p>
 
-A 2D open-world ocean survival game written in C++20: the final project for *Computer Programming and
-Application* (程式語言及其應用), Fall 2026 (academic year 115-1), National Central University.
+<p align="center">
+  <a href="https://github.com/wulukewu/abyss-evolution/releases/latest"><b>Download</b></a> ·
+  <a href="https://wulukewu.github.io/abyss-evolution/"><b>Website</b></a> ·
+  <a href="https://wulukewu.github.io/abyss-evolution/play.html">How to play</a> ·
+  <a href="https://wulukewu.github.io/abyss-evolution/architecture.html">Architecture</a> ·
+  <a href="https://wulukewu.github.io/abyss-evolution/api.html">API reference (Doxygen)</a> ·
+  <a href="docs/ROADMAP.md">Roadmap</a>
+</p>
 
-**Project website:** https://wulukewu.github.io/abyss-evolution/ (guide pages and API reference)
+**Abyss: Evolution** is a 2D open-world ocean survival game written from scratch in C++20. You steer the
+leader of a school of fish with the mouse; the rest of the school follows on its own, forages, gangs up on
+prey too big for one fish and scatters from predators. Eat to breed and evolve, dive from the Sunlight Zone
+through a narrowing basin to the abyss, and defeat the Leviathan together.
 
-**Current status (2026-12-06): Phase 7 is accepted. 7A–7G are merged, followed by the pause, victory and
-settings cards (#23), the app icon (#25) and textured art from the full-size originals (#26); the author played
-the integrated version on Mac and found it acceptable. A Windows 11 playtest and a current-version performance
-re-measurement remain open; see [Current status in the roadmap](docs/ROADMAP.md#目前狀態2026-12-06).**
-The [Phase 7 specification and validation record](docs/PHASE_7.md) covers the rules, the headless regressions
-and the screenshots. The
-desktop game defaults to the sequential uniform grid; brute force and the thread pool can also be selected.
-The [performance document](docs/PERFORMANCE.md) has the current Phase 7 re-measurement (2026-12-06; see its section
-"目前版本重測") above the historical Phase 4 record, and the [Phase 6 delivery material](docs/delivery/README.md)
-is kept as the history of the prototype.
+Under the game sits a deterministic simulation core with **three interchangeable backends** (brute force, a
+uniform spatial grid and a thread pool), each checked tick by tick against the sequential brute-force
+reference. It is the final project for *Computer Programming and Application* (程式語言及其應用), Fall 2026
+(academic year 115-1), National Central University, Taiwan.
 
-Most project documents under `docs/` (design notes, stage records and test evidence) are written in
-Traditional Chinese.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/site/img/hero.jpg" alt="The school meets the Leviathan near the seafloor of the Midnight Zone"/></td>
+    <td width="50%"><img src="docs/site/img/shot-twilight.jpg" alt="Barracudas lunge at the school in the Twilight Zone; a dashed red line marks the strike path"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Facing the Leviathan in the abyss</sub></td>
+    <td align="center"><sub>A dashed line telegraphs a predator's lunge</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/site/img/shot-sunlight.jpg" alt="The school foraging in the Sunlight Zone"/></td>
+    <td width="50%"><img src="docs/site/img/shot-midnight.jpg" alt="The school in the dark Midnight Zone"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Sunlight Zone</sub></td>
+    <td align="center"><sub>Midnight Zone</sub></td>
+  </tr>
+</table>
 
-## How to play
+<table>
+  <tr>
+    <td align="center"><h3>3</h3>depth zones</td>
+    <td align="center"><h3>12</h3>species</td>
+    <td align="center"><h3>90</h3>fish in a fully grown school</td>
+    <td align="center"><h3>~6,000</h3>creatures in the official world</td>
+    <td align="center"><h3>3</h3>simulation backends</td>
+    <td align="center"><h3>72</h3>CTest cases</td>
+  </tr>
+</table>
 
-- Press **Start game** or **Enter**. In the main menu, **How to play** explains the game in four cards and
-  links to the **Species atlas**; **Credits** lists the sources and licenses of all assets. Move the mouse to
-  steer the school; **hold left click or Space to sprint**. Once stamina runs out, release both and press
-  again to sprint. Sprint bites against yellow-ring prey deal triple damage (four times during Frenzy).
-  **Hold right click to spread out, or toggle spread/gather with Tab.** Spreading widens the foraging area but
-  draws the attention of hunting packs. The status row at the top never captures the mouse. The first run of
-each session fades in short hints at the bottom of the screen, one at a time (moving, eating, sprinting,
-growing, new zones and finally the way to the Leviathan); `--no-hints` turns them off, and `--demo-mode`
-hides them unless `--hints` is given. `--vector-art` draws the traced flat-colour art instead of the textured
-images (a low-end fallback and the baseline for art comparisons). From level 6, an arrow with the distance appears at the screen edge
-while the Leviathan is off screen.
-- A predator about to lunge shrinks and brightens, and a red dashed line shows where it will strike. Move off
-  the line or sprint away; large predators can swallow several fish at once. Kelp forests hide the school but
-  slow it down; jellyfish stings paralyze a fish for a moment. A pink-violet light may be an angler's lure,
-  squid ink clouds block the view, and deep octopuses hide next to thermal vents.
-- Swim through golden plankton, or let your fish's mouths touch prey. Fish at **80% of your size or smaller**
-  can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
-  (yellow ring); fish **160% or larger** are a long shot (red ring): each fish's bite lands only rarely (4% at
-  160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish.
-  The Leviathan takes long shots too, but only eight fish fit on it at once, so before the final level a
-  school barely scratches it (about 17 minutes of nonstop biting at level 5) while its lunges cost six fish each.
-  A thin bar over a fish your school is biting shows how much health it has left; the Leviathan's bar sits
-  under the status strip while it is on screen. A predator chasing you pulses red, and
-  dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
-  that come close when their size allows. After eating a fish a predator backs off for about three seconds,
-  and for the first 12 seconds of a run predators avoid the spawn area.
-- Feeding fills the **Next fish** breeding bar. When it is full a new fish is born and the bar empties. The
-  school holds 30 fish at level 1 and 10 more per level (90 at level 7); at the cap the bar stays full, and a
-  fish is born as soon as a predator opens a slot. The school never
-  starves; small food still fills the breeding bar but gives less level growth.
-- Eating again within two seconds keeps a **Combo** going; the combo raises growth (up to `1.5` times) and the
-  stamina restored by each bite. Fifteen meals in a row trigger **Frenzy**: sprinting is free, bites hit
-  harder, and yellow-ring predators avoid you and cannot kill your fish; red-ring predators are still deadly.
-  Frenzy lasts five seconds and every fish you swallow adds one more (up to eight seconds left), so steady
-  hunting keeps it going; plankton builds the combo but does not extend Frenzy.
-  Faint markers at the screen edge point to coral reefs, kelp forests and thermal vents.
-- Each level makes the whole school bigger, which changes the food chain, and adds one fixed trait
-  automatically: level 2 Faster Swimming, 3 More Fish, 4 Wider View, 5 Sharper Teeth, 6 Longer Frenzy,
-  7 Sharper Teeth again. The game does not stop: for about 3.5 seconds a **food chain banner** at the bottom
-  shows the new level, the trait and every species whose colour changed (green swallow, gold gang up, red
-  danger). The pause menu lists all species in the same three groups. **Goal:** the `20000 × 16000` ocean is a basin whose rock walls close in through the
-  Twilight Zone; below the Midnight Zone a winding canyon leads to the Leviathan's abyss. Follow it down and
-  defeat the Leviathan together; when you point behind the rock, the school follows open water and slides
-  along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
-  lunge misses, counterattack. Only eight fish can bite it at once, a bite cuts its rest after a meal short,
-  and it takes several lunge cycles to wear down, so a bigger school buys survivors rather than speed. The victory summary shows the time, peak school size, losses, final level,
-  kills and traits gained; press **Continue** or **Enter** to keep exploring. After that win the abyss
-  slowly refills: a minute later a new Leviathan rises in one of three lairs along the abyss floor, then another
-  every minute (and a minute after each one you eat) up to three at once, never right next to your school.
-  The run ends when the whole school is gone.
-- **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
-  (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
-  switches full screen, **H** shows collision geometry and **F3** toggles developer information (in demo mode it hides the whole demo overlay instead).
+## Contents
 
-The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game draws at the native pixel
-resolution of the framebuffer and fits the view of the ocean to the aspect ratio; the top row shows the
-school, growth, breeding, stamina, depth and the active combo. `--quick-start` skips the main menu and
-`--seed=73` sets the world seed. `--backend=brute|grid|parallel` selects the backend; `--workers=1..64`
-applies to `parallel` only and defaults to 1 to 8 based on the hardware threads. `--dev-info` starts with
-developer information shown and `--no-audio` skips the audio device. Restarting keeps the backend, worker
-count and seed; `--help` lists the options.
+- [Quick start](#quick-start)
+- [How to play](#how-to-play)
+- [Demo mode](#demo-mode)
+- [How it works](#how-it-works)
+- [API reference (Doxygen)](#api-reference-doxygen)
+- [Building from source](#building-from-source)
+- [Tests and CI](#tests-and-ci)
+- [Repository layout](#repository-layout)
+- [Documentation map](#documentation-map)
+- [Project status](#project-status)
+- [Credits and license](#credits-and-license)
 
-### Demo mode
+## Quick start
 
-Run `./abyss --demo-mode` (Windows PowerShell: `.\abyss.exe --demo-mode`); the screen stays labeled
-**DEMO**. Press **F2** to open the scene picker, then click or press **1–6** to load the opening, the
-Twilight swarm, about to level up, the Leviathan battle, extinction or the status-effects showcase; F2 or Esc
-closes the picker. The same scene with the same `--seed` rebuilds the same starting state.
+### Play a published build
 
-| Key | Demo use |
-|---|---|
-| **F1** | Show or hide a panel listing every demo key. |
-| **F3** | Hide or show the DEMO bar and the developer overlay together, for clean footage; every demo key keeps working. |
-| **F4** | Cycle Brute → Grid → Parallel live. An overlay shows the backend, background worker count, total fish, average and latest tick time, and FPS. |
-| **F5** | Fill the growth bar during play: the school levels up at once and the food chain banner shows. |
-| **F6** | Add up to five fish; the school holds at most its current capacity (30 at level 1, +10 per level, 90 at level 7). |
-| **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight. |
-| **F8** | Start Frenzy now, as if the school had just eaten 15 meals in a row. |
-| **F9** | Refill stamina. |
-| **F10** | Fast-forward: 1×, 2× or 4× simulation steps per frame; the demo bar shows the rate above 1×. |
-| **F12** | Leave the Leviathan at 1 HP, so the school's next bite wins the game. |
+Grab the newest package from [GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases/latest);
+no GitHub account is needed and the links below always point at the latest published release.
 
-On a Mac keyboard hold **fn** with the F keys (or turn on "Use F1, F2, etc. keys as standard function keys").
-F11 is skipped because macOS uses it for Show Desktop.
+| Platform | Download | Run |
+|---|---|---|
+| Windows x64 | [`abyss-windows-x64.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-windows-x64.zip) | Unzip and double-click `abyss.exe` |
+| macOS (Intel and Apple Silicon) | [`abyss-macos-universal2.zip`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-macos-universal2.zip) | Unzip and run `./abyss` in that folder |
+| Ubuntu 24.04 x86_64 | [`abyss-linux-x86_64.tar.gz`](https://github.com/wulukewu/abyss-evolution/releases/latest/download/abyss-linux-x86_64.tar.gz) | `tar -xzf abyss-linux-x86_64.tar.gz && ./abyss` |
 
-Demo timing restarts after every switch or scene load. Desktop FPS and tick times are for presentation only;
-use `abyss_benchmark` for measurements. These shortcuts do nothing in a normal run.
+Each release lists `SHA256SUMS.txt`, and each package includes `HOW_TO_RUN.txt`. Fonts, art and audio are
+embedded in the executable, so there is nothing else to copy.
 
-## Project website and API documentation
+> [!NOTE]
+> The builds are neither signed nor notarized. If the system blocks them, check where the file came from,
+> then on Windows choose *More info → Run anyway* in SmartScreen; on macOS right-click the file in Finder and
+> choose *Open*, or run `xattr -d com.apple.quarantine ./abyss` and try again.
 
-The project website is generated by Doxygen and deployed by GitHub Actions (`docs.yml`) after every push to
-`main`:
-
-> https://wulukewu.github.io/abyss-evolution/
-
-It has two parts: the English guide pages in `docs/site/` (home, how to play, download and build,
-architecture, API guide, credits) and the API reference generated from the English header comments (class
-members, UML diagrams, and call and caller graphs, which need Graphviz). The look follows the game's interface
-colors (`src/ui_palette.hpp`) and the Inter font; the theme lives in `docs/site/theme/`, and the screenshots
-are real captures of the game running under Xvfb on Linux. When you change gameplay, controls or the build,
-update the matching guide page too. Pull requests also upload an HTML artifact for preview and print
-`build/docs/warnings.log` in the job log, and a strict check (`tools/docs/check_docs.sh`) fails the workflow when a
-symbol, parameter or return value is left undocumented. The site theme is written for Doxygen 1.9.8, the version
-Ubuntu 24.04 ships and CI uses. To regenerate the same site locally:
-
-```sh
-doxygen Doxyfile                       # writes build/docs/html/
-cmake --preset headless-debug && cmake --build build/headless-debug --target docs   # the docs target exists only when CMake finds Doxygen
-tools/docs/check_docs.sh               # strict pass: fails on undocumented symbols
-```
-
-Open `build/docs/html/index.html` in a browser to check the result.
-
-## Download the desktop game
-
-Published builds live on [GitHub Releases](https://github.com/wulukewu/abyss-evolution/releases) and can be
-downloaded without a GitHub account; `releases/latest/download/abyss-windows-x64.zip` (and the matching
-macOS and Linux filenames) always points at the newest published release. Use Actions artifacts (below)
-only for a specific branch or commit.
+<details>
+<summary>Need a build of a specific branch or commit?</summary>
 
 Sign in to GitHub, open [Actions → Build and test](https://github.com/wulukewu/abyss-evolution/actions/workflows/build.yml),
-choose a successful run of the branch you want (usually `main`) and scroll to **Artifacts**.
+choose a successful run of that branch and download `abyss-windows-x64`, `abyss-macos-universal2` or
+`abyss-linux-x86_64` under **Artifacts**. Each artifact wraps the same package as a release (unzip the inner
+archive first).
 
-Draft PRs run the fast tier, which already produces every desktop package and compares the traces of four
-toolchains. Once a PR is marked ready, the full tier adds the three-backend playthroughs on Windows and macOS.
-The full tier must be green before merging; see [CI tiers](docs/DEVELOPMENT.md#ci-分層).
+</details>
 
-| Platform | Artifact | After unzipping |
-|---|---|---|
-| Windows x64 | `abyss-windows-x64` | Unzip the inner ZIP and double-click `abyss.exe`. |
-| macOS (Intel and Apple Silicon) | `abyss-macos-universal2` | Unzip the inner ZIP and run `./abyss` in that folder. |
-| Ubuntu 24.04 x86_64 | `abyss-linux-x86_64` | `tar -xzf abyss-linux-x86_64.tar.gz`, then run `./abyss`. |
+### Build and play from source (macOS and Linux)
 
-Each package includes `HOW_TO_RUN.txt`. The builds are neither signed nor notarized. If the system blocks
-them, check where the file came from, then on Windows choose *More info → Run anyway* in SmartScreen; on
-macOS right-click the file in Finder and choose *Open*, or run `xattr -d com.apple.quarantine ./abyss` in a
-terminal and try again.
+You need a C++20 compiler, CMake 3.22+ and Ninja; the first configure downloads a pinned raylib.
 
-## Quick commands (macOS and Linux)
-
-A small `Makefile` wraps the `desktop-release` preset for everyday use; the first run configures the build.
+```sh
+git clone https://github.com/wulukewu/abyss-evolution.git
+cd abyss-evolution
+make run        # build the desktop game (desktop-release preset), then play
+```
 
 | Command | Does |
 |---|---|
 | `make` | Build the desktop game |
 | `make run` | Build, then play |
-| `make demo` | Build, then play in demo mode with the backdoor keys |
+| `make demo` | Build, then play in [demo mode](#demo-mode) |
 | `make test` | Build, then run CTest |
+| `make help` | List the targets |
 
-Pass game flags with `ARGS`, for example `make demo ARGS=--no-audio`, and another preset with `PRESET`, for
-example `make test PRESET=headless-release` on a machine without a desktop. `make help` lists the targets.
-The sections below give the full cmake commands each platform uses.
+Pass game flags with `ARGS` (`make demo ARGS=--no-audio`) and another preset with `PRESET`
+(`make test PRESET=headless-release` on a machine without a desktop). Windows and the full per-platform
+commands are under [Building from source](#building-from-source).
 
-## Ubuntu: headless build and tests
+## How to play
 
-You need a C++20 compiler, CMake 3.22 or newer and Ninja. After installing the tools, run from the
-repository root:
+Press **Start game** or **Enter**. The main menu also has **How to play** (four illustrated cards), the
+**Species atlas** and **Credits**. The full guide lives on the website:
+[How to play](https://wulukewu.github.io/abyss-evolution/play.html).
+
+### Controls
+
+| Input | Action |
+|---|---|
+| Mouse | Steer the school (the top status row never captures the mouse) |
+| Hold **left click** or **Space** | Sprint (uses stamina; once it runs out, release and press again) |
+| Hold **right click**, or toggle with **Tab** | Spread out to forage wider (but hunting packs notice) |
+| **Esc** or the top-left button | Pause and resume; the pause menu can restart the run |
+| **M** | Toggle music and sound effects (kept across restarts) |
+| **F** | Toggle full screen |
+| **R** | Restart after extinction |
+| **Q** | Quit (during a run it asks first: **Q**/**Enter** leaves, **Esc** cancels) |
+| **H** / **F3** | Show collision geometry / developer information |
+
+### The food chain at a glance
+
+Prey is colored by its size relative to your fish, and the colors change every time your school levels up.
+
+| Ring | Size vs. your fish | What happens |
+|---|---|---|
+| ![swallow](https://img.shields.io/badge/pale_green-no_ring-a8e6c0) | ≤ 80% | Swallow it whole; it flees from you |
+| ![gang up](https://img.shields.io/badge/yellow-ring-e8c480) | 80% – 160% | Bite it together as a school; sprint bites deal triple damage |
+| ![danger](https://img.shields.io/badge/red-ring-ec6052) | ≥ 160% | A long shot: each bite lands rarely (4% at 160%, ~1% at 300%) and wakes a resting predator |
+
+A predator about to lunge shrinks and brightens while a **red dashed line** shows where it will strike: move
+off the line or sprint away. Large predators can swallow several fish at once.
+
+### Growing the school
+
+<table>
+  <tr>
+    <td valign="top" width="50%">
+
+**Breeding and combos**
+
+- Feeding fills the **Next fish** bar; when full, a fish is born.
+- The school holds 30 fish at level 1 and 10 more per level (90 at level 7).
+- Eating again within two seconds keeps a **Combo** going: up to 1.5× growth and more stamina per bite.
+- 15 meals in a row trigger **Frenzy**: free sprinting, harder bites, and yellow-ring predators can't kill
+  your fish. Each fish swallowed extends it (up to eight seconds left).
+
+  </td>
+    <td valign="top" width="50%">
+
+**Evolution traits (one per level)**
+
+| Level | Trait |
+|:---:|---|
+| 2 | Faster Swimming |
+| 3 | More Fish |
+| 4 | Wider View |
+| 5 | Sharper Teeth |
+| 6 | Longer Frenzy |
+| 7 | Sharper Teeth again |
+
+  </td>
+  </tr>
+</table>
+
+### The world and the goal
+
+The `20000 × 16000` ocean is a basin whose rock walls close in through the Twilight Zone; below the Midnight
+Zone a winding canyon leads to the Leviathan's abyss. Kelp hides the school but slows it, jellyfish stings
+paralyze, an angler's pink-violet lure is a trap, squid ink blocks the view and octopuses hide by thermal
+vents. Faint edge markers point to reefs, kelp forests and vents; from level 6 an arrow points to the
+Leviathan.
+
+When the Leviathan glows, roars and shakes the screen, sprint out of its lunge path, then counterattack when
+it misses. Only eight fish can bite it at once, so a bigger school buys survivors rather than speed. After the
+victory summary you can keep exploring, and new Leviathans slowly rise again (up to three at once). The run
+ends when the whole school is gone.
+
+<details>
+<summary>Command-line options</summary>
+
+| Flag | Effect |
+|---|---|
+| `--quick-start` | Skip the main menu |
+| `--seed=73` | Set the world seed |
+| `--backend=brute\|grid\|parallel` | Choose the simulation backend (default: `grid`) |
+| `--workers=1..64` | Worker threads for `parallel` (default: 1–8 from the hardware threads) |
+| `--demo-mode` | Start in [demo mode](#demo-mode) |
+| `--dev-info` | Start with developer information shown |
+| `--no-hints` / `--hints` | Turn the first-run hints off / force them on in demo mode |
+| `--vector-art` | Draw the traced flat-colour art instead of textures (low-end fallback) |
+| `--no-audio` | Skip the audio device |
+| `--help` | List every option |
+
+Restarting keeps the backend, worker count and seed. On Windows the game is a GUI program; to read `--help`,
+redirect its output:
+`Start-Process .\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt`.
+
+</details>
+
+## Demo mode
+
+Run `./abyss --demo-mode` (or `make demo`); the screen stays labeled **DEMO**. Press **F2** to open the scene
+picker and choose **1–6**: the opening, the Twilight swarm, about to level up, the Leviathan battle,
+extinction, or the status-effects showcase. The same scene with the same `--seed` rebuilds the same state.
+
+| Key | Demo use |
+|:---:|---|
+| **F1** | Show or hide a panel listing every demo key |
+| **F2** | Scene picker |
+| **F3** | Hide or show the DEMO bar and developer overlay together, for clean footage |
+| **F4** | Cycle Brute → Grid → Parallel live, with backend, workers, fish count, tick time and FPS |
+| **F5** | Fill the growth bar: level up now and show the food-chain banner |
+| **F6** | Add up to five fish (within the current capacity) |
+| **F7** | Jump to the next zone: Sunlight → Twilight → Midnight → Sunlight |
+| **F8** | Start Frenzy now |
+| **F9** | Refill stamina |
+| **F10** | Fast-forward: 1×, 2× or 4× simulation steps per frame |
+| **F12** | Leave the Leviathan at 1 HP |
+
+> [!TIP]
+> On a Mac keyboard hold **fn** with the F keys (or turn on "Use F1, F2, etc. keys as standard function
+> keys"). F11 is skipped because macOS uses it for Show Desktop. Demo FPS and tick times are for
+> presentation only; use `abyss_benchmark` for measurements.
+
+## How it works
+
+The code is split into two layers with a strict one-way dependency. The simulation core knows nothing about
+raylib, the display, audio or wall-clock time, so tests and benchmarks build and run without graphics.
+
+```mermaid
+flowchart TB
+    player(["Player<br/>mouse and keyboard"])
+    raylib["raylib 5.5<br/>window · input · drawing · audio"]
+    app["<b>Desktop game: abyss</b><br/>main.cpp · ui.cpp · renderer.cpp · audio.cpp"]
+    tests["Tests and benchmarks<br/>CTest · abyss_playthrough · abyss_benchmark"]
+    core["<b>Simulation core: abyss_core</b><br/>abyss::Simulation"]
+    grid["SpatialGrid<br/>uniform-grid broad phase"]
+    pool["ThreadPool<br/>parallel creature updates"]
+
+    player -- input --> app
+    raylib <--> app
+    app -- "PlayerInput, commands" --> core
+    core -- "world(), events" --> app
+    tests -- public API --> core
+    core --> grid
+    core --> pool
+```
+
+- **Fixed timestep.** The desktop loop renders at any frame rate but advances the simulation in ticks of
+  exactly 1/60 s (at most eight per frame). The renderer only reads committed state, and animation never
+  touches the simulation's RNG, so drawing cannot change the outcome of a run.
+- **One tick, in a fixed order.** Read input → index the grid → plan pack hunts and formation centrally →
+  steer and move every creature from a read-only snapshot (one loop, or contiguous slices on the thread pool)
+  → synchronize → resolve bites, food and births centrally with stable-ID tie-breaking → swap buffers.
+- **Three backends, one answer.** `brute` is the sequential O(n²) oracle, `grid` the default sequential
+  uniform grid built with a counting sort, and `parallel` the grid plus a reusable worker pool. Backends can
+  be switched mid-run, and the playthrough tests compare all three tick by tick.
+
+On the official ~6,000-creature world (8-vCPU Xeon VM, GCC 11, median of five Release trials) one tick took
+**46.1 ms** with brute force, **8.3 ms** with the grid and **2.9 ms** with the grid on 8 workers. The machine
+was not idle; see [PERFORMANCE.md](docs/PERFORMANCE.md) for the protocol, the small-world cases where brute
+force wins and the caveats.
+
+Read more: [Architecture guide](https://wulukewu.github.io/abyss-evolution/architecture.html) ·
+[Design document](docs/DESIGN.md) (Chinese)
+
+## API reference (Doxygen)
+
+The [project website](https://wulukewu.github.io/abyss-evolution/) is generated by Doxygen and redeployed by
+GitHub Actions after every push to `main`. Besides the English guide pages it carries a full API reference
+built from the header comments, with UML-style collaboration diagrams and call/caller graphs.
+
+<table>
+  <tr>
+    <td><a href="https://wulukewu.github.io/abyss-evolution/api.html"><b>API guide</b></a><br/><sub>Map of every header and its key types</sub></td>
+    <td><a href="https://wulukewu.github.io/abyss-evolution/annotated.html"><b>Classes</b></a><br/><sub>Every class, struct and union</sub></td>
+    <td><a href="https://wulukewu.github.io/abyss-evolution/files.html"><b>Files</b></a><br/><sub>Headers and sources with graphs</sub></td>
+    <td><a href="https://wulukewu.github.io/abyss-evolution/namespaceabyss.html"><b>Namespace <code>abyss</code></b></a><br/><sub>Free functions, enums and constants</sub></td>
+  </tr>
+</table>
+
+Good places to start reading:
+
+| Type | Header | Role |
+|---|---|---|
+| [`abyss::Simulation`](https://wulukewu.github.io/abyss-evolution/classabyss_1_1Simulation.html) | `include/abyss/simulation.hpp` | Owns the world and advances it with `step()` |
+| [`abyss::World`](https://wulukewu.github.io/abyss-evolution/structabyss_1_1World.html) | `include/abyss/simulation.hpp` | The committed state the game draws and the tests inspect |
+| [`abyss::Agent`](https://wulukewu.github.io/abyss-evolution/structabyss_1_1Agent.html) | `include/abyss/simulation.hpp` | One creature: pose, species, state machine |
+| [`abyss::PlayerInput`](https://wulukewu.github.io/abyss-evolution/structabyss_1_1PlayerInput.html) | `include/abyss/simulation.hpp` | Target, sprint and spread for one tick |
+| [`abyss::Execution`](https://wulukewu.github.io/abyss-evolution/structabyss_1_1Execution.html) | `include/abyss/execution.hpp` | Backend selection and worker count |
+| [`abyss::SpatialGrid`](https://wulukewu.github.io/abyss-evolution/classabyss_1_1SpatialGrid.html) | `include/abyss/spatial_grid.hpp` | Uniform-grid neighbor candidates |
+| [`abyss::ThreadPool`](https://wulukewu.github.io/abyss-evolution/classabyss_1_1ThreadPool.html) | `src/thread_pool.hpp` | Reusable workers for the parallel backend |
+
+<details>
+<summary>Regenerate the site locally</summary>
+
+The theme targets Doxygen 1.9.8 (the Ubuntu 24.04 version CI uses); Graphviz is needed for the diagrams.
+
+```sh
+doxygen Doxyfile              # writes build/docs/html/index.html
+tools/docs/check_docs.sh      # strict pass: fails on any undocumented symbol, @param or @return
+```
+
+The CMake `docs` target does the same when CMake finds Doxygen. Guide pages live in `docs/site/`, the theme
+in `docs/site/theme/` (colors follow `src/ui_palette.hpp`). Pull requests upload the HTML as an artifact for
+preview, and the `check-docs` job fails when a public symbol is left undocumented.
+
+</details>
+
+## Building from source
+
+`abyss_core` and the tests build anywhere with a C++20 compiler and CMake 3.22+. The desktop game downloads a
+pinned raylib the first time it is configured; after that it builds and runs offline.
+
+| Preset | Builds | Typical use |
+|---|---|---|
+| `headless-debug` / `headless-release` | Core, tests, benchmarks (no raylib, no display) | CI, servers, quick test runs |
+| `desktop-debug` / `desktop-release` | Everything plus the game | Playing and presentations |
+| `windows-release` | Everything plus the game (MSVC) | Windows |
+
+<details>
+<summary><b>Ubuntu — headless build and tests</b></summary>
 
 ```sh
 sudo apt update
 sudo apt install build-essential cmake ninja-build git
-cmake --preset headless-debug
-cmake --build --preset headless-debug
-ctest --preset headless-debug --output-on-failure
-./build/headless-debug/abyss_tests
-```
-
-`headless-debug` sets `ABYSS_BUILD_GAME=OFF`: it neither looks for nor downloads raylib, and needs no
-display server, audio or network. CTest runs **67 tests**: 55 functional cases, 1 same-platform replay, 4
-optimization cases, 2 official playthroughs (each on all three backends), 4 naive-player survival cases (5
-seeds each; the patrol case also checks its total losses over 30 more seeds against a floor derived from `main`) and 1 dodge
-regression. The Grid and Parallel playthroughs are compared tick by tick with a Brute
-run of the same seed, so the full large-world regressions take a while.
-
-```sh
 cmake --preset headless-release
 cmake --build --preset headless-release
 ctest --preset headless-release --output-on-failure
-./build/headless-release/abyss_playthrough
-./build/headless-release/abyss_playthrough 73 parallel 4
+./build/headless-release/abyss_playthrough 20261130 all 4   # official route on all three backends
+./build/headless-release/abyss_playthrough 73 parallel 4      # seed 73, parallel backend, 4 workers
 ```
 
-## Apple Silicon macOS: native build and playtest
+`headless-*` sets `ABYSS_BUILD_GAME=OFF`: it needs no raylib, display, audio or network. The full
+large-world playthroughs take a while.
 
-Check out the commit to verify in a clean working tree and run these in a **native arm64** terminal of a
-logged-in desktop session. The first time, run `xcode-select --install` and `brew install cmake ninja`.
+</details>
+
+<details>
+<summary><b>Ubuntu — desktop game</b></summary>
+
+The desktop game uses X11 and OpenGL.
 
 ```sh
-test "$(uname -m)" = arm64
-git rev-parse HEAD
+sudo apt install libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+cmake --preset desktop-release
+cmake --build --preset desktop-release
+ctest --preset desktop-release --output-on-failure
+./build/desktop-release/abyss
+```
+
+</details>
+
+<details>
+<summary><b>macOS (Apple Silicon or Intel)</b></summary>
+
+Once: `xcode-select --install` and `brew install cmake ninja`. Then, in a native terminal of a logged-in
+desktop session:
+
+```sh
 cmake --preset desktop-release
 cmake --build --preset desktop-release --parallel 4
-lipo -info build/desktop-release/abyss | grep -F 'x86_64 arm64'
 ctest --preset desktop-release --no-tests=error --output-on-failure
 ./build/desktop-release/abyss
 ```
 
-Expect CTest 67/67. The author has played 7B, 7C, the Fun pass and the 7G terrain. The HiDPI changes still need a check on a
-Retina display: text and fish outlines, window resizing and switching to and from full screen. Please also
-click the menus and move the mouse over the top status row to confirm the school keeps steering.
+</details>
 
-## Windows x64: native build and playtest
+<details>
+<summary><b>Windows x64</b></summary>
 
 Install Visual Studio 2022 or Build Tools 2022 with the **Desktop development with C++** workload (MSVC v143
-x64 tools and a Windows SDK), and CMake 3.22 or newer. From PowerShell at the repository root:
+x64 and a Windows SDK) and CMake 3.22+. From PowerShell at the repository root:
 
 ```powershell
 cmake --preset windows-release
@@ -236,57 +410,98 @@ ctest --preset windows-release --output-on-failure
 .\build\windows-release\Release\abyss.exe
 ```
 
-Expect CTest 67/67. The game is a GUI program; to read the output of `--help` or `--font-license`, wait for
-it and redirect it in PowerShell, for example:
+</details>
 
-```powershell
-Start-Process .\build\windows-release\Release\abyss.exe -ArgumentList '--help' -Wait -RedirectStandardOutput help.txt
-Get-Content help.txt
+## Tests and CI
+
+`ctest` runs **72 tests**, all seeded and deterministic:
+
+| Group | Count | What it checks |
+|---|---:|---|
+| Simulation cases (`tests/simulation_test.cpp`) | 57 | Movement, Boids, combat, food chain, predators, Frenzy, evolution, basin, Leviathan and more |
+| Same-platform replay | 1 | The same seed reproduces the same world |
+| Optimization (`tests/optimization_test.cpp`) | 4 | Grid correctness, backend equivalence, worker pool, mid-run backend switch |
+| Official playthroughs (`tests/playthrough.cpp`) | 2 | Two full routes to victory, each on all three backends, compared tick by tick with Brute |
+| Naive-player survival | 4 | Still, circle, patrol and dive strategies over several seeds |
+| Lunge evasion | 1 | Dodging a telegraphed lunge works |
+| Synth clips, settings file | 2 | Synthesized sound effects and the saved settings |
+
+`tests/linux_gui.sh` and `tests/linux_demo.sh` additionally drive the real game under Xvfb on Linux.
+
+| Workflow | Runs on | Does |
+|---|---|---|
+| [Build and test](.github/workflows/build.yml) | Pull requests and pushes to `main` that touch the build | Linux headless CTest (sharded), Windows/macOS/Linux desktop packages and smoke tests, and a trace comparison across four toolchains (glibc, musl, macOS, MSVC). Ready PRs add the full desktop playthroughs. |
+| [Docs](.github/workflows/docs.yml) | Every pull request and push to `main` | Builds the Doxygen site, runs the strict `check-docs` pass, deploys to GitHub Pages from `main` |
+| [Release](.github/workflows/release.yml) | Manual dispatch | Builds the three packages and opens a draft release `vYYYY.MM.DD[.N]` with `SHA256SUMS.txt` |
+
+Changes that only touch Markdown, `docs/**` or `LICENSE` skip the build workflow. The full tier must be green
+before merging; see [CI tiers](docs/DEVELOPMENT.md#ci-分層).
+
+## Repository layout
+
+```text
+abyss-evolution/
+├── include/abyss/      Public headers of the simulation core (abyss_core)
+├── src/                Core implementation, plus the raylib desktop game
+│                       (main, renderer, creatures, terrain, ui, audio, demo, guide, ...)
+├── tests/              CTest suites, playthrough routes and Linux GUI scripts
+├── benchmarks/         abyss_benchmark and the scripts that run and chart the suite
+├── assets/             Embedded art, audio, fonts and the app icon (licenses in Credits)
+├── cmake/              Asset embedding and the Windows manifest
+├── tools/              Art pipeline, basin generator, icon renderer, docs checker
+├── docs/
+│   ├── site/           English guide pages and theme of the Doxygen website
+│   ├── delivery/       Phase 6 course-delivery snapshot (prototype history)
+│   ├── evidence/       Screenshots, traces and measurements behind each stage
+│   └── *.md            Design, roadmap, development and stage records
+├── Doxyfile            Website and API reference configuration
+├── CMakePresets.json   headless-*, desktop-* and windows-release presets
+└── Makefile            make / run / demo / test shortcuts
 ```
 
-A Windows 11 playtest is still pending: click the menus at 100% and 150% display scaling, confirm the school
-follows the mouse, switch to and from full screen, and test the audio.
+Simulation code in `include/abyss/` and the core sources must stay independent of raylib; the game only
+turns input into commands and draws committed state.
 
-## Ubuntu: optional desktop build
+## Documentation map
 
-The desktop game uses X11. Install the development packages, then use the same build and test commands as on
-macOS:
+The README and website are in English; most documents under `docs/` are written in Traditional Chinese.
 
-```sh
-sudo apt install libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
-cmake --preset desktop-debug
-cmake --build --preset desktop-debug
-ctest --preset desktop-debug --output-on-failure
-./build/desktop-debug/abyss
-```
+| Document | Language | What's inside |
+|---|:---:|---|
+| [Website guide pages](https://wulukewu.github.io/abyss-evolution/) | EN | How to play, download and build, architecture, API guide, credits |
+| [Submitted proposal](docs/proposal.pdf) | EN | The authoritative course scope |
+| [DESIGN.md](docs/DESIGN.md) | ZH | Game and simulation design in depth |
+| [ROADMAP.md](docs/ROADMAP.md) | ZH | Stages, acceptance gates and current status |
+| [DEVELOPMENT.md](docs/DEVELOPMENT.md) | ZH | Workflow, branches, CI tiers |
+| [PERFORMANCE.md](docs/PERFORMANCE.md) | ZH | Benchmark protocol and results |
+| [PHASE_7.md](docs/PHASE_7.md) · [PHASE_5.md](docs/PHASE_5.md) | ZH | Gameplay specifications and validation records |
+| [ART_DIRECTION.md](docs/ART_DIRECTION.md) | ZH | Art direction and its implementation log |
+| [REFERENCES.md](docs/REFERENCES.md) | ZH | Dependencies, papers and asset licenses |
+| [delivery/](docs/delivery/README.md) | ZH | Phase 6 prototype delivery material |
+| [AGENTS.md](AGENTS.md) | EN | Rules for AI coding agents working in this repository |
 
-Running the window needs an X11 session with OpenGL; on a server without graphics use the headless build. On
-all three platforms the desktop build downloads a pinned raylib version the first time it is configured;
-after building, the game runs without a network connection.
-For presentations use `desktop-release`, which has configure, build and test presets too. Fonts and audio are
-embedded in the executable, so there are no runtime data files to copy; the earlier release-candidate
-process is kept in the [Phase 6 record](docs/delivery/RELEASE_CANDIDATE.md).
+> [!IMPORTANT]
+> **Contributing or using an AI agent here?** Read [AGENTS.md](AGENTS.md) first. In short: one acceptance
+> gate per branch and draft PR, keep the core free of raylib, keep brute force as the oracle, and document
+> every public API with English Doxygen comments (`tools/docs/check_docs.sh` must pass).
 
-## Project layout and documents
+## Project status
 
-- `include/abyss/` and `src/{simulation,steering,boids,ocean,basin,geometry,combat,resources,evolution,progress,state,thread_pool}.cpp`:
-  the standalone simulation core `abyss_core`.
-- `src/{main,renderer,creatures,landmarks,terrain,ui,feedback,audio,guide}.cpp` (hit feel comes from the header
-  `hit_feel.hpp` and synthesized sound effects from `synth.hpp`): the desktop program `abyss`, which handles
-  the raylib window, input, camera, time accumulation, event feedback, onboarding hints, procedural drawing
-  and audio.
-- `docs/site/`: the English guide pages and theme of the project website.
-- `tests/simulation_test.cpp`: 54 functional cases and 1 same-platform replay. `tests/synth_test.cpp`: checks
-  the synthesized sound clips. `tests/playthrough.cpp`: two
-  official three-backend playthrough routes, four naive-player strategies and the dodge test.
-  `tests/optimization_test.cpp`: grid, equivalence, worker-pool and mid-run backend-switch tests.
-  `tests/linux_gui.sh`: real mouse feeding, pause, quit, predator encounters and UI pass-through on Linux;
-  `tests/linux_demo.sh`: demo-mode scenes, shortcuts and backend switching.
-- `benchmarks/`: the [Phase 7B official-start stress test](docs/PHASE_7.md#7b-驗證紀錄); the
-  [performance document](docs/PERFORMANCE.md) holds the current re-measurement (Phase 7, 2026-12-06) and, separately, the historical Phase 4 record of the older rules.
-- [Submitted proposal](docs/proposal.pdf) · [Gameplay improvements](docs/PHASE_5.md) · [Design](docs/DESIGN.md) ·
-  [Roadmap](docs/ROADMAP.md) · [Development workflow](docs/DEVELOPMENT.md) ·
-  [Dependencies and references](docs/REFERENCES.md) · [Art direction](docs/ART_DIRECTION.md) · [AGENTS.md](AGENTS.md)
+Phase 7 (gameplay redesign) and the parallel art track are **accepted**: the author played the integrated
+build on Mac and found it acceptable. Later work added long-shot bites, health bars and a tougher, returning
+Leviathan (#50), plus the demo backdoor keys and `make` shortcuts (#51). Open items:
 
-The full early design discussion is in the [project notes](https://github.com/wulukewu/ai-memory/blob/main/reference/cpp-final-project-abyss-evolution.md)
-(may require access to a private repository).
+- [ ] Windows 11 playtest (menus at 100% and 150% scaling, mouse steering, full screen, audio)
+- [ ] Intel Mac playtest of the universal2 build
+- [ ] Final course deliverables (slides, IEEE report, demo recording)
+
+The authoritative, dated status is kept in [ROADMAP.md](docs/ROADMAP.md#目前狀態2026-12-06).
+
+## Credits and license
+
+The game builds on [raylib](https://www.raylib.com/) 5.5, the [Inter](https://rsms.me/inter/) font (OFL) and
+openly licensed music and sound effects; every asset, paper and library with its license is listed on the
+[Credits page](https://wulukewu.github.io/abyss-evolution/credits.html) and in
+[REFERENCES.md](docs/REFERENCES.md), which also record how AI tools were used.
+
+Code is released under the [MIT License](LICENSE) © 2026 wulukewu. Third-party assets keep their own licenses.
