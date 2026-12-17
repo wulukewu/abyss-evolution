@@ -56,5 +56,7 @@ These headers in `src/` belong to the raylib game and are documented for readers
 | `feedback.hpp`, `hit_particles.hpp`, `hit_feel.hpp` | Combat and meal feedback, hit particles, camera punch and hit flashes | abyss::CombatFeedback, abyss::HitParticles |
 | `guide.hpp` | First-run onboarding hints | abyss::Guide |
 | `ui.hpp`, `ui_palette.hpp` | Menus, buttons, layout and the interface colors | |
+| `pause_menu.hpp` | The pause screen: an Overview page and a Settings page | abyss::PauseState |
+| `settings.hpp` | Saved preferences (volumes, brightness, toggles) and the settings file | abyss::Settings |
 | `demo.hpp` | Demo-mode scenes | abyss::DemoRun, abyss::DemoScene |
 | `audio.hpp`, `synth.hpp` | Music by depth, sound effects and synthesized hit cues | abyss::GameAudio |

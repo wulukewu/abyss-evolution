@@ -152,11 +152,13 @@ Get-Content help.txt
 
 ## What the tests cover
 
-CTest runs 67 tests:
+CTest runs 72 tests:
 
-- 55 functional cases (controls, schooling, feeding competition, life cycle, evolution, combat, resources,
-  invariants and the synthesized sound clips) and 1 same-platform replay;
-- 4 optimization cases: grid candidates, sequential and parallel tick-by-tick equivalence, and the thread pool;
+- 58 simulation cases (controls, schooling, feeding competition, life cycle, evolution, combat and long-shot
+  bites, the Leviathan, resources and invariants), 2 more functional cases (the synthesized sound clips and
+  the saved settings file) and 1 same-platform replay;
+- 4 optimization cases: grid candidates, sequential and parallel tick-by-tick equivalence, the thread pool and
+  a backend switch in the middle of a run;
 - 2 official playthroughs, each run on all three backends, where Grid and Parallel are compared with Brute on
   every tick;
 - 4 naive-player survival cases (5 seeds each; the patrol case also checks its total losses over 30 more
