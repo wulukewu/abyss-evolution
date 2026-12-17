@@ -198,6 +198,7 @@ Simulation::Simulation(std::uint32_t seed, Execution execution)
     }
     const auto& boss = species_parameters(Species::leviathan);
     add_wild(Species::leviathan, basin_lair(world_, boss.preferred_depth), 0);
+    leviathan_lairs_[0] = world_.agents.back().id;
     world_.food = {{{1230, 440}}, {{1290, 440}}, {{1340, 440}}};
     // Cumulative plankton totals per band for the rectangular ocean. Every item is still drawn;
     // each band keeps the share that fits its open water.
@@ -270,8 +271,54 @@ void Simulation::add_wild(Species species, Vec2 position, float direction, std::
     const Vec2 heading{static_cast<float>(rotation.cos), static_cast<float>(rotation.sin)};
     world_.agents.push_back({static_cast<AgentId>(next_id_++), species, position,
         heading * (parameters.speed * 0.45F), parameters.size, heading,
-        species == Species::leviathan ? 420.0F : 0.85F * parameters.size, 0, world_.depth_at(position)});
+        wild_health_capacity(species, parameters.size), 0, world_.depth_at(position)});
     world_.agents.back().hotspot = hotspot;
+}
+
+Vec2 Simulation::leviathan_home(AgentId id) const noexcept {
+    const auto& parameters = species_parameters(Species::leviathan);
+    const Vec2 lair = basin_lair(world_, parameters.preferred_depth);
+    const auto held = std::ranges::find(leviathan_lairs_, id);
+    const auto lane = held == leviathan_lairs_.end() ? 0 : held - leviathan_lairs_.begin();
+    if (lane == 0) return lair;
+    // Lairs 1, 2, ... alternate left and right of the original, one more spacing out each pair.
+    const float side = lane % 2 == 1 ? -1.0F : 1.0F;
+    const float offset = side * leviathan_lair_spacing * static_cast<float>((lane + 1) / 2);
+    const auto span = basin_span(world_, lair.y);
+    const float low = span.left + parameters.size, high = span.right - parameters.size;
+    return {low < high ? std::clamp(lair.x + offset, low, high) : lair.x, lair.y};
+}
+
+void Simulation::return_leviathans() {
+    for (auto& id : leviathan_lairs_) {
+        if (id != 0 && !find_agent(id)) id = 0;
+    }
+    if (std::ranges::find(leviathan_lairs_, AgentId{0}) == leviathan_lairs_.end()) {
+        leviathan_return_ = 0;
+        return;
+    }
+    if (leviathan_return_ < leviathan_return_ticks) {
+        ++leviathan_return_;
+        return;
+    }
+    if (world_.agents.size() >= execution_.population_limit || next_id_ > std::numeric_limits<AgentId>::max()) return;
+    // A Leviathan never rises on top of the school: lairs it is near wait until it swims off.
+    constexpr double clearance_squared = static_cast<double>(leviathan_rise_clearance) * leviathan_rise_clearance;
+    for (std::size_t lane = 0; lane < leviathan_lairs_.size(); ++lane) {
+        if (leviathan_lairs_[lane] != 0) continue;
+        const auto id = static_cast<AgentId>(next_id_);
+        leviathan_lairs_[lane] = id;
+        const Vec2 home = leviathan_home(id);
+        if (std::ranges::any_of(world_.agents, [&](const Agent& fish) {
+                return fish.player() && length_squared(fish.position - home) < clearance_squared;
+            })) {
+            leviathan_lairs_[lane] = 0;
+            continue;
+        }
+        add_wild(Species::leviathan, home, 0);
+        leviathan_return_ = 0;
+        return;
+    }
 }
 
 void Simulation::replenish_population() {

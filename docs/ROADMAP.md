@@ -34,6 +34,9 @@ Suggested dates: Phase 1–2 by 12/3; Phase 3 by 12/8; Phase 4 by 12/12; Phase 5
 | 暫停、勝利、全滅雙欄卡片與設定存檔 | #23 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | Mac 設定路徑、全螢幕 |
 | App icon（視窗、Windows 執行檔、網站、README） | #25 | `tools/icon/render_icon.py`；Windows CI 建置含圖示 | 手動上傳 GitHub 分享預覽圖 |
 | 貼圖網格美術（1254 px 原檔） | #26 | [ART_DIRECTION](ART_DIRECTION.md) 實作紀錄：完整 CTest 68/68 | 無（作者已在 Mac 確認可接受） |
+| 以小搏大：紅圈大魚改為低機率咬中（1.6 倍 4%，隨體型比平方遞減），咬中會喚醒休息中的掠食者；被魚群咬過的魚頭上顯示血條（約 2.5 秒淡出），巨獸在畫面內時於狀態列下方顯示 Boss 血條（皆為佔位圖形，最終樣式由美術分支處理） | #50（待合併） | `long_shot_bites`、`health_capacity`、`synth_clips`（血條計時）測試；4000 種子實測命中率 4.2%／2.7%／1.3%（1.6／2／3 倍） | 作者實機試玩手感與數值；血條實機畫面（螢幕鎖定，尚未截圖確認） |
+| 巨獸戰加難：巨獸也適用以小搏大但與每刻 8 口上限共用（作者決定；5 級硬磨約每分鐘 5%、6 級約 9.5%，同時每分鐘失約 90 隻；6 級直衝硬磨 14.75 分鐘只削 36% 即全滅）、每刻最多 8 口咬中、被咬後休息最多 1 秒、HP 420 → 12000；Boss 血條改疊在狂熱／連擊條下方 | #50（待合併） | `leviathan_crowding` 測試；巨獸戰 Demo 無畫面實測：直衝不衝刺約 10.8 秒、被撲中 2 次，衝刺約 3.6 秒（原本 0.5／0.25 秒、來不及撲咬）。取代 [PHASE_7](PHASE_7.md) 7A「巨獸 420 HP」的數值 | 作者實機試玩巨獸戰難度 |
+| 破關後巨獸陸續回來：打贏後每 60 秒在深淵底三個巢位（原巢與左右各 2000）之一升起一隻滿血巨獸，最多同時 3 隻；吃掉一隻後 60 秒再補；魚群任一隻在巢位 1200 內就不在那裡生成。音樂、Boss 血條、撲咬提示跟隨離魚群最近的一隻，勝利後靠近巨獸會重新響起 Boss 音樂（作者決定：破關前只有一隻、破關後慢慢變多，取代 [PHASE_7](PHASE_7.md)「全場唯一」） | #50（待合併） | `leviathan_return` 測試（逐隻出現、上限、避開魚群、空巢補回、世界驗證上限） | 作者實機試玩破關後的節奏與數量 |
 
 **工具與文件：** CI 分層在 [PR #19](https://github.com/wulukewu/abyss-evolution/pull/19) 驗證，快速層 8 分 14 秒、完整層 26 分 01 秒，合併前規則見 [CI 分層](DEVELOPMENT.md#ci-分層)。專案網站與 README 在 #20 改為英文，網站由 `docs/site/` 與標頭註解產生。Release 工作流程（手動 dispatch、日期版號 `vYYYY.MM.DD[.N]`、固定檔名三平台下載包＋`SHA256SUMS.txt`、一律先開 draft release，publish 由作者按）於 2026-12-09 由作者授權新增（PR #43）；首發 draft 尚未建立，已 publish 前網站的 `releases/latest/download/<檔名>` 直鏈不會生效。2026-12-02「No formal release or tag authorized」的決定自此由「可建 pipeline、publish 仍由作者逐次決定」取代。同日作者授權 macOS 改出 universal2 包（`x86_64;arm64`、deployment target 11.0），冒煙測試含 Rosetta 實跑 x86_64 切片；Intel Mac 支援的實機試玩仍 **PENDING**（作者可先以 `arch -x86_64` Rosetta 試玩代替）。
 

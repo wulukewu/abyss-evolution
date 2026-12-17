@@ -50,12 +50,12 @@ if(BUILD_TESTING)
     target_link_libraries(abyss_playthrough PRIVATE abyss_core Threads::Threads)
     foreach(test_case IN ITEMS simulation_tick vector_math portable_trigonometry world_bounds player_movement
                                 brute_force_neighbors boids_forces schooling_tick foraging_tether
-                                feeding_contention food_regeneration exact_ratios cooperative_combat
+                                feeding_contention food_regeneration exact_ratios long_shot_bites health_capacity leviathan_crowding cooperative_combat
                                 swallow_contention wild_food_chain lethal_predation predator_targeting predator_lunge leviathan_lunge pack_hunt wild_responses species_signatures
                                 predator_digestion opening_nursery
                                 sprint_stamina sprint_bite spread_transition unfed_school_survives automatic_birth birth_cap school_capacity_scaling school_capacity_growth_beyond_thirty large_school_moves growth_and_size
                                 growth_diminishes feeding_combo school_spacing wild_wall_turns trait_effects ocean_zones wildlife_replenishment
-                                ocean_basin school_follows_canyon school_rests_on_wall hotspot_layout hotspot_patrol ecology_resources victory_and_continuation long_running_world bite_geometry
+                                ocean_basin school_follows_canyon school_rests_on_wall hotspot_layout hotspot_patrol ecology_resources victory_and_continuation leviathan_return long_running_world bite_geometry
                                 feeding_stamina frenzy_lifecycle frenzy_defense burst_trait)
         add_test(NAME ${test_case} COMMAND abyss_tests ${test_case})
         set_tests_properties(${test_case} PROPERTIES LABELS functional)

@@ -40,7 +40,12 @@ while the Leviathan is off screen.
   squid ink clouds block the view, and deep octopuses hide next to thermal vents.
 - Swim through golden plankton, or let your fish's mouths touch prey. Fish at **80% of your size or smaller**
   can be swallowed and flee (pale green, no ring); fish **above 80% and below 160%** must be bitten together
-  (yellow ring); fish **160% or larger** cannot be hurt (red ring). A predator chasing you pulses red, and
+  (yellow ring); fish **160% or larger** are a long shot (red ring): each fish's bite lands only rarely (4% at
+  160%, about 1% at 300%), and a landed bite wakes a resting predator, so wearing one down costs many fish.
+  The Leviathan takes long shots too, but only eight fish fit on it at once, so before the final level a
+  school barely scratches it (about 17 minutes of nonstop biting at level 5) while its lunges cost six fish each.
+  A thin bar over a fish your school is biting shows how much health it has left; the Leviathan's bar sits
+  under the status strip while it is on screen. A predator chasing you pulses red, and
   dangerous fish approaching from off screen show an arrow at the edge. Your school bites back at predators
   that come close when their size allows. After eating a fish a predator backs off for about three seconds,
   and for the first 12 seconds of a run predators avoid the spawn area.
@@ -62,9 +67,12 @@ while the Leviathan is off screen.
   Twilight Zone; below the Midnight Zone a winding canyon leads to the Leviathan's abyss. Follow it down and
   defeat the Leviathan together; when you point behind the rock, the school follows open water and slides
   along walls. When it glows, roars and shakes the screen, sprint out of its lunge path; when a
-  lunge misses, counterattack. The victory summary shows the time, peak school size, losses, final level,
-  kills and traits gained; press **Continue** or **Enter** to keep exploring. The run ends when the whole
-  school is gone.
+  lunge misses, counterattack. Only eight fish can bite it at once, a bite cuts its rest after a meal short,
+  and it takes several lunge cycles to wear down, so a bigger school buys survivors rather than speed. The victory summary shows the time, peak school size, losses, final level,
+  kills and traits gained; press **Continue** or **Enter** to keep exploring. After that win the abyss
+  slowly refills: a minute later a new Leviathan rises in one of three lairs along the abyss floor, then another
+  every minute (and a minute after each one you eat) up to three at once, never right next to your school.
+  The run ends when the whole school is gone.
 - **M** toggles music and sound effects (kept across restarts). The pause button in the top-left corner
   (hover shows Esc) or **Esc** pauses and resumes; the pause menu can restart the run. After extinction press **R** to restart. **Q** quits; during a run it first asks (**Q** or **Enter** leaves, **Esc** cancels). The window close button quits at once. **F**
   switches full screen, **H** shows collision geometry and **F3** toggles developer information.

@@ -54,15 +54,18 @@ Simulation::Simulation(World world, std::uint32_t seed, Execution execution)
             ++population_;
         } else {
             if (!agent.wild_health) {
-                agent.wild_health = agent.species == Species::leviathan ? 420.0F : 0.85F * agent.body_size;
+                agent.wild_health = wild_health_capacity(agent.species, agent.body_size);
             }
             if (!std::isfinite(*agent.wild_health) || *agent.wild_health <= 0) {
                 throw std::invalid_argument("Invalid wild health");
             }
-            if (agent.species == Species::leviathan) ++bosses;
+            if (agent.species == Species::leviathan) {
+                if (bosses < leviathan_limit) leviathan_lairs_[bosses] = agent.id;
+                ++bosses;
+            }
         }
     }
-    if (population_ > player_limit || bosses > 1) throw std::invalid_argument("Invalid population");
+    if (population_ > player_limit || bosses > leviathan_limit) throw std::invalid_argument("Invalid population");
     statistics_.peak_population = population_;
     set_execution(execution);
 }
@@ -250,6 +253,7 @@ void Simulation::step(const PlayerInput& input, TickProfile* profile) {
         update_population();
         world_.agents.swap(next_agents_);
         if (world_.replenish_npcs && tick_ % replenishment_interval == 0) replenish_population();
+        if (won()) return_leviathans();
         update_evolution();
         update_progress();
     }

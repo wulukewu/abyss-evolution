@@ -429,7 +429,7 @@ Agent Simulation::move_agent(const Agent& agent, Vec2 target, Vec2 formation, Hu
                 }
             }
             if (agent.species == Species::leviathan) {
-                const Vec2 lair = basin_lair(world_, parameters.preferred_depth);
+                const Vec2 lair = leviathan_home(agent.id);
                 desired = limited((lair - agent.position) * 1.6F, speed * 0.55F);
             }
         }

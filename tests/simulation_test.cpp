@@ -52,7 +52,8 @@ void invariants(const Simulation& simulation) {
             bosses += agent.species == Species::leviathan;
         }
     }
-    require(players == simulation.population() && players <= Simulation::player_limit && bosses <= 1, "Population");
+    require(players == simulation.population() && players <= Simulation::player_limit &&
+            bosses <= (simulation.won() ? Simulation::leviathan_limit : 1), "Population");
     require(simulation.breeding() >= 0 && simulation.breeding() <= Simulation::breeding_goal, "Breeding range");
     require(std::isfinite(simulation.growth()) && simulation.growth() >= 0, "Growth range");
     for (const auto& food : world.food) require(is_finite(food.position), "Finite plankton position");
@@ -210,11 +211,76 @@ void exact_ratios() {
     require(food_relation(10, below(16)) == FoodRelation::swarm &&
             food_relation(10, 16) == FoodRelation::danger &&
             food_relation(10, above(16)) == FoodRelation::danger, "Exact 1.6 threshold");
-    for (auto [size, bites, meals] : {std::array{11.2F, 1.0F, 1.0F}, std::array{22.4F, 0.0F, 0.0F}}) {
-        Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, size)}));
+    Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, 11.2F)}));
+    run.step({Vec2{330, 200}});
+    require(run.last_bites().size() == 1 && run.last_meals().size() == 1, "Ratio gates actual contact");
+}
+
+void long_shot_bites() {
+    require(long_shot_chance(10, std::nextafter(16.0F, 0.0F)) == 0 && long_shot_chance(10, 8) == 0,
+            "Only danger-sized fish need a long shot");
+    near(long_shot_chance(10, 16), .04F, "Long shot is 4% at the danger threshold");
+    near(long_shot_chance(10, 32), .01F, "Long shot falls with the square of the size ratio");
+    // Danger contact rolls per bite: most glance off, a few land normal swarm damage, none kill.
+    unsigned landed = 0;
+    for (std::uint32_t seed = 1; seed <= 1000; ++seed) {
+        Simulation run(fixture({fish(1, {300, 200}), fish(2, {318, 200}, Species::shoal, 22.4F)}), seed);
         run.step({Vec2{330, 200}});
-        require(run.last_bites().size() == bites && run.last_meals().size() == meals, "Ratio gates actual contact");
+        require(run.last_meals().empty() && run.find_agent(2), "A long shot never swallows");
+        for (const auto& bite : run.last_bites()) {
+            require(bite.victim == 2 && !bite.lethal, "Landed long shot is a normal bite");
+            near(bite.damage, run.find_agent(1)->size() * 0.022F, "Landed long shot deals swarm damage");
+            ++landed;
+        }
     }
+    require(landed >= 20 && landed <= 65, "Long shots land near the advertised 4% rate");
+    // A fish the bite can hurt is always preferred over a red-ring fish touching the same mouth.
+    for (std::uint32_t seed = 1; seed <= 200; ++seed) {
+        auto prey = fish(9, {318, 200}, Species::lanternfish, 15);
+        prey.wild_health = 100;
+        Simulation run(fixture({fish(1, {300, 200}), fish(3, {318, 200}, Species::shoal, 22.4F), prey}), seed);
+        run.step({Vec2{330, 200}});
+        require(run.last_bites().size() == 1 && run.last_bites()[0].victim == 9, "Real prey beats a long shot");
+    }
+    // Landing a bite on a resting predator ends its rest; a glancing bite does not.
+    bool hit = false, miss = false;
+    for (std::uint32_t seed = 1; seed <= 3000 && !(hit && miss); ++seed) {
+        auto hunter = fish(2, {318, 200}, Species::shallow_hunter, 23);
+        hunter.sated_ticks = 120;
+        Simulation run(fixture({fish(1, {300, 200}), hunter}), seed);
+        run.step({Vec2{330, 200}});
+        const bool bitten = !run.last_bites().empty();
+        require((run.find_agent(2)->sated_ticks == 0) == bitten, "Only a landed bite provokes a resting predator");
+        (bitten ? hit : miss) = true;
+    }
+    require(hit && miss, "Both outcomes occur across seeds");
+    // The Leviathan takes long shots like any red-ring fish (its bite slots only matter for crowds).
+    unsigned boss_bites = 0, control_bites = 0;
+    for (std::uint32_t seed = 1; seed <= 3000; ++seed) {
+        for (const auto species : {Species::leviathan, Species::gulper}) {
+            auto giant = fish(2, {318, 200}, species, 110);
+            giant.sated_ticks = 600;
+            Simulation run(fixture({fish(1, {300, 200}), giant}), seed);
+            run.step({Vec2{330, 200}});
+            const auto school_bites = std::ranges::count(run.last_bites(), AgentId{1}, &BiteEvent::attacker);
+            (species == Species::leviathan ? boss_bites : control_bites) += static_cast<unsigned>(school_bites);
+        }
+    }
+    require(boss_bites > 0 && control_bites > 0 && boss_bites * 2 > control_bites && control_bites * 2 > boss_bites,
+            "A lone fish lands long shots on the Leviathan at the ordinary rate");
+}
+
+void health_capacity() {
+    Simulation run(Simulation::default_seed);
+    std::size_t wild = 0;
+    for (const auto& fish : run.world().agents) {
+        if (fish.player()) continue;
+        require(fish.wild_health && *fish.wild_health == wild_health_capacity(fish.species, fish.body_size),
+                "Wild fish spawn at full health bar");
+        ++wild;
+    }
+    require(wild > 0 && wild_health_capacity(Species::leviathan, 200) == Simulation::leviathan_health,
+            "Leviathan keeps its fixed pool");
 }
 
 void cooperative_combat() {
@@ -1072,6 +1138,32 @@ void leviathan_lunge() {
             run.find_agent(2)->position == recovery.position, "The school can bite during the recovery");
 }
 
+void leviathan_crowding() {
+    // A ring of school fish closes on a small test boss: only leviathan_bite_slots bites land per tick,
+    // while an ordinary fish of the same size takes every bite. A bite also cuts the boss's rest short.
+    const auto bites_on = [](Species species) {
+        auto boss = fish(50, {320, 400}, species, 20);
+        boss.wild_health = 1000;
+        boss.sated_ticks = 600;
+        std::vector<Agent> agents;
+        for (AgentId id = 1; id <= 14; ++id) {
+            const float angle = 6.2831853F * static_cast<float>(id) / 14.0F;
+            agents.push_back(fish(id, {320 + 12 * std::cos(angle), 400 + 12 * std::sin(angle)}));
+        }
+        agents.push_back(boss);
+        Simulation run(fixture(agents));
+        run.step({Vec2{320, 400}});
+        const auto count = std::ranges::count(run.last_bites(), AgentId{50}, &BiteEvent::victim);
+        return std::pair{static_cast<unsigned>(count), run.find_agent(50)->sated_ticks};
+    };
+    const auto [boss_bites, boss_rest] = bites_on(Species::leviathan);
+    const auto [plain_bites, plain_rest] = bites_on(Species::gulper);
+    require(plain_bites > Simulation::leviathan_bite_slots, "The ring reaches more mouths than the boss allows");
+    require(boss_bites == Simulation::leviathan_bite_slots, "Only leviathan_bite_slots bites land per tick");
+    require(boss_rest <= Simulation::leviathan_bitten_rest && plain_rest > Simulation::leviathan_bitten_rest,
+            "Biting the Leviathan cuts its rest short");
+}
+
 void victory_and_continuation() {
     auto boss = fish(7, {320, 858}, Species::leviathan, 19);
     boss.wild_health = 0.55F;
@@ -1089,6 +1181,88 @@ void victory_and_continuation() {
     require(std::ranges::none_of(run.world().agents, [](const auto& agent) {
         return agent.species == Species::leviathan;
     }), "No second boss");
+}
+
+void leviathan_return() {
+    const auto bosses = [](const Simulation& run) {
+        std::vector<const Agent*> found;
+        for (const auto& agent : run.world().agents) {
+            if (agent.species == Species::leviathan) found.push_back(&agent);
+        }
+        return found;
+    };
+    // Before victory nothing returns, however long the run.
+    Simulation waiting(fixture({fish(1, {120, 120}), fish(9, {450, 859}, Species::leviathan, 20)}));
+    advance(waiting, Simulation::leviathan_return_ticks + 60, {Vec2{120, 120}});
+    require(bosses(waiting).size() <= 1, "No Leviathan rises before victory");
+
+    // A wide, deep test ocean: the lairs sit at x = 4000 (the original) and 2000 / 6000.
+    const Vec2 lair{4000, 4000 * species_parameters(Species::leviathan).preferred_depth};
+    auto boss = fish(7, lair, Species::leviathan, 19);
+    boss.wild_health = 0.55F;
+    std::vector<Agent> agents{fish(1, lair + Vec2{-20, -6}), fish(2, lair + Vec2{-19, 4}),
+                              fish(3, lair + Vec2{-40, 0}), fish(4, lair + Vec2{-30, -12}), boss};
+    Simulation run(World{{8000, 4000}, agents}, 73, {Backend::grid});
+    const PlayerInput stay{lair};
+    run.step({lair + Vec2{40, 0}});
+    require(run.won() && bosses(run).empty(), "Eating the Leviathan wins and leaves the abyss empty");
+
+    advance(run, Simulation::leviathan_return_ticks - 1, stay);
+    require(bosses(run).empty(), "The abyss stays empty for leviathan_return_ticks");
+    run.step(stay);
+    auto risen = bosses(run);
+    require(risen.size() == 1, "One Leviathan rises after leviathan_return_ticks");
+    const auto& first = *risen.front();
+    require(first.body_size == species_parameters(Species::leviathan).size &&
+            first.wild_health == Simulation::leviathan_health, "A returning Leviathan is full size and health");
+    require(length_squared(first.position - run.leviathan_home(first.id)) < 1 &&
+            std::abs(first.position.x - lair.x) > Simulation::leviathan_rise_clearance,
+            "It rises at a side lair, not on the school parked over the original one");
+
+    advance(run, Simulation::leviathan_return_ticks, stay);
+    require(bosses(run).size() == 1, "Leviathans come back one at a time");
+    run.step(stay);
+    risen = bosses(run);
+    require(risen.size() == 2 && run.leviathan_home(risen[0]->id).x != run.leviathan_home(risen[1]->id).x,
+            "A second Leviathan rises at the other side lair");
+    advance(run, Simulation::leviathan_return_ticks * 2, stay);
+    require(bosses(run).size() == 2, "The lair under the school stays empty");
+
+    // Leave the original lair: its Leviathan rises once the school is clear of it.
+    const PlayerInput leave{Vec2{lair.x, 900}};
+    unsigned waited = 0;
+    while (bosses(run).size() == 2 && waited < 60 * 60) {
+        run.step(leave);
+        ++waited;
+    }
+    risen = bosses(run);
+    require(risen.size() == Simulation::leviathan_limit && run.population() > 0, "The third lair fills once clear");
+    for (const auto& agent : run.world().agents) {
+        if (agent.player()) {
+            require(length_squared(agent.position - run.leviathan_home(risen.back()->id)) >=
+                    Simulation::leviathan_rise_clearance * Simulation::leviathan_rise_clearance,
+                    "No Leviathan rises within leviathan_rise_clearance of a school fish");
+        }
+    }
+    advance(run, Simulation::leviathan_return_ticks * 2, leave);
+    require(bosses(run).size() == Simulation::leviathan_limit, "Never more than leviathan_limit Leviathans");
+    invariants(run);
+
+    // Caller-built worlds may hold up to leviathan_limit Leviathans, each with its own lair.
+    std::vector<Agent> crowd{fish(1, {100, 100})};
+    for (AgentId id = 10; id < 10 + Simulation::leviathan_limit + 1; ++id) {
+        crowd.push_back(fish(id, {2000.0F * static_cast<float>(id - 9), 3800}, Species::leviathan));
+    }
+    bool rejected = false;
+    try {
+        Simulation too_many(World{{8000, 4000}, crowd});
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    crowd.pop_back();
+    Simulation three(World{{8000, 4000}, crowd});
+    require(rejected && three.leviathan_home(10).x == lair.x && three.leviathan_home(11).x == 2000 &&
+            three.leviathan_home(12).x == 6000, "World validation allows leviathan_limit Leviathans in separate lairs");
 }
 
 void long_running_world() {
@@ -1320,7 +1494,7 @@ constexpr std::array tests{
     Test{"player_movement", player_movement}, Test{"brute_force_neighbors", brute_force_neighbors},
     Test{"boids_forces", boids_forces_test}, Test{"schooling_tick", schooling_tick},
     Test{"foraging_tether", foraging_tether}, Test{"feeding_contention", feeding_contention},
-    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios},
+    Test{"food_regeneration", food_regeneration}, Test{"exact_ratios", exact_ratios}, Test{"long_shot_bites", long_shot_bites}, Test{"health_capacity", health_capacity},
     Test{"cooperative_combat", cooperative_combat}, Test{"swallow_contention", swallow_contention},
     Test{"wild_food_chain", wild_food_chain}, Test{"lethal_predation", lethal_predation},
     Test{"predator_targeting", predator_targeting}, Test{"wild_responses", wild_responses},
@@ -1339,7 +1513,8 @@ constexpr std::array tests{
     Test{"wild_wall_turns", wild_wall_turns},
     Test{"trait_effects", trait_effects}, Test{"ocean_zones", ocean_zones},
     Test{"wildlife_replenishment", wildlife_replenishment}, Test{"ocean_basin", ocean_basin}, Test{"school_follows_canyon", school_follows_canyon}, Test{"school_rests_on_wall", school_rests_on_wall}, Test{"hotspot_layout", hotspot_layout},
-    Test{"hotspot_patrol", hotspot_patrol}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"hotspot_patrol", hotspot_patrol}, Test{"leviathan_crowding", leviathan_crowding}, Test{"victory_and_continuation", victory_and_continuation},
+    Test{"leviathan_return", leviathan_return},
     Test{"ecology_resources", ecology_resources},
     Test{"long_running_world", long_running_world}, Test{"seeded_world", seeded_world},
     Test{"bite_geometry", bite_geometry},

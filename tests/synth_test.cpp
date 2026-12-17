@@ -41,6 +41,26 @@ int main() {
     feel.update(1.0F);
     ok &= feel.punch() == 0;
     if (!ok) std::cerr << "hit feel idle state wrong\n";
+    // A school bite that leaves the fish alive opens a health bar, which fades and then expires.
+    {
+        using namespace abyss;
+        Agent school{1, Species::player, {300, 200}, {}, species_parameters(Species::player).size};
+        Agent prey{9, Species::lanternfish, {318, 200}, {}, 15};
+        prey.wild_health = 100;
+        Simulation run(World{{900, 900}, {school, prey}});
+        run.step({Vec2{332, 200}});
+        HitFeel wounds;
+        wounds.observe(run, {school.body_size, false, AttackPhase::idle}, std::nullopt);
+        std::array<AgentFlash, 16> bars{};
+        const bool opened = run.last_bites().size() == 1 && wounds.active_wounds(bars) == 1 &&
+                            bars[0].id == 9 && bars[0].strength == 1;
+        wounds.update(HitFeel::wound_seconds - HitFeel::wound_fade_seconds * .5F);
+        const bool fading = wounds.active_wounds(bars) == 1 && bars[0].strength > .4F && bars[0].strength < .6F;
+        wounds.update(HitFeel::wound_fade_seconds);
+        const bool expired = wounds.active_wounds(bars) == 0;
+        if (!(opened && fading && expired)) std::cerr << "health bar timer wrong\n";
+        ok &= opened && fading && expired;
+    }
     if (ok) std::cout << "synth: all clips valid\n";
     return ok ? 0 : 1;
 }
