@@ -60,7 +60,7 @@ private:
     std::size_t next_ = 0;              ///< Next write index modulo array length.
     std::uint64_t last_kill_ = 0;       ///< Tick of the last lethal meal, gating streak windows.
     std::uint64_t last_charge_ = 0;     ///< Tick of the last emitted sprint-charge cue.
-    unsigned kill_streak_ = 0;          ///< Consecutive heavy kills within the streak window.
+    unsigned kill_streak_ = 0;          ///< Consecutive fish eaten within the 120-tick streak window.
     Impact impact_ = Impact::none;      ///< Pending frame-level impact awaiting consumption.
 };
 

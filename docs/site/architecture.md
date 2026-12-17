@@ -132,7 +132,8 @@ The headless `abyss_benchmark` tool compares the backends on fixed inputs. The c
 experiment (synthetic, evenly spread population, 8-vCPU Xeon E5-2660 v2 virtual machine, GCC 11.4, Release) and is
 historical. The Phase 7 re-measurement of 2026-12-06 on the same VM and compiler (see
 [docs/PERFORMANCE.md](https://github.com/wulukewu/abyss-evolution/blob/main/docs/PERFORMANCE.md), section
-"目前版本重測", Traditional Chinese) gives the current numbers: on the official world of about 5,800 fish, sequential
+"2026-12-06 重測", Traditional Chinese) gives the latest numbers, measured at commit `7ba78ae` before the
+long-shot and Leviathan changes: on the official world of about 5,800 fish, sequential
 Grid measured about 5.5x faster than Brute and Parallel with 8 workers about 15.8x faster than Brute (2.9x faster
 than Grid), as medians of tick time. In the synthetic 5,000-creature case the Phase 7 gains are smaller
 (Parallel 8 workers 5.9x over Brute, Grid 1.19x) because Brute itself became much cheaper. These are single-VM,
@@ -158,6 +159,6 @@ single-seed results and not a prediction of the game's frame rate.
 | Collision geometry | `include/abyss/geometry.hpp` | abyss::Pose, abyss::FishGeometry |
 | Combat, food and evolution | `src/combat.cpp`, `src/hunting.cpp`, `src/resources.cpp`, `src/evolution.cpp` | abyss::Attack, abyss::EvolutionEffects |
 | Thread pool | `src/thread_pool.hpp`, `src/thread_pool.cpp` | abyss::ThreadPool |
-| Desktop loop and menus | `src/main.cpp`, `src/ui.hpp`, `src/demo.hpp` | abyss::DemoRun |
+| Desktop loop and menus | `src/main.cpp`, `src/ui.hpp`, `src/pause_menu.hpp`, `src/settings.hpp`, `src/demo.hpp` | abyss::DemoRun, abyss::Settings |
 | Drawing and effects | `src/renderer.hpp`, `src/terrain.hpp`, `src/creature_art.hpp`, `src/postfx.hpp` | abyss::CreatureArt, abyss::CombatFeedback |
 | Audio | `src/audio.hpp` | abyss::GameAudio |

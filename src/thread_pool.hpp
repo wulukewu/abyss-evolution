@@ -19,9 +19,8 @@ namespace abyss {
  *
  * run() blocks until every participating worker finishes its slice; exceptions
  * inside task slices are captured and rethrown on the caller's thread, so the
- * caller's captured references stay valid through completion or failure. The
- * caller must serialize run() calls with the separate `caller_` mutex as the
- * Simulation does.
+ * caller's captured references stay valid through completion or failure.
+ * Concurrent run() calls are serialized internally by the separate `caller_` mutex.
  */
 class ThreadPool {
 public:

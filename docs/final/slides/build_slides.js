@@ -102,7 +102,7 @@ function titleSlide() {
 function goalSlide() {
   const slide = newSlide(2, "Project goal",
     "The player steers the whole school with the mouse, eats and breeds; each level makes every fish bigger and adds a fixed trait, without pausing the game. " +
-    "Size alone decides who eats whom. The run is won by diving to the abyss and eating the Leviathan. " +
+    "Size alone decides who eats whom; bites on a much bigger fish only rarely land. The run is won by diving to the abyss and eating the Leviathan. " +
     "Compared with the proposal, playtests replaced the single leader with whole-school control, and the goal became the Leviathan. " +
     "The engineering goal is many agents with three backends that agree.");
 
@@ -124,7 +124,7 @@ function goalSlide() {
   [
     [MINT, "\u2264 0.8\u00d7 your size: swallow"],
     [GOLD, "0.8\u00d7\u20131.6\u00d7: gang-bite"],
-    [EMBER, "\u2265 1.6\u00d7: danger (flee)"],
+    [EMBER, "\u2265 1.6\u00d7: danger, long shot"],
   ].forEach(([color, label], i) => {
     const y = 2.28 + i * 0.36;
     dot(slide, 6.43, y + 0.08, color);
@@ -258,7 +258,7 @@ function architectureSlide() {
     text(slide, "depends on", 4.72, y + 0.18, 0.8, 0.22, { fontSize: 11, color: BRIGHT_MUTED, align: "center" });
   };
   side(3.22, "abyss_benchmark", "(headless timing)");
-  side(4.22, "tests", "68 CTest tests");
+  side(4.22, "tests", "72 CTest tests");
 
   // Namespace list, tagged with the layer it lives in.
   panel(slide, 7.05, 1.0, 2.55, 4.22);
@@ -433,7 +433,7 @@ function resultSlide() {
   panel(slide, 6.35, 1.0, 3.25, 3.12);
   text(slide, "Correctness", 6.55, 1.12, 2.9, 0.3, { fontSize: 18, bold: true });
   const checks = [
-    "68 CTest tests",
+    "72 CTest tests",
     "Per-tick full-state equality: brute = grid = parallel",
     "Playthrough traces compared across glibc, musl, macOS arm64, Windows x64",
     "CI on Linux, macOS and Windows",
@@ -448,8 +448,8 @@ function resultSlide() {
     { text: "--demo-mode", options: { fontFace: MONO, fontSize: 11, color: MUTED } },
   ], 0.52, 4.76, 1.15, 0.46, { valign: "middle" });
   const keys = [
-    ["F2", "scenes", 0.96], ["1\u20136", "pick scene (in F2)", 1.82], ["F4", "switch backend", 1.52],
-    ["F5", "level up", 1.04], ["F6", "add fish", 1.04], ["F7", "next zone", 1.12],
+    ["F1", "all keys", 0.98], ["F2", "scenes", 0.96], ["F4", "backend", 1.04], ["F5", "level up", 1.04],
+    ["F8", "Frenzy", 0.96], ["F10", "fast-fwd", 1.08], ["F12", "boss 1 HP", 1.2],
   ];
   let x = 1.66;
   keys.forEach(([key, action, w]) => {

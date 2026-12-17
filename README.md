@@ -116,6 +116,8 @@ cd abyss-evolution
 make run        # build the desktop game (desktop-release preset), then play
 ```
 
+On Ubuntu, install the X11 and OpenGL development packages first (see [Ubuntu — desktop game](#building-from-source)).
+
 | Command | Does |
 |---|---|
 | `make` | Build the desktop game |
@@ -195,8 +197,8 @@ off the line or sprint away. Large predators can swallow several fish at once.
 
 ### The world and the goal
 
-The `20000 × 16000` ocean is a basin whose rock walls close in through the Twilight Zone; below the Midnight
-Zone a winding canyon leads to the Leviathan's abyss. Kelp hides the school but slows it, jellyfish stings
+The `20000 × 16000` ocean is a basin whose rock walls close in through the Twilight Zone; deep in the
+Midnight Zone a winding canyon leads to the Leviathan's abyss. Kelp hides the school but slows it, jellyfish stings
 paralyze, an angler's pink-violet lure is a trap, squid ink blocks the view and octopuses hide by thermal
 vents. Faint edge markers point to reefs, kelp forests and vents; from level 6 an arrow points to the
 Leviathan.
@@ -230,9 +232,9 @@ redirect its output:
 
 ## Demo mode
 
-Run `./abyss --demo-mode` (or `make demo`); the screen stays labeled **DEMO**. Press **F2** to open the scene
-picker and choose **1–6**: the opening, the Twilight swarm, about to level up, the Leviathan battle,
-extinction, or the status-effects showcase. The same scene with the same `--seed` rebuilds the same state.
+Run `./abyss --demo-mode` (or `make demo`); the screen is labeled **DEMO** (**F3** hides the label for clean
+footage). Press **F2** to open the scene picker and choose **1–6**: Opening, Twilight swarm, About to evolve,
+Leviathan battle, Extinction or Status effects. The same scene with the same `--seed` rebuilds the same state.
 
 | Key | Demo use |
 |:---:|---|
@@ -418,7 +420,7 @@ ctest --preset windows-release --output-on-failure
 
 | Group | Count | What it checks |
 |---|---:|---|
-| Simulation cases (`tests/simulation_test.cpp`) | 57 | Movement, Boids, combat, food chain, predators, Frenzy, evolution, basin, Leviathan and more |
+| Simulation cases (`tests/simulation_test.cpp`) | 58 | Movement, Boids, combat, food chain, predators, Frenzy, evolution, basin, Leviathan and more |
 | Same-platform replay | 1 | The same seed reproduces the same world |
 | Optimization (`tests/optimization_test.cpp`) | 4 | Grid correctness, backend equivalence, worker pool, mid-run backend switch |
 | Official playthroughs (`tests/playthrough.cpp`) | 2 | Two full routes to victory, each on all three backends, compared tick by tick with Brute |
@@ -493,7 +495,7 @@ Leviathan (#50), plus the demo backdoor keys and `make` shortcuts (#51). Open it
 
 - [ ] Windows 11 playtest (menus at 100% and 150% scaling, mouse steering, full screen, audio)
 - [ ] Intel Mac playtest of the universal2 build
-- [ ] Final course deliverables (slides, IEEE report, demo recording)
+- [ ] Final course deliverables: review the drafts in [`docs/final/`](docs/final/) (slides, IEEE report, demo script) and record the demo
 
 The authoritative, dated status is kept in [ROADMAP.md](docs/ROADMAP.md#目前狀態2026-12-06).
 

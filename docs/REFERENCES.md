@@ -17,7 +17,7 @@ Record every added library, borrowed source, font, image, sound and license here
 | [CMake／CTest](https://github.com/Kitware/CMake/blob/master/Copyright.txt)、[Ninja](https://github.com/ninja-build/ninja/blob/master/COPYING) | 建置與測試工具，分別為 BSD-3-Clause、Apache-2.0；不隨遊戲執行檔發行。 |
 | [actions/checkout v6.0.3](https://github.com/actions/checkout/tree/df4cb1c069e1874edd31b4311f1884172cec0e10) | CI 檢出原始碼；[MIT](https://github.com/actions/checkout/blob/df4cb1c069e1874edd31b4311f1884172cec0e10/LICENSE)。 |
 
-本階段未加入外部圖片、音效或字型檔，也未將 raylib 原始碼提交到本儲存庫。專案自有程式碼尚未選定授權。
+本階段未加入外部圖片、音效或字型檔，也未將 raylib 原始碼提交到本儲存庫。專案自有程式碼當時尚未選定授權（之後採用 MIT，見 `LICENSE`）。
 
 ## Phase 1 AI 協助
 
@@ -90,7 +90,7 @@ OpenCode 中的 AI 助手協助撰寫 C++ 基礎程式、CMake、CI 及建置文
 
 > "Dark Fog" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
 
-作者挑選音樂、音效並決定呈現方向。OpenCode 的 AI 助手協助實作輪廓、介面、美術、音訊與 Linux 驗證；所有生物輪廓由本專案程式生成，未使用外部角色圖片。
+作者挑選音樂、音效並決定呈現方向。OpenCode 的 AI 助手協助實作輪廓、介面、美術、音訊與 Linux 驗證；7C 當時所有生物輪廓由本專案程式生成，未使用外部角色圖片；2026-12-05 起改用 AI 生成的生物與場景圖，見下方「美術方向」節。
 
 ## Phase 7D 目標與展示
 
@@ -121,6 +121,11 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 - 狂熱殘影改為速度閘門：低於 250 u/s 不畫、250–340 u/s 平滑淡入、衝刺全程保留三層動態模糊；只動呈現層，不影響模擬決定性（PR #45，作者於 Mac 回報巡航速度殘影像多條魚排隊）。
 
 以上批次未新增任何第三方函式庫、字型、圖片或音效。Playthrough/novice 測試群的驗證在 Linux 容器以 headless-release 重跑通過（Debug 版容器內撞 CTest TIMEOUT 屬環境效能限制）。作者隨批次的部分 Mac 實機抽查與最終整體確認仍待完成。
+
+## 2026-12-09 之後的批次
+
+- macOS 下載包改為 universal2（`7b98b44`）、作者手動觸發的 draft release 工作流程（`9c202ac`，`.github/workflows/release.yml`）、狂熱殘影淡入（`997df5f`）、Doxygen 零警告與嚴格檢查（#46、`a2722e8`）、網站分享預覽（`058f8f8`）、展示後門鍵（`a57ef82`、#51）、長射咬擊與巨獸強化（#50）：均未新增第三方函式庫或素材。這些批次使用的 AI 工具未記錄在提交或 PR 中，**待作者補充**。
+- README 重整、網站首頁改版（依作業系統推薦下載、首頁 Boids 魚群動畫、捲動動畫）與文件過時內容稽核修正（2026-12-17 起的 README 與網站提交，以及其後的文件 PR）：由 Anthropic 的 Claude Code（Claude Opus）協助撰寫與驗證，稽核另派 Claude Sonnet 子代理比對原始碼；作者決定範圍並審查合併。網站以 GitHub 公開 REST API 讀取最新 release 的版本與檔案大小，沒有新增函式庫、字型或圖片。
 
 ## Documentation toolchain
 

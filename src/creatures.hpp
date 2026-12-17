@@ -18,7 +18,7 @@ inline constexpr Color school_light{175, 255, 114, 255};
 inline constexpr Color prey_light{116, 229, 171, 255};
 /// Warning yellow/gold around gang-bite targets.
 inline constexpr Color swarm_light{255, 213, 112, 255};
-/// Danger red reserved for untouchable predators and alerts.
+/// Danger red: creatures at 160% or more of the school's size (bites land only as rare long shots), and alerts.
 inline constexpr Color danger_light{255, 87, 107, 255};
 
 /**

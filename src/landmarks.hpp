@@ -14,8 +14,7 @@ namespace abyss {
  * @brief Draw coral, kelp or vent decorations for every hotspot near the camera view.
  *
  * Sites outside `view` (with margin) are skipped; glow intensity follows each
- * site's richness() so depleted reefs dim until they regrow. Twilight kelps add
- * a boundary ring marking fish concealment areas.
+ * site's richness() so depleted reefs dim until they regrow.
  *
  * @param world Snapshot providing hotspots to decorate.
  * @param view  Camera-space rectangle currently visible.
@@ -34,9 +33,9 @@ void draw_landmark_glow(const World& world, Rectangle view, float time);
 /**
  * @brief Pin an on-edge marker toward the nearest off-screen hotspot with its fill percentage.
  *
- * Only sites fully outside the current view compete; the closest to the school
- * centre is projected onto the viewport border, tinted by richness and labelled
- * "<name> <pct>%". Nothing renders while such a site exists inside view bounds.
+ * Sites whose centre lies inside the current view are skipped; the closest remaining
+ * site within 1350 units of the school centre is projected onto the viewport border,
+ * tinted by richness and labelled "<name> <pct>%". Nothing renders when no site is that close.
  *
  * @param font   Font bundle used for the label text.
  * @param world  Snapshot providing candidate hotspots.

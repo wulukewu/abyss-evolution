@@ -28,7 +28,7 @@ enum class SoundCue {
  * Construction with `enabled == false` (or a failing device) leaves ready_ as
  * false, making every call a cheap no-op. Update crossfades between three zone
  * ambient tracks and a boss-battle track with hysteresis around the Leviathan,
- * while meal() is rate-limited so rapid feeding does not machine-gun pops.
+ * while each cue has a minimum repeat gap so rapid feeding does not machine-gun pops.
  */
 class GameAudio {
 public:
@@ -45,7 +45,7 @@ public:
     GameAudio& operator=(const GameAudio&) = delete;
 
     /**
-     * @brief Fire one effect immediately, honouring mute state and meal cooldown.
+     * @brief Fire one effect immediately, honouring mute state and the cue's repeat gap.
      * @param cue Which loaded effect clip to trigger.
      */
     void play(SoundCue cue);

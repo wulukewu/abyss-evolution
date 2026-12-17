@@ -467,7 +467,7 @@ void draw_pause_menu(const UiFont& font, const Simulation& run, const PauseState
     DrawLineEx({content_x, 92}, {content_x + content_width, 92}, 1, Fade(muted, .28F));
     if (state.tab == PauseTab::overview) {
         std::array<char, 96> goal{};  // TextFormat's rotating buffers would be reused by the panel's own text
-        if (run.won()) std::snprintf(goal.data(), goal.size(), "Leviathan defeated. Explore freely, or restart for a new run.");
+        if (run.won()) std::snprintf(goal.data(), goal.size(), "Leviathan defeated. More rise in time; explore, or restart.");
         else if (run.level() < Simulation::max_level) {
             std::snprintf(goal.data(), goal.size(), "Eat to reach level %u, then find the Leviathan below.", Simulation::max_level);
         } else std::snprintf(goal.data(), goal.size(), "Find the Leviathan in the Midnight Zone and defeat it together.");

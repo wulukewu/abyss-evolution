@@ -5,7 +5,7 @@
 ```sh
 docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "$PWD:/repo" -w /repo/docs/final/slides abyss-docs:noble bash -c \
-  'node build_slides.js && soffice --headless --convert-to pdf abyss-evolution-slides.pptx'
+  'node build_slides.js && soffice -env:UserInstallation=file:///tmp/lo --headless --convert-to pdf abyss-evolution-slides.pptx'
 ```
 
 The images in `img/` are crops of 1480x900 Linux captures of the current game (`leviathan.png`, `sunlight.png`, `twilight-swarm.png`); the raw captures are not committed. `crop_images.py <capture directory>` reproduces the crops, which remove the top HUD together with the developer panel and the clipped bottom banner, and bake in the title shade and frame corners. All diagrams, including the bar chart and its 60 Hz budget line, are native, editable shapes.

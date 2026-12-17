@@ -20,7 +20,7 @@ leaves early once you do what it describes.
 ## Goal
 
 The ocean is a continuous `20000 × 16000` basin: open water spans the whole width at the surface, the rock walls
-close in through the Twilight Zone, and below the Midnight Zone a winding canyon leads down to the Leviathan's
+close in through the Twilight Zone, and deep in the Midnight Zone a winding canyon leads down to the Leviathan's
 abyss. Dive from the Sunlight Zone through the Twilight Zone, follow the canyon to the bottom, and defeat the
 **Leviathan** together with your school. If you point at a spot behind the rock, the school follows the open
 water toward it and slides along walls instead of pressing on them. When it glows, roars and
@@ -29,6 +29,11 @@ shakes the screen, sprint out of its lunge path; when a lunge misses, it is open
 Winning shows a two-column card: the result and buttons on the left, and your school with its numbers
 (size, level, body size, kills, losses, peak school, time and traits gained) on the right. Press
 **Continue** or **Enter** to keep exploring. The run ends only when the whole school is gone.
+
+The Leviathan is a long fight. Your bites on it are long shots, and only eight of them can land in one tick,
+so before the final level a school barely scratches it, and a bigger school buys survivors rather than speed. After your victory the abyss
+slowly refills: a minute later a new Leviathan rises at one of three lairs along the abyss floor, then another
+every minute (and a minute after each one you eat), up to three at once, never right next to your school.
 
 ## Settings
 
@@ -51,12 +56,12 @@ only override the current run.
 | Hold **left click** or **Space** | Sprint. Once stamina runs out, release both and press again to sprint. |
 | Hold **right click**, or toggle with **Tab** | Spread out. A wider school finds more food but draws the attention of hunting packs. |
 | **Esc** or the pause button (top left) | Pause or resume. The pause menu shows the run (school, stats, traits, food chain, next goal) and the settings; **Tab** switches page. |
-| **R** | Restart after extinction. |
+| **R** | Restart: at once after extinction; from the pause menu and the victory card after a confirmation. |
 | **M** | Mute or unmute music and sound effects (kept across restarts). |
 | **Q** | Quit. During a run (playing, paused or after victory) it asks first: **Q** or **Enter** leaves, **Esc** goes back. |
 | Window close button | Quit at once. |
 | **F** | Switch between full screen and a window (also in the main menu and the pause settings). |
-| **H** / **F3** | Show collision geometry / toggle developer information. |
+| **H** / **F3** | Show collision geometry / toggle developer information (in demo mode **F3** hides the demo overlay instead). |
 
 The window can be resized, and **F**, the main menu or the pause settings switch to full screen. The game renders at the native
 pixel resolution of the framebuffer and widens or narrows the view of the ocean to match the aspect ratio.
@@ -69,11 +74,13 @@ Size decides what your school can eat. Each creature is marked relative to the s
 <div class="ae-legend">
   <div class="ae-mint"><strong>Swallow</strong><span>80% of your size or smaller. Prey flees; swim through it. Pale green, no ring.</span></div>
   <div class="ae-gold"><strong>Gang up</strong><span>Between 80% and 160%. Bite it together; sprint bites deal triple damage. Yellow ring.</span></div>
-  <div class="ae-ember"><strong>Flee</strong><span>160% or larger. Your school cannot hurt it. Red ring.</span></div>
+  <div class="ae-ember"><strong>Flee</strong><span>160% or larger. It can eat your fish, and your bites rarely land: about 4% per bite at 160%, 1% at 300%. A bite that lands wakes a resting predator. Red ring.</span></div>
 </div>
 \endhtmlonly
 
 - Golden plankton is food for everyone: swim through it.
+- A thin health bar appears over a creature your school is biting and fades a few seconds later. While a
+  Leviathan is on screen, its bar sits under the status row.
 - A predator that is chasing you pulses red. Dangerous fish approaching from off screen show an arrow at the
   edge of the view.
 - Before a lunge, a predator shrinks and brightens, and a red dashed line shows where it will strike. Move off
@@ -154,6 +161,7 @@ From level 6, an arrow with the distance points toward the Leviathan whenever it
 | `--no-audio` | Do not open an audio device. |
 | `--no-hints` | Turn off the first-run hints. |
 | `--hints` | Show the hints even in demo mode, where they are hidden by default. |
+| `--vector-art` | Draw the traced flat-colour art instead of the textured images (a fallback for slow machines). |
 | `--demo-mode` | Enable the presentation shortcuts below. |
 | `--help` | Print all options. |
 | `--font-license` | Print the embedded font license and exit. |
@@ -162,17 +170,39 @@ Restarting a run keeps the backend, worker count and seed.
 
 ## Demo mode
 
-Run `./abyss --demo-mode` (on Windows: `.\abyss.exe --demo-mode`). The screen stays labeled **DEMO** and these
-keys become available. They do nothing in a normal run.
+Demo mode is for presentations and quick testing. Start it with `./abyss --demo-mode` (Windows:
+`.\abyss.exe --demo-mode`), or `make demo` on macOS and Linux. The screen is labeled **DEMO** (**F3** can hide it), the
+first-run hints stay off unless you add `--hints`, and the keys below become available. None of them do
+anything in a normal run.
+
+### Scenes and presentation
+
+These keys work anywhere in demo mode, including the menus.
 
 | Key | Effect |
 |---|---|
-| **F2** | Open the scene picker. Click a scene or press **1**–**6**: opening, Twilight swarm, about to level up, Leviathan battle, extinction, status effects. **F2** or **Esc** closes it. |
-| **F4** | Cycle the backend Brute, Grid, Parallel live. An overlay shows the backend, worker count, total fish, average and latest tick time, and FPS. |
+| **F2** | Open the scene picker. Click a scene or press a number from **1** to **6**: Opening, Twilight swarm, About to evolve, Leviathan battle, Extinction, Status effects. **F2** or **Esc** closes it. |
+| **F3** | Hide or show the whole demo overlay (the DEMO bar and the developer panel) for clean footage. Every demo key keeps working while it is hidden. Outside demo mode, **F3** toggles the developer information instead. |
+| **F4** | Cycle the backend live: Grid, Parallel, Brute. The overlay shows the backend, worker count, total fish, average and latest tick time, and FPS. |
+
+### Shortcuts during play
+
+These keys work while a run is in progress (not in a menu or after extinction).
+
+| Key | Effect |
+|---|---|
+| **F1** | Show or hide a panel that lists every demo key. |
 | **F5** | Fill the growth bar: the school levels up at once and the food chain banner shows. |
-| **F6** | Add up to five fish (up to the current school capacity). |
+| **F6** | Add up to five fish, up to the current school capacity (30 at level 1, 10 more per level). |
 | **F7** | Jump to the next zone: Sunlight, Twilight, Midnight, then back to Sunlight. |
+| **F8** | Start Frenzy now, as if the school had just eaten 15 meals in a row; an active Frenzy is topped back up. |
+| **F9** | Refill sprint stamina. |
+| **F10** | Fast-forward: run the simulation at 1×, 2× or 4× speed. The DEMO bar shows the rate above 1×. |
+| **F12** | Leave a living Leviathan at 1 HP, so the school's next bite on it wins the game. |
+
+On a Mac keyboard hold **fn** with the F keys, or turn on *Use F1, F2, etc. keys as standard function keys*
+in the keyboard settings. **F11** is not used because macOS reserves it for Show Desktop.
 
 The same scene with the same `--seed` always rebuilds the same starting state. Timing in the overlay restarts
-after every switch or scene load. Desktop FPS and tick times are for presentation only; measurements use the
-headless `abyss_benchmark` tool.
+after every backend switch or scene load. Desktop FPS and tick times are for presentation only; measurements
+use the headless `abyss_benchmark` tool.

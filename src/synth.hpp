@@ -85,7 +85,7 @@ struct Sweep {
 
 }  // namespace detail
 
-/// The school lands a bite on something big: 110 ms, 150->60 Hz thump plus a bright 3 ms-attack crunch.
+/// The school lands a bite on something big: 110 ms, 150->60 Hz thump plus a bright 2 ms-attack crunch.
 /// @return The clip, peak-normalized, at sample_rate.
 inline Clip team_bite() {
     detail::Noise noise{0x1234567U};
