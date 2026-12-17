@@ -20,7 +20,7 @@ leaves early once you do what it describes.
 ## Goal
 
 The ocean is a continuous `20000 × 16000` basin: open water spans the whole width at the surface, the rock walls
-close in through the Twilight Zone, and below the Midnight Zone a winding canyon leads down to the Leviathan's
+close in through the Twilight Zone, and deep in the Midnight Zone a winding canyon leads down to the Leviathan's
 abyss. Dive from the Sunlight Zone through the Twilight Zone, follow the canyon to the bottom, and defeat the
 **Leviathan** together with your school. If you point at a spot behind the rock, the school follows the open
 water toward it and slides along walls instead of pressing on them. When it glows, roars and

@@ -52,7 +52,7 @@ Abyss: Evolution {#mainpage}
     <article class="ae-feature ae-reveal ae-ember" style="--d: 3">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 18c5-8 15-10 24-4-4 1-6 3-7 6-6 1-12 1-17-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 18l2 3 2-3 2 3 2-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="22" cy="15" r="1.3" fill="currentColor"/></svg>
       <h3>Face the Leviathan</h3>
-      <p>Follow the canyon below the Midnight Zone. Sprint out of its lunges, counterattack when it misses, and wear it down together.</p>
+      <p>Follow the canyon down through the Midnight Zone. Sprint out of its lunges, counterattack when it misses, and wear it down together.</p>
     </article>
   </div>
 </section>

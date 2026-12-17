@@ -197,8 +197,8 @@ off the line or sprint away. Large predators can swallow several fish at once.
 
 ### The world and the goal
 
-The `20000 × 16000` ocean is a basin whose rock walls close in through the Twilight Zone; below the Midnight
-Zone a winding canyon leads to the Leviathan's abyss. Kelp hides the school but slows it, jellyfish stings
+The `20000 × 16000` ocean is a basin whose rock walls close in through the Twilight Zone; deep in the
+Midnight Zone a winding canyon leads to the Leviathan's abyss. Kelp hides the school but slows it, jellyfish stings
 paralyze, an angler's pink-violet lure is a trap, squid ink blocks the view and octopuses hide by thermal
 vents. Faint edge markers point to reefs, kelp forests and vents; from level 6 an arrow points to the
 Leviathan.
