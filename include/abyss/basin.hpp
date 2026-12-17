@@ -66,7 +66,7 @@ struct BasinSpan {
  *
  * Returns `to` when it lies in the rock (the caller confines it, so the school gathers along the
  * wall) or when the straight path stays in open water; otherwise a waypoint midway between
- * the walls up to 900 units nearer the target's depth (at least 600 when the depths are close),
+ * the walls one depth gap nearer the target's depth, at most 900 units (exactly 600 when the gap is under 300),
  * so a school led toward a point behind the rock follows the canyon instead of pressing on it.
  *
  * @param world World whose basin is used; without a basin `to` is returned unchanged.

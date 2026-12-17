@@ -237,7 +237,7 @@ struct UiLayout {
  * @brief Compute the click targets appropriate for the visible menu.
  * @param menu       Screen being displayed.
  * @param simulation Live run (currently unused by every layout).
- * @return Layout holding zero to five positioned buttons.
+ * @return Layout holding zero to six positioned buttons.
  */
 [[nodiscard]] UiLayout layout(Menu menu, const Simulation& simulation);
 /**

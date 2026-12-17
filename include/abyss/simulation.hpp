@@ -139,11 +139,12 @@ struct SpeciesParameters {
  * @brief Chance that one school fish's bite on a danger-sized fish actually lands.
  *
  * Every touching school fish rolls once per tick. The chance is 4% at exactly
- * 160% and falls with the square of the size ratio (about 2.7% at 200%, 1.1% at
+ * 160% and falls with the square of the size ratio (about 2.6% at 200%, 1.1% at
  * 300%, 0.4% at 500%), so a big school can wear a red-ring fish down while its
  * lunges cost many fish. A landed bite deals normal swarm damage. Long shots on
- * the Leviathan also share its leviathan_bite_slots, so before the final level it
- * loses well under 1% of its health a minute: visible, never worth it.
+ * the Leviathan also share its leviathan_bite_slots, so before the final level a
+ * head-on charge takes only about 5% (level 5) to 10% (level 6) of its health a
+ * minute while costing roughly 90 fish a minute: visible, never worth it.
  *
  * @param attacker_size Body size of the biting school fish.
  * @param victim_size   Body size of the fish being bitten.
@@ -558,7 +559,7 @@ public:
     static constexpr unsigned sprint_restart = 36;
     /// Ticks within which another meal keeps the feeding combo alive.
     static constexpr unsigned combo_window = 120;
-    /// Feeding combo depth that triggers Frenzy on the next meal.
+    /// Combo depth at which the meal that reaches it starts Frenzy.
     static constexpr unsigned frenzy_threshold = 15;
     /// Frenzy duration in ticks granted when the mode first engages (about 5 s).
     static constexpr unsigned frenzy_duration = 300;
