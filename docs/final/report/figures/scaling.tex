@@ -1,9 +1,10 @@
 % Worker scaling relative to the sequential grid.
-% Values: column speedup_vs_grid of docs/evidence/phase-7-perf/summary.csv, cell size 128.
+% Values: column speedup_vs_grid of docs/evidence/phase-7-perf/summary.csv (VM), cell size 128;
+% laptop line: docs/evidence/final-m4/summary.csv (Apple M4 Pro, commit 88ba47a).
 \begin{tikzpicture}
 \begin{axis}[
   width=\columnwidth, height=50mm,
-  xlabel={worker threads}, ylabel={speedup over sequential grid (V1)},
+  xlabel={worker threads}, ylabel={speedup over Grid},
   xmode=log, log basis x=2, xtick={1,2,4,8}, xticklabels={1,2,4,8},
   xmin=0.9, xmax=9, ymin=0, ymax=6, ytick={0,1,2,3,4,5,6},
   ymajorgrids, grid style={abedge!45}, axis line style={abslate}, tick style={abslate},
@@ -11,14 +12,16 @@
   legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west, draw=abedge},
   legend cell align=left]
   \addplot[abink, thick, mark=*] coordinates {(1,0.85182) (2,1.51949) (4,2.18237) (8,2.86103)};
-  \addlegendentry{standard world (5{,}958)}
+  \addlegendentry{standard world, VM}
+  \addplot[abamber!70!abink, thick, mark=diamond*, mark size=2.6pt] coordinates {(1,0.98044) (2,1.69706) (4,2.97153) (8,4.38642)};
+  \addlegendentry{standard world, laptop}
   \addplot[abteal, thick, densely dashed, mark=square*, mark options={solid}]
     coordinates {(1,0.96497) (2,1.75007) (4,3.45392) (8,4.94701)};
-  \addlegendentry{uniform, 5{,}000}
+  \addlegendentry{uniform 5{,}000, VM}
   \addplot[absea, thick, mark=triangle*] coordinates {(1,0.98107) (2,1.81331) (4,3.21482) (8,4.39395)};
-  \addlegendentry{clustered, 2{,}000}
+  \addlegendentry{clustered 2{,}000, VM}
   \addplot[abamber, thick, densely dotted, mark=o, mark options={solid}]
     coordinates {(1,0.71778) (2,1.14854) (4,1.43651) (8,1.53720)};
-  \addlegendentry{uniform, 500}
+  \addlegendentry{uniform 500, VM}
 \end{axis}
 \end{tikzpicture}

@@ -21,6 +21,6 @@
   \node[member, text width=38mm] (g)  at (-2.05,-4.35) {two \texttt{SpatialGrid}\\agents, food};
   \node[member, text width=38mm] (p)  at (2.05,-4.35)  {\texttt{unique\_ptr<ThreadPool>}\\and per-worker scratch};
 
-  \draw[dep] (app.south) -- node[lbl, pos=0.45] {input, commands} (app.south |- lib.north);
+  \draw[dep] (app.south) -- node[lbl, pos=0.45] {\texttt{PlayerInput} in, \texttt{const World\&} out} (app.south |- lib.north);
   \draw[dep] (tools.south) -- node[lbl, pos=0.45] {public API} (tools.south |- lib.north);
 \end{tikzpicture}

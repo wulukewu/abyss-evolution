@@ -9,9 +9,9 @@
   brace/.style={decorate, decoration={brace, amplitude=3pt}, abslate, semithick},
   side/.style={rotate=90, font=\scriptsize, anchor=south, inner sep=1pt, text=abslate}]
   \node[s] (in) {\textbf{1. Input} (skip if the game is over):\\timers, stamina, spread, cursor routed through open water};
-  \node[s, below=3mm of in] (ix) {\textbf{2. Index} the committed state: rebuild agent and food grids\\(brute force: copy $x$/$y$ arrays); list school indices};
+  \node[s, below=3mm of in] (ix) {\textbf{2. Index} the committed state: rebuild agent and food grids\\(Brute force: copy $x$/$y$ arrays); list school indices};
   \node[s, below=3mm of ix] (pl) {\textbf{3. Plan}: ink cover, scrap slots, pack hunts, formation slots};
-  \node[par, below=3mm of pl] (mv) {\textbf{4. Steering and movement}, one \texttt{move\_agent} per creature\\reads current state; writes only \texttt{next[i]}, \texttt{claim[i]}\\\emph{parallel back end: contiguous slices on the thread pool}};
+  \node[par, below=3mm of pl] (mv) {\textbf{4. Steering and movement}, one \texttt{move\_agent} per creature\\reads current state; writes only \texttt{next[i]}, \texttt{claim[i]}\\\emph{Parallel: contiguous slices on the thread pool}};
   \node[bar, below=3mm of mv] (sy) {\textbf{Barrier}: \texttt{ThreadPool::run} returns when all slices finish};
   \node[cen, below=3mm of sy] (cb) {\textbf{5. Combat}: bites in attacker-ID order, kills, stings, scraps};
   \node[cen, below=3mm of cb] (sf) {\textbf{6. Species effects and food}: ink, inflation, food contention};
