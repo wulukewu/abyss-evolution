@@ -38,8 +38,8 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
       macOS playtests, music and art choices).
 - [ ] Complete the AI-assistance entries in `docs/REFERENCES.md` for 7E, 7G, the 2026-12-06
       performance re-measurement and this report, and remove its stale "no license yet" line.
-- [ ] Section VIII says no user study was run and cites only scripted playthroughs. Confirm this, or
-      add a sentence about your own playtests (including whether you played the final build).
+- [x] Section VIII says no user study was run. The owner confirmed on 2026-12-18 a complete playthrough
+      of the final build on macOS, and Section VIII now says so.
 - [ ] Confirm the author name and affiliation, and that the repository link (reference [5], handle
       differs from the name) is acceptable and reachable by the grader.
 - [ ] Verify every number against its source.

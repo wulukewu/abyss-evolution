@@ -349,9 +349,9 @@ These results come from one shared virtual machine (other containers running, no
 
 \section{Discussion and Limitations}
 
-Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density and weakness under clustering, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs.
+Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density and weakness under clustering, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs and the author's full playthrough of the final build on macOS.
 
-Unmeasured future work includes parallel read-only contact detection with a sequential commit, a structure-of-arrays layout, and choosing the cell size, or skipping the grid, from population and clustering.
+Unmeasured future work includes parallel read-only contact detection with a sequential commit, a structure-of-arrays layout, and choosing the cell size from population and clustering.
 
 % OWNER: verify course AI policy and edit this section in your own words
 \section{AI Assistance and Author Contributions}
