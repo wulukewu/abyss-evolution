@@ -22,7 +22,10 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - Rules and design: the code under `src/` and `include/abyss/`, `docs/PHASE_7.md`.
 - Performance (Tables V-VI, Fig. 4): `docs/evidence/phase-7-perf/summary.csv`; the sequential-stage
   times and candidate counts come from the profile rows of `trials.csv` beside it.
-- Test results and cross-toolchain traces on the final code commit `0ab91af` (#51): the full-tier "Build and test" CI run 50003412236.
+- Test results and cross-toolchain traces on the final code commit `88ba47a` (#55): the full-tier "Build and test" CI run 50108538123
+  (70 core tests in each platform job plus the two playthrough tests in their own jobs). Commits after `0ab91af`
+  changed only terrain drawing, comments and one pause-menu string.
+- Demo video: reference [6] (`https://youtu.be/a-lwO4fRcQg`). The API documentation is reached through the repository, reference [5].
 - Sanitizers: the manual runs recorded in `docs/PHASE_7.md` (7E and 7F). Not rerun on the final commit.
 - `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of Linux/Xvfb captures of demo-mode
   scenes (twilight swarm, Leviathan); the full captures are not in the repository.

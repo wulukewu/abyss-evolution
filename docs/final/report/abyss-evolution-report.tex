@@ -55,7 +55,7 @@ The game rules, creature behavior, spatial search, parallel scheduling, and inte
 \item an evaluation of correctness and tick time, including workloads where the optimizations do not help.
 \end{itemize}
 
-The submitted proposal is the baseline of this work. Section~\ref{sec:design} states where the implementation departs from it.
+The submitted proposal is the baseline of this work. Section~\ref{sec:design} states where the implementation departs from it. The source code with its API documentation~\cite{repo} and a demo video~\cite{video} are online.
 
 \section{Game Design and Changes from the Proposal}
 \label{sec:design}
@@ -265,7 +265,7 @@ Lunge evasion & 1 \\
 \end{tabular}
 \end{table}
 
-For the final code commit (\code{0ab91af}), the continuous-integration run passed all 72 tests on Linux, macOS arm64, and Windows x64. It also required identical per-tick digest traces of both full games, using the grid back end, from four toolchains: Linux with glibc, Linux with musl, macOS arm64, and Windows x64 with MSVC.
+For the final code commit (\code{88ba47a}), the continuous-integration run passed all 72 tests on Linux, macOS arm64, and Windows x64. It also required identical per-tick digest traces of both full games, using the grid back end, from four toolchains: Linux with glibc, Linux with musl, macOS arm64, and Windows x64 with MSVC.
 
 Sanitizers were run manually, before the basin and canyon were added: AddressSanitizer with UndefinedBehaviorSanitizer on the suite as it stood after the species-behavior phase (54 of 54 tests passed), and ThreadSanitizer on the four optimization tests after the later difficulty tuning. The large comparisons were cut to fixed prefixes of 1{,}200 and 120 ticks, respectively. These runs are not part of continuous integration and were not repeated on the final commit. They cover only executed paths and do not prove the absence of data races.
 
@@ -345,13 +345,13 @@ Uniform (5,000) & 46,920 & 39,427 & \textbf{7,970} & 10,181 \\
 
 The cell size was varied for V1 on uniform loads. At 1{,}000 agents, cells of 64, 128, and 256 units took 1{,}199, 1{,}649, and 2{,}401\,$\mu$s; at 100 agents all three lay between 47 and 57\,$\mu$s over unequal tick windows, so no ranking is drawn there. The desktop default is 128, and the standard world itself was not swept.
 
-These results come from one shared virtual machine with other containers running, without core pinning (about 0.4\% CPU steal), with one seed and no hardware counters. They are not macOS or bare-metal figures and say nothing about frame rate, which was not measured for this version.
+These results come from one shared virtual machine (other containers running, no core pinning, about 0.4\% CPU steal), one seed, and no hardware counters. They are not macOS or bare-metal figures, and frame rate was not measured for this version.
 
 \section{Discussion and Limitations}
 
-Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density, its weakness when creatures cluster, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs.
+Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density and weakness under clustering, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs.
 
-Possible future work includes parallelizing the read-only contact detection while keeping the commit sequential and evaluating a structure-of-arrays layout; neither has been measured. Adaptive cell-size selection, or skipping the grid according to population and clustering, has not been implemented.
+Unmeasured future work includes parallel read-only contact detection with a sequential commit, a structure-of-arrays layout, and choosing the cell size, or skipping the grid, from population and clustering.
 
 % OWNER: verify course AI policy and edit this section in your own words
 \section{AI Assistance and Author Contributions}
@@ -362,7 +362,7 @@ The author proposed the project and wrote the proposal, raised the design proble
 
 The game embeds the Inter typeface (SIL OFL 1.1) and CC0 1.0 music and sound effects, except one track that requires attribution~\cite{darkfog}; other effects are synthesized. raylib is under the zlib/libpng license and the project source under the MIT license.
 
-\begin{thebibliography}{5}
+\begin{thebibliography}{6}
 \bibitem{reynolds}
 C.~W. Reynolds, ``Flocks, herds, and schools: A distributed behavioral model,'' in \emph{Proc. SIGGRAPH}, 1987, pp. 25--34, doi: 10.1145/37401.37406.
 
@@ -377,6 +377,9 @@ K.~MacLeod, ``Dark Fog,'' incompetech.com. [Online]. Available: \url{https://inc
 
 \bibitem{repo}
 C.-C. Wu, ``Abyss: Evolution,'' source repository. [Online]. Available: \url{https://github.com/wulukewu/abyss-evolution}. Accessed: Dec. 2026.
+
+\bibitem{video}
+C.-C. Wu, ``Abyss: Evolution,'' demo video. [Online]. Available: \url{https://youtu.be/a-lwO4fRcQg}. Accessed: Dec. 2026.
 \end{thebibliography}
 
 \end{document}
