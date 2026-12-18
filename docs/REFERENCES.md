@@ -127,6 +127,7 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 - macOS 下載包改為 universal2（`7b98b44`）、作者手動觸發的 draft release 工作流程（`9c202ac`，`.github/workflows/release.yml`）、狂熱殘影淡入（`997df5f`）、Doxygen 零警告與嚴格檢查（#46、`a2722e8`）、網站分享預覽（`058f8f8`）、展示後門鍵（`a57ef82`、#51）、長射咬擊與巨獸強化（#50）：均未新增第三方函式庫或素材。這些批次使用的 AI 工具未記錄在提交或 PR 中，**待作者補充**。
 - 展示後門鍵（#49、`a57ef82`）與 F3 隱藏展示疊層（#51）：由 Anthropic 的 Claude Code（Claude Opus）協助實作與驗證；依課程 L11 要求設定後門鍵加速測試，由作者審查合併。
 - 期末交付（2026-12-18）：簡報、IEEE 報告的修訂與 Fig. 1 由 Claude Code（Claude Opus）協助。報告依 L11 補上示範影片與 Doxygen 連結、改以最終提交 `88ba47a` 的 CI 結果為準；Fig. 1 是 Claude Code 在作者 Mac 上執行 `88ba47a` 的 desktop release（展示模式，疊層以 F3 隱藏）後擷取裁切。簡報封面與三區插圖由 Claude Code 以 Pillow 腳本把遊戲既有貼圖（`assets/art/textures/`）合成，不是遊戲截圖，也沒有新增外部素材。課程 AI 規範（L1 課綱）由作者核對；報告第 IX 節的揭露文字由作者定稿。
+- 報告擴寫到 8 頁（2026-12-19）：由 Claude Code（Claude Opus）依 L11 p.9 逐項補齊並擴寫：新增流程圖（依簡報第 3 頁重畫）、物種表、前端與後門鍵小節、執行緒池程式碼節錄、各階段耗時表（取自 `docs/evidence/phase-7-perf/trials.csv` 的診斷列）與結論；圖表改用提案圖的配色。Fig. 4 是作者自己在錄製示範時的遊戲截圖。內容都對照程式碼與量測檔查證，由作者審閱。
 - README 重整、網站首頁改版（依作業系統推薦下載、首頁 Boids 魚群動畫、捲動動畫）與文件過時內容稽核修正（2026-12-17 起的 README 與網站提交，以及其後的文件 PR）：由 Anthropic 的 Claude Code（Claude Opus）協助撰寫與驗證，稽核另派 Claude Sonnet 子代理比對原始碼；作者決定範圍並審查合併。網站以 GitHub 公開 REST API 讀取最新 release 的版本與檔案大小，沒有新增函式庫、字型或圖片。
 
 ## Documentation toolchain
