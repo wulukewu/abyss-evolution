@@ -373,7 +373,7 @@ The three back ends are compared within one executable, but replay traces are al
 \section{Evaluation}
 \label{sec:eval}
 
-The project video, a recording of the final game being played, is at \url{https://youtu.be/a-lwO4fRcQg}~\cite{video}. The experiments below do not depend on it: correctness is checked by automated tests in continuous integration, and performance by the headless benchmark.
+The project video, \url{https://youtu.be/a-lwO4fRcQg}~\cite{video}, is a two-minute captioned recording on the author's Mac in demonstration mode. It shows feeding and Frenzy in the Sunlight zone, a barracuda pack and a dodged lunge in the Twilight zone, and the Leviathan fight, ended with F12 and a victory screen. It then switches the back end live with F4 in a world of about 5{,}600 creatures; the overlay reads about 2.3--2.5\,ms per tick for the grid, 7.8\,ms for brute force, and 0.8\,ms for eight workers. These in-game readings are not controlled measurements. The experiments below rely instead on automated tests in continuous integration and on the headless benchmark.
 
 \subsection{Correctness}
 
@@ -412,7 +412,7 @@ and one setting, here V2 on the standard world, by
 \begin{center}\scriptsize\code{./abyss\_benchmark parallel normal 0 8 128 30 180 5 42}\end{center}
 whose arguments are back end, distribution, agents, workers, cell size, warm-up ticks, timed ticks, trials, and seed.
 
-The synthetic workloads use a $2400\times1800$ world with one school fish, the remaining agents from one shoal species, and 235 food slots; agents and food follow the same distribution. \emph{Uniform} covers the world except a 20-unit margin, \emph{clustered} uses four $220\times220$ blocks, and \emph{dense} one $45\times45$ block. Warm-up/timed ticks are 20/90 for 25--100 agents, 5/16 for uniform and clustered 500--2{,}000, 5/10 for uniform 5{,}000, and 3/12 for dense 500--1{,}000. The standard world and its thinned variants use 30/180.
+The synthetic workloads use a $2400\times1800$ world with one school fish, the remaining agents from one shoal species, and 235 food slots; agents and food follow the same distribution. \emph{Uniform} covers the world except a 20-unit margin, \emph{clustered} uses four $220\times220$ blocks, and \emph{dense} one $45\times45$ block. The standard world and its thinned variants use 30 warm-up and 180 timed ticks; the shorter windows of the synthetic loads are listed in \code{run\_suite.py}.
 
 Table~\ref{tab:official} shows the standard game world (5{,}958 agents at the start and 5{,}805 at the end). The grid alone reduced the mean tick from 46.10 to 8.33\,ms. In an instrumented trial it examined about 99.6\% fewer threat and neighbor candidates. Eight workers reached 2.91\,ms (P95 4.0\,ms; the five trial means ranged from 2.79 to 3.47\,ms), well within the 16.7\,ms available per tick at 60\,Hz, although a frame must also be drawn in that time. A single worker was slower than V1, consistent with the cost of handing the batch to another thread and waiting for it.
 

@@ -47,7 +47,11 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - Test results and cross-toolchain traces on the final code commit `88ba47a` (#55): the full-tier "Build and test" CI run 50108538123
   (70 core tests in each platform job plus the two playthrough tests in their own jobs). Commits after `0ab91af`
   changed only terrain drawing, comments and one pause-menu string.
-- Demo video: reference [6] (`https://youtu.be/a-lwO4fRcQg`). The Doxygen API documentation link is in Section III, as L11 requires.
+- Demo video: reference [6] (`https://youtu.be/a-lwO4fRcQg`); the description in Section VII comes from the
+  uploaded file `~/Movies/abyss-demo/out/abyss-evolution-demo.mp4` (127.5 s, its `.srt` captions) and
+  frames at 0:52, 1:11-1:14 and 1:20-1:44, whose overlay reads grid 2.31-2.52 ms, brute 7.84 ms and
+  parallel/8 0.79 ms per tick (mean). These are in-game readings on the author's Mac, not benchmark data.
+- The Doxygen API documentation link is in Section I and Section III-E, as L11 requires.
 - Sanitizers: the manual runs recorded in `docs/PHASE_7.md` (7E and 7F). Not rerun on the final commit.
 - `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of macOS captures of the final build
   (88ba47a, desktop release, `--demo-mode --no-audio --seed=73`, overlay hidden with F3), taken on
