@@ -41,8 +41,8 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
       performance re-measurement and this report, and remove its stale "no license yet" line.
 - [x] Section VIII says no user study was run. The owner confirmed on 2026-12-18 a complete playthrough
       of the final build on macOS, and Section VIII now says so.
-- [ ] Confirm the author name and affiliation, and that the repository link (reference [5], handle
-      differs from the name) is acceptable and reachable by the grader.
+- [x] Confirm the author name and affiliation, and that the repository link (reference [5], handle
+      differs from the name) is acceptable and reachable by the grader (owner confirmed 2026-12-18).
 - [ ] Verify every number against its source.
 - [ ] Read Sections V and VI until you can explain the grid rebuild and query, the thread pool, double
       buffering and central resolution without notes (Q&A).
