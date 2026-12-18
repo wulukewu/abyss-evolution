@@ -12,8 +12,20 @@
 \usepackage{flushend}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,shapes.geometric,calc,fit}
 \pgfplotsset{compat=1.18}
+
+% Figure palette, sampled from the proposal's diagrams.
+\definecolor{abink}{HTML}{0E3145}
+\definecolor{abteal}{HTML}{18786C}
+\definecolor{absea}{HTML}{3C849C}
+\definecolor{abslate}{HTML}{486078}
+\definecolor{abamber}{HTML}{B7791F}
+\definecolor{abfillsea}{HTML}{EDF5F7}
+\definecolor{abfillteal}{HTML}{E3F1EC}
+\definecolor{abfillamber}{HTML}{FBF1DF}
+\definecolor{abfilllav}{HTML}{F1EFF7}
+\definecolor{abedge}{HTML}{9FB4C0}
 
 \newcommand{\code}[1]{\texttt{#1}}
 \lstset{language=C++, basicstyle=\ttfamily\scriptsize, keywordstyle=\bfseries,
@@ -55,7 +67,14 @@ The game rules, creature behavior, spatial search, parallel scheduling, and inte
 \item an evaluation of correctness and tick time, including workloads where the optimizations do not help.
 \end{itemize}
 
-The submitted proposal is the baseline of this work. Section~\ref{sec:design} states where the implementation departs from it. The source code with its API documentation~\cite{repo} and a demo video~\cite{video} are online.
+The submitted proposal is the baseline of this work. The project is available online:
+\begin{itemize}\raggedright
+\item source code~\cite{repo}: \url{https://github.com/wulukewu/abyss-evolution}
+\item Doxygen documentation: \url{https://wulukewu.github.io/abyss-evolution/}
+\item demonstration video~\cite{video}: \url{https://youtu.be/a-lwO4fRcQg}
+\end{itemize}
+
+The rest of the paper is organized as follows. Section~\ref{sec:design} describes the game as built and where it departs from the proposal. Section~\ref{sec:arch} gives the program flowchart, the namespaces, classes, and key functions, the desktop front end, and the demonstration keys. Sections~\ref{sec:model}--\ref{sec:parallel} explain the simulation model, the spatial grid, and the parallel, deterministic tick. Section~\ref{sec:eval} reports experiments on correctness and performance, and Section~\ref{sec:conclusion} concludes.
 
 \section{Game Design and Changes from the Proposal}
 \label{sec:design}
@@ -67,7 +86,38 @@ The mouse steers the whole school, which starts with three fish. Left click or S
 
 One ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$, defines the food chain. If $\rho \le 0.8$ the victim is swallowed in one bite; if $\rho \ge 1.6$ it is a danger on which a school fish lands only rare long shots, $0.04\,(1.6/\rho)^2$ per bite; in between, several fish can wear it down by repeated bites. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Burst trait). The Leviathan has size 110 and 12{,}000 hit points; at most eight school bites land on it per tick, and below level 7 only as long shots. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run; play may continue while new ones rise every 60\,s, up to three. Losing every fish ends it.
 
-The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time, and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Fig.~\ref{fig:screens} shows two scenes.
+The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time (Table~\ref{tab:species}), and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Each zone also holds four feeding hotspots, such as coral reefs, around which plankton gathers. Fig.~\ref{fig:screens} shows two scenes.
+
+\begin{table}[t]
+\caption{Creatures of the Ocean}
+\label{tab:species}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}l l r r >{\raggedright\arraybackslash}p{0.38\columnwidth}@{}}
+\toprule
+Species & Zone & Size & Speed & Role and special behavior \\
+\midrule
+Your school    & --        & 14  & 214 & Player; grows to 82 by level 7 \\
+Sunlight shoal & Sunlight  & 9   & 102 & Prey; schools as a shoal \\
+Shrimp         & Sunlight  & 4   & 56  & Prey; swarms, picks up scraps \\
+Puffer         & Sunlight  & 15  & 62  & Prey; inflates when bitten \\
+Shallow hunter & Sunlight  & 23  & 135 & Hunter; packs, lunges \\
+Lanternfish    & Twilight  & 20  & 110 & Prey; schools as a shoal \\
+Jellyfish      & Twilight  & 30  & 39  & Drifts; stings and paralyzes \\
+Squid          & Twilight  & 34  & 96  & Pouncer; inks when fleeing \\
+Barracuda      & Twilight  & 42  & 149 & Hunter; packs, lunges \\
+Angler         & Midnight  & 49  & 129 & Ambusher; lure draws prey \\
+Gulper eel     & Midnight  & 61  & 141 & Hunter; lunges \\
+Deep octopus   & Midnight  & 65  & 148 & Ambusher; camouflage at sites \\
+Leviathan      & Midnight  & 110 & 91  & Boss; 12{,}000 HP, guards lair \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Size is the reference body size and speed the cruise speed, both in world units (per second), from \code{species\_table} in \code{src/ocean.cpp}.}
+\end{table}
 
 \begin{figure*}[t]
 \centering
@@ -124,6 +174,20 @@ Worker-local events, resolved after a barrier & No worker events; main thread re
 \end{table}
 
 \section{System Architecture}
+\label{sec:arch}
+
+\subsection{Program Flowchart}
+
+Fig.~\ref{fig:flow} is the flowchart of one frame of the desktop game. The loop first decides which screen is shown: menus such as the title, guide, pause, victory, and game-over screens are drawn without advancing the simulation. During play, elapsed frame time is banked in an accumulator, and each banked $1/60$\,s runs one call of \code{Simulation::step}, at most eight per frame. Inside a step, the selected back end decides whether the grids are rebuilt and whether movement runs on worker threads; everything after the barrier runs on the main thread in one fixed order. After each step the loop turns the step's events into sound cues and checks whether the run has been won or lost; after the last step of the frame it moves the camera and draws. Section~\ref{sec:model} details the stages of a step (Fig.~\ref{fig:tick}).
+
+\begin{figure*}[t]
+\centering
+\input{figures/flowchart}
+\caption{Flowchart of one frame. Diamonds are decisions in \code{src/main.cpp} and \code{Simulation::step}; the teal box runs on worker threads in the parallel back end, and amber boxes run on the main thread in a fixed order.}
+\label{fig:flow}
+\end{figure*}
+
+\subsection{Modules, Namespaces, and Classes}
 
 The build separates a static library from everything that presents or measures it (Fig.~\ref{fig:arch}). The library \code{abyss\_core} links only the thread library and its game logic reads no clock; optional per-phase timing is a side output that never feeds back into the state. This lets tests and benchmarks run without graphics. The desktop game \code{abyss} fetches a pinned raylib 5.5 and is built only on request. It runs V1, the sequential grid, by default; \code{-{}-backend=parallel -{}-workers=N} selects the threaded version (V2).
 
@@ -134,10 +198,10 @@ The build separates a static library from everything that presents or measures i
 \label{fig:arch}
 \end{figure}
 
-Ownership is by value and RAII. The application owns one \code{Simulation}, which is movable but not copyable and owns the world, the next-state buffer, two grids, the thread pool, per-worker scratch memory, and the random generator. The application sends a \code{PlayerInput} (target, sprint, spread), then reads a \code{const World\&} and the lists of bites, meals, and deaths of the last tick. The renderer and audio never modify simulation state; the one exception is a demonstration-mode class that is declared a friend in order to set up scenes. The code uses the namespace \code{abyss}, with \code{abyss::portable\_math} for reproducible trigonometry, \code{abyss::synth} for synthesized sound effects, and \code{abyss::ui\_palette} for interface colors. Table~\ref{tab:types} lists the central types and functions; the first four entries are members of \code{Simulation}.
+Ownership is by value and RAII. The application owns one \code{Simulation}, which is movable but not copyable and owns the world, the next-state buffer, two grids, the thread pool, per-worker scratch memory, and the random generator. The application sends a \code{PlayerInput} (target, sprint, spread), then reads a \code{const World\&} and the lists of bites, meals, and deaths of the last tick. The renderer and audio never modify simulation state; the one exception is a demonstration-mode class that is declared a friend in order to set up scenes. The code uses the namespace \code{abyss}, with \code{abyss::portable\_math} for reproducible trigonometry, \code{abyss::synth} for synthesized sound effects, and \code{abyss::ui\_palette} for interface colors. Table~\ref{tab:types} lists the central types and key functions; the first four entries are members of \code{Simulation}, and the last five belong to the desktop game.
 
 \begin{table}[t]
-\caption{Central Types and Functions of the Core}
+\caption{Central Classes and Key Functions}
 \label{tab:types}
 \centering
 \footnotesize
@@ -156,13 +220,65 @@ Name & Responsibility \\
 \code{ThreadPool::run} & Fork/join over contiguous slices \\
 \code{find\_neighbors}, \code{boids\_forces} & Exact neighbor filter and flocking terms \\
 \code{food\_relation} & Swallow, gang-bite, or danger \\
+\midrule
+\code{FrameRenderer::draw} & One frame from a \code{const} snapshot \\
+\code{PostFx} & Glow layer, bloom, depth grading \\
+\code{CreatureArt}, \code{CreatureRig} & Textured meshes; swim and jaw poses \\
+\code{GameAudio} & Music by zone and boss; effect cues \\
+\code{DemoRun} & Demonstration scenes and backdoor keys \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The proposal's developer overlay (F3 or \code{-{}-dev-info}, on by default in demonstration mode) reports the back end, worker count, number of agents, frame rate, and the average and latest tick time. The other proposed deliverables are a reproducible benchmark (\code{abyss\_benchmark}, driven by \code{benchmarks/run\_suite.py}) and Doxygen documentation of the public headers, which continuous integration publishes at \url{https://wulukewu.github.io/abyss-evolution/}.
+\subsection{Desktop Front End}
+
+The desktop target turns the committed state into a frame and never writes it back. \code{FrameRenderer} draws the world twice per frame: once in ordinary colors and once into an additive light layer that holds only emissive things, namely the player's school, bioluminescence, food, and danger. \code{PostFx} blooms only the light layer, grades the color layer toward the palette of the school's current depth, adds caustics near the surface, and darkens the edges; the interface is drawn afterwards and is never graded. Creatures are textured triangle meshes cut from AI-generated images (Section~\ref{sec:ai}). \code{CreatureRig} deforms them every frame with a traveling body wave, flapping fins, a hinged jaw, and squash and stretch during a lunge. The pose depends only on the creature record and the time, so presentation cannot change the simulation. Rock walls, the seafloor, lighting, and particles are drawn in code.
+
+\code{GameAudio} streams four music tracks, one for each zone and one for the Leviathan fight, chosen from the depth of the school's center and its distance to the Leviathan, and plays cues for bites, meals, births, level-ups, Frenzy, lunges, and losses; some cues are CC0 recordings and the rest are synthesized at start-up by \code{abyss::synth}. The font, textures, music, and effects are embedded in the executable. Volumes, brightness, and toggles are kept in a small key--value settings file. Fig.~\ref{fig:hud} shows the interface during play.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/shot-hud.jpg}
+\caption{A frame from the author's demonstration recording on macOS. Top: school size and breeding bar, level and growth bar, stamina, and depth zone; below them the meal-chain multiplier. Right: the developer overlay (back end, workers, agents, frame rate, tick time). Bottom: the demonstration key bar.}
+\label{fig:hud}
+\end{figure}
+
+\subsection{Demonstration Mode and Backdoor Keys}
+
+As the course requires, the game has backdoor keys that shorten a demonstration (Table~\ref{tab:keys}). They are active only when the game is started with \code{-{}-demo-mode}, so normal play cannot reach them, and every key that changes the run calls \code{DemoRun}, the friend class mentioned above. F2 opens a scene picker whose six presets (opening, Twilight swarm, about to evolve, Leviathan battle, extinction, and status effects) build a fresh, seeded run at the moment of interest; the scenes of Fig.~\ref{fig:screens} were staged this way.
+
+\begin{table}[t]
+\caption{Backdoor Keys in Demonstration Mode}
+\label{tab:keys}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.78\columnwidth}@{}}
+\toprule
+Key & Effect \\
+\midrule
+F1 & Show or hide the list of all keys \\
+F2, 1--6 & Open the scene picker; choose a preset scene \\
+F3 & Hide the demonstration overlay for clean footage \\
+F4 & Cycle the back end: brute force, grid, parallel \\
+F5 & Fill the growth bar and level up at once \\
+F6 & Add up to five fish to the school \\
+F7 & Move the school to the next depth zone \\
+F8, F9 & Start Frenzy; refill stamina \\
+F10 & Fast-forward at 1, 2, or 4 times speed \\
+F12 & Leave the Leviathan one bite from defeat \\
+H, F, M & Show hit boxes; full screen; mute (any mode) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Developer Tools, Documentation, and Releases}
+
+The proposal's developer overlay (on by default in demonstration mode; otherwise F3 or \code{-{}-dev-info}) reports the back end, worker count, number of agents, frame rate, and the average and latest tick time. The other proposed deliverables are a reproducible benchmark (\code{abyss\_benchmark}, driven by \code{benchmarks/run\_suite.py}) and Doxygen documentation of the public headers, which continuous integration publishes at \url{https://wulukewu.github.io/abyss-evolution/}. A release workflow builds and smoke-tests downloadable packages for Windows x64 (\code{abyss.exe}), macOS (a universal binary for Apple silicon and Intel), and Linux x86\_64; release \code{v2026.12.17}, built from the final commit, is attached to the repository~\cite{repo}.
 
 \section{Simulation Model}
+\label{sec:model}
 
 \subsection{State and Time}
 
@@ -220,7 +336,23 @@ Combat reuses the grid built before movement. For attacking school fish, the que
 
 \code{ThreadPool} creates 1--64 \code{std::thread} workers once and reuses them; if no count is given, the number of hardware threads limited to the range 1--8 is used. A batch is published under a mutex by storing the task, setting the number of unfinished slices, incrementing a generation counter, and notifying a condition variable. A worker wakes when the counter differs from the last value it saw. With $N$ items and $W$ participating workers, worker $w$ takes the contiguous range of length $\lfloor N/W \rfloor$, plus one if $w < N \bmod W$. The caller blocks on a second condition variable until the last slice ends, and the first exception thrown by a worker is rethrown on the caller. Partitioning is static; there is no work stealing.
 
-During movement the committed agents, grids, and hunt orders are read-only. \code{move\_agent} is a \code{const} member function that returns the new record of creature $i$; a worker writes it to \code{next[i]}, may write a claim on a food scrap to \code{claim[i]}, and otherwise uses only its own scratch memory. Writes are therefore disjoint, and the mutex handoff at the barrier orders them before the main thread reads them. No random numbers are drawn in workers: idle drift is computed from the ID and tick. Every decision sees the same snapshot, independent of scheduling.
+During movement the committed agents, grids, and hunt orders are read-only. \code{move\_agent} is a \code{const} member function that returns the new record of creature $i$; a worker writes it to \code{next[i]}, may write a claim on a food scrap to \code{claim[i]}, and otherwise uses only its own scratch memory. Writes are therefore disjoint, and the mutex handoff at the barrier orders them before the main thread reads them. No random numbers are drawn in workers: idle drift is computed from the ID and tick. Every decision sees the same snapshot, independent of scheduling. Listing~\ref{lst:pool} shows the two halves of this contract: the slice a worker computes, and the movement stage that hands \code{move\_agent} to the pool.
+
+\begin{lstlisting}[caption={Slicing in \code{ThreadPool::work} and stage 4 of \code{Simulation::step} (abridged).}, label={lst:pool}]
+// worker w of active_ takes one contiguous slice
+const auto base  = count_ / active_;
+const auto extra = count_ % active_;
+const auto begin = worker * base + std::min(worker, extra);
+const auto end   = begin + base + (worker < extra);
+task_(worker, begin, end);         // run outside the lock
+
+// stage 4: returns when every slice is done
+pool_->run(world_.agents.size(),
+  [&](std::size_t w, std::size_t begin, std::size_t end) {
+    for (auto i = begin; i < end; ++i)  // disjoint writes
+      next_agents_[i] = move_agent(world_.agents[i], ...);
+  });
+\end{lstlisting}
 
 \subsection{Central Resolution}
 
@@ -239,6 +371,9 @@ Worker-local event buffers, as proposed, would need a deterministic merge before
 The three back ends are compared within one executable, but replay traces are also compared across platforms. This required three measures. First, fused multiply-add contraction is disabled (\code{-ffp-contract=off}, or \code{/fp:precise} with MSVC); contraction changes rounding, and enabling it reproduced two playthrough failures first seen on macOS. Second, sine, cosine, and arctangent are evaluated by fixed-order polynomials in \code{portable\_math}, because library results can differ between platforms. Third, one \code{std::mt19937} generator is used for all in-run randomness, on the main thread, and the project's own code converts its output to floating-point and bounded integer samples. The resulting agreement is evidence for the tested toolchains only, not a claim of bitwise determinism on every platform.
 
 \section{Evaluation}
+\label{sec:eval}
+
+The project video, a recording of the final game being played, is at \url{https://youtu.be/a-lwO4fRcQg}~\cite{video}. The experiments below do not depend on it: correctness is checked by automated tests in continuous integration, and performance by the headless benchmark.
 
 \subsection{Correctness}
 
@@ -312,7 +447,32 @@ V2, 8 workers  &  2.91 &  4.0 & 15.83 & 2.86 & 0.36 \\
 \label{fig:scaling}
 \end{figure}
 
-In the standard game world, scaling is well below linear (Fig.~\ref{fig:scaling}), with an efficiency of 0.36 at eight workers. Some large synthetic loads scale better: uniform 5{,}000 and clustered 2{,}000 keep efficiencies of 0.86 and 0.80 at four workers, falling to 0.62 and 0.55 at eight. The sequential stages are one limit. In the instrumented V2 trial with eight workers, whose mean tick of 5.5\,ms was slowed by the timers, indexing, combat, food, and population updates took about 0.9\,ms, or 16\%. The measurements do not separate this from dispatch cost, load imbalance, memory contention, or interference on the shared machine.
+In the standard game world, scaling is well below linear (Fig.~\ref{fig:scaling}), with an efficiency of 0.36 at eight workers. Some large synthetic loads scale better: uniform 5{,}000 and clustered 2{,}000 keep efficiencies of 0.86 and 0.80 at four workers, falling to 0.62 and 0.55 at eight. The sequential stages are one limit. Each configuration also ran one instrumented trial, excluded from the timings above, that times every stage (Table~\ref{tab:stages}); the timers themselves slow the tick. Steering and movement dominate both sequential back ends, and the grid cut that stage from 47.2 to 8.8\,ms. With eight workers it took 4.5\,ms of wall time, while indexing, combat, food, and population updates still took about 0.9\,ms, or 16\% of the tick. Summed over the workers, \code{move\_agent} used 11.4\,ms of processor time against 8.8\,ms on one thread. The measurements do not separate this growth into dispatch cost, load imbalance, memory contention, or interference on the shared machine.
+
+\begin{table}[t]
+\caption{Stage Times per Tick in the Instrumented Trials (ms)}
+\label{tab:stages}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Stage & V0 & V1 & V2, 8 \\
+\midrule
+Index (grids or position copy) & 0.04 & 0.38 & 0.45 \\
+Steering and movement (stage 4) & 47.23 & 8.77 & 4.48 \\
+Combat & 0.45 & 0.27 & 0.29 \\
+Food & 0.05 & 0.05 & 0.05 \\
+Population & 0.08 & 0.07 & 0.08 \\
+Not attributed to a stage & 0.71 & 0.65 & 0.12 \\
+\midrule
+Mean tick & 48.55 & 10.18 & 5.47 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize Standard game world, commit \code{7ba78ae}, sixth (diagnostic) trial of each setting. For V2, stage 4 is the wall time from dispatch to the barrier.}
+\end{table}
 
 Table~\ref{tab:synthetic} shows where the optimizations stop paying. With about 100 agents, eight workers were 1.7--3.6 times slower than the sequential grid, which itself saved little or nothing over brute force. When the standard ecology was thinned to 25, 50, or 100 agents in the large world, the grid was 2.3--3.4 times slower than brute force, consistent with the fixed cost of rebuilding 19{,}625 cells. In clustered layouts and the dense 100-agent case, V1 was also slower than V0; in the clustered layouts, eight workers beat V0 only from 500 agents upward. The population at which the grid starts to win in the standard world was not measured.
 
@@ -347,7 +507,10 @@ The cell size was varied for V1 on uniform loads. At 1{,}000 agents, cells of 64
 
 These results come from one shared virtual machine (other containers running, no core pinning, about 0.4\% CPU steal), one seed, and no hardware counters. They are not macOS or bare-metal figures, and frame rate was not measured for this version.
 
-\section{Discussion and Limitations}
+\section{Conclusions and Future Work}
+\label{sec:conclusion}
+
+Abyss: Evolution delivers the proposed game and engine: a playable school-versus-ocean game on three desktop platforms, built on a simulation core whose exhaustive, grid, and threaded back ends commit the same state on every tick. In the standard world of about 5{,}900 agents the grid made a tick 5.5 times faster than exhaustive search and eight workers a further 2.9 times, while small or clustered populations showed where each optimization costs more than it saves.
 
 Keeping an exhaustive oracle and demanding exact equality was the most useful decision: it turned both optimizations into changes that either match bit for bit or fail a test. The same requirement shaped the design, through sorted candidates, a fixed resolution order, and project-owned math and sampling, each of which costs some speed or effort. The main limits are the sequential resolution stage, the grid's fixed cost at low density and weakness under clustering, and the subsystems that still loop without it. No user study was run; playability evidence comes from scripted playthroughs and the author's full playthrough of the final build on macOS.
 
@@ -355,6 +518,7 @@ Unmeasured future work includes parallel read-only contact detection with a sequ
 
 % OWNER: verify course AI policy and edit this section in your own words
 \section{AI Assistance and Author Contributions}
+\label{sec:ai}
 
 The author proposed the project and wrote the proposal, raised the design problems found in play, made the design and acceptance decisions, playtested builds on macOS, and chose the music, sound effects, and art direction. AI coding assistants used through OpenCode (including Claude), working under the author's direction, implemented most of the code, tests, build and integration scripts, and documentation, including the grid, thread pool, and benchmark. ChatGPT assisted with reviews and generated the creature and prop illustrations used in the game; Gemini produced concept images that are not shipped. The application icon was also AI-assisted. An AI assistant prepared the draft of this report. Phase-by-phase records are kept in \code{docs/REFERENCES.md} of the repository~\cite{repo}.
 

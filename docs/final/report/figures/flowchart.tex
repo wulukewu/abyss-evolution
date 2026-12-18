@@ -1,0 +1,88 @@
+% Flowchart of one frame of the desktop game (Fig. 2).
+% Sources: the frame loop in src/main.cpp and Simulation::step in src/simulation.cpp.
+\begin{tikzpicture}[
+  x=0.955mm, y=1mm, font=\scriptsize, color=abink,
+  proc/.style={draw=abedge, fill=abfillsea, rounded corners=2pt, align=center,
+               inner sep=2.2pt, minimum height=6.5mm, text=abink},
+  work/.style={proc, draw=abteal, fill=abfillteal, very thick},
+  central/.style={proc, draw=abamber, fill=abfillamber, very thick},
+  ask/.style={diamond, draw=abslate, fill=white, aspect=2.1, inner sep=0.6pt,
+              align=center, font=\scriptsize\bfseries, text=abink},
+  term/.style={circle, draw=abslate, fill=white, inner sep=1pt, font=\scriptsize\bfseries},
+  a/.style={-{Latex[length=1.5mm]}, abslate, semithick},
+  lab/.style={font=\tiny, text=abslate, inner sep=1pt},
+  note/.style={font=\tiny, text=abslate, align=center}]
+
+  % Row 1: frame loop and indexing
+  \node[term] (A) at (0,0) {A};
+  \node[ask] (play) at (17,0) {Playing?};
+  \node[ask] (due) at (45,0) {Tick due?};
+  \node[proc, text width=19mm] (input) at (71,0) {Read input:\\cursor, sprint, spread};
+  \node[ask] (grid) at (97,0) {Use grid?};
+  \node[proc, text width=21mm] (build) at (124,5.2) {Yes: rebuild agent\\and food grids};
+  \node[proc, text width=21mm] (copy) at (124,-5.2) {No: copy positions\\for a full scan};
+  \node[proc, text width=19mm] (plan) at (152,0) {Plan hunts, ink,\\formation slots};
+  \node[ask] (par) at (174,-17) {Parallel?};
+
+  \node[proc, text width=17mm] (menu) at (17,12) {No: draw the menu};
+  \node[proc, text width=17mm] (draw) at (45,12) {No: draw the frame};
+  \node[note] at (17,-8.3) {title, guide, pause,\\victory, game over};
+  \node[note] at (45,-8.3) {$\ge 1/60$\,s banked,\\at most 8 per frame};
+
+  \draw[a] (A) -- (play);
+  \draw[a] (play) -- node[lab, above] {yes} (due);
+  \draw[a] (due) -- node[lab, above] {yes} (input);
+  \draw[a] (input) -- (grid);
+  \draw[a] (play) -- (menu);
+  \draw[a] (due) -- (draw);
+  \draw[a] (grid.east) -- ++(3,0) |- (build.west);
+  \draw[a] (grid.east) -- ++(3,0) |- (copy.west);
+  \draw[a] (build.east) -- ++(2.5,0) |- (plan.west);
+  \draw[a] (copy.east) -- ++(2.5,0) |- (plan.west);
+  \draw[a] (plan.east) -| (par.north);
+
+  % Row 2: movement, barrier, central resolution
+  \node[work, text width=24mm] (workers) at (143,-13) {Yes: $N$ workers run\\\texttt{move\_agent} on slices};
+  \node[proc, text width=24mm] (loop) at (143,-23.5) {No: one loop runs\\\texttt{move\_agent}};
+  \draw[abteal, line width=1.4pt] (125.5,-10) -- (125.5,-26.5);
+  \node[lab, text=abteal, rotate=90] at (123.3,-17.5) {barrier};
+  \node[central, text width=27mm] (eat) at (103,-17.5) {Who eats whom? Contact\\and size ratio, in\\attacker-ID order};
+  \node[proc, text width=20mm] (food) at (75,-17.5) {Ink, inflation, food;\\remove the dead};
+  \node[ask] (breed) at (50,-17.5) {Breed?};
+  \node[proc, text width=16mm] (born) at (24,-17.5) {Yes: add one\\newborn};
+
+  \draw[a] (par.west) ++(0,0) -- ++(-3,0) |- (workers.east);
+  \draw[a] (par.west) ++(0,0) -- ++(-3,0) |- (loop.east);
+  \draw[a] (workers.west) -- (125.5,-13);
+  \draw[a] (loop.west) -- (125.5,-23.5);
+  \draw[a] (125.5,-17.5) -- (eat.east);
+  \draw[a] (eat) -- (food);
+  \draw[a] (food) -- (breed);
+  \draw[a] (breed) -- (born);
+
+  % Row 3: commit and end of run
+  \node[central, text width=20mm] (swap) at (24,-34) {Swap the buffers,\\replenish wildlife};
+  \node[ask] (level) at (52,-34) {Level up?};
+  \node[proc, text width=19mm] (grow) at (79,-34) {Yes: grow, apply\\the fixed trait};
+  \node[ask] (over) at (106,-34) {Run over?};
+  \node[proc, text width=21mm] (end) at (134,-34) {Yes: victory or\\game-over screen};
+  \node[term] (A2) at (106,-46) {A};
+  \node[note, anchor=west] at (109,-46) {next tick or next frame};
+
+  \draw[a] (born) -- (swap);
+  \draw[a] (breed.south) -- node[lab, right, pos=.3] {no} ++(0,-5.5) -| ([xshift=6mm]swap.north);
+  \draw[a] (swap) -- (level);
+  \draw[a] (level) -- (grow);
+  \draw[a] (grow) -- (over);
+  \draw[a] (level.south) -- node[lab, left, pos=.4] {no} ++(0,-4.5) -| ([xshift=-4mm]over.south west);
+  \draw[a] (over) -- (end);
+  \draw[a] (over.south) -- node[lab, right, pos=.45] {no} (A2.north);
+
+  % Legend
+  \draw[abslate, fill=white] (149.5,-41.5) -- (152,-40.3) -- (154.5,-41.5) -- (152,-42.7) -- cycle;
+  \node[lab, anchor=west] at (155.5,-41.5) {decision (\texttt{if})};
+  \node[draw=abteal, fill=abfillteal, very thick, minimum width=4mm, minimum height=2.6mm, inner sep=0pt] at (152,-45.5) {};
+  \node[lab, anchor=west] at (155.5,-45.5) {worker threads};
+  \node[draw=abamber, fill=abfillamber, very thick, minimum width=4mm, minimum height=2.6mm, inner sep=0pt] at (152,-49.5) {};
+  \node[lab, anchor=west] at (155.5,-49.5) {main thread, fixed order};
+\end{tikzpicture}

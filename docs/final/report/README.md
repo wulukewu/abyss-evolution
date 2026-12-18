@@ -1,8 +1,22 @@
 # Final report (IEEE)
 
 `abyss-evolution-report.tex` (IEEEtran conference, two columns) and the built
-`abyss-evolution-report.pdf`. Current length: **6 pages** (US letter).
-Course requirement: 4-8 pages.
+`abyss-evolution-report.pdf`. Current length: **8 pages** (US letter, the same paper size as the
+submitted proposal). Course requirement: 6-8 pages (L11 p.9, which replaces the 4-8 pages of the L1
+syllabus). Page 8 is full, so any addition pushes the references onto a ninth page.
+
+## Course requirements (L11 p.9) and where they are
+
+| Requirement | Where |
+|---|---|
+| Abstract, Introduction | Abstract, Section I |
+| Flowchart | Section III-A, Fig. 2 |
+| Namespace, class, key functions | Section III-B, Fig. 3, Table IV; Listings 1-2 |
+| Experiments with a YouTube link | Section VII (link in its first paragraph and in Section I) |
+| GitHub link | Section I list and reference [5] |
+| Doxygen link | Section I list and Section III-E |
+| .exe folder (optional) | Section III-E: release `v2026.12.17` packages |
+| Backdoor keys (L11 p.7) | Section III-D, Table V |
 
 ## Build
 
@@ -20,8 +34,16 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 ## Sources of the facts
 
 - Rules and design: the code under `src/` and `include/abyss/`, `docs/PHASE_7.md`.
-- Performance (Tables V-VI, Fig. 4): `docs/evidence/phase-7-perf/summary.csv`; the sequential-stage
-  times and candidate counts come from the profile rows of `trials.csv` beside it.
+- Performance (Tables VII-IX, Fig. 6): `docs/evidence/phase-7-perf/summary.csv`; the stage times of
+  Table VIII and the candidate counts come from the profile (sixth, diagnostic) rows of `trials.csv`
+  beside it, divided by the 180 timed ticks. For V2 the stage-4 time is the `dispatch_ns` column.
+- Species (Table I): `species_table` in `src/ocean.cpp`; behaviors from `src/steering.cpp`,
+  `src/combat.cpp` and `src/hunting.cpp`.
+- Flowchart (Fig. 2): the frame loop in `src/main.cpp` and `Simulation::step` in `src/simulation.cpp`.
+- Front end and backdoor keys (Section III-C/D, Table V): `src/main.cpp`, `src/demo.hpp`,
+  `src/postfx.hpp`, `src/creature_rig.hpp`, `src/audio.cpp`, `cmake/EmbedAssets.cmake`.
+- Releases: `.github/workflows/release.yml`; tag `v2026.12.17` points at `88ba47a`.
+- Figure colors follow the proposal's diagrams (palette defined in the preamble).
 - Test results and cross-toolchain traces on the final code commit `88ba47a` (#55): the full-tier "Build and test" CI run 50108538123
   (70 core tests in each platform job plus the two playthrough tests in their own jobs). Commits after `0ab91af`
   changed only terrain drawing, comments and one pause-menu string.
@@ -30,6 +52,9 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of macOS captures of the final build
   (88ba47a, desktop release, `--demo-mode --no-audio --seed=73`, overlay hidden with F3), taken on
   2026-12-18 in the Twilight swarm and Leviathan battle scenes; the full captures are not in the repository.
+- `figures/shot-hud.jpg` (Fig. 4) is the author's own in-game screenshot `screenshot007.png` from the
+  demonstration recording session on macOS (2026-12-18 01:03, Opening scene, level 1), scaled to
+  1512x982. The original is kept outside the repository.
 
 ## OWNER checklist before submission
 
