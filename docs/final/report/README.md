@@ -25,10 +25,11 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - Test results and cross-toolchain traces on the final code commit `88ba47a` (#55): the full-tier "Build and test" CI run 50108538123
   (70 core tests in each platform job plus the two playthrough tests in their own jobs). Commits after `0ab91af`
   changed only terrain drawing, comments and one pause-menu string.
-- Demo video: reference [6] (`https://youtu.be/a-lwO4fRcQg`). The API documentation is reached through the repository, reference [5].
+- Demo video: reference [6] (`https://youtu.be/a-lwO4fRcQg`). The Doxygen API documentation link is in Section III, as L11 requires.
 - Sanitizers: the manual runs recorded in `docs/PHASE_7.md` (7E and 7F). Not rerun on the final commit.
-- `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of Linux/Xvfb captures of demo-mode
-  scenes (twilight swarm, Leviathan); the full captures are not in the repository.
+- `figures/shot-twilight.jpg` and `shot-leviathan.jpg` are crops of macOS captures of the final build
+  (88ba47a, desktop release, `--demo-mode --no-audio --seed=73`, overlay hidden with F3), taken on
+  2026-12-18 in the Twilight swarm and Leviathan battle scenes; the full captures are not in the repository.
 
 ## OWNER checklist before submission
 
@@ -45,5 +46,5 @@ After building, check the log: `grep -E "Overfull|undefined" abyss-evolution-rep
 - [ ] Verify every number against its source.
 - [ ] Read Sections V and VI until you can explain the grid rebuild and query, the thread pool, double
       buffering and central resolution without notes (Q&A).
-- [ ] Check that Fig. 1 matches the build you submit.
+- [x] Check that Fig. 1 matches the build you submit (retaken from 88ba47a on macOS, 2026-12-18).
 - [ ] Optional: rerun the sanitizers on the final commit and update Section VII-A.
