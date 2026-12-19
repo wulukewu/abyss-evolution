@@ -129,6 +129,7 @@ OpenCode 的 AI 助手依作者定案協助實作、測試及擷取 Linux/Xvfb �
 - 期末交付（2026-12-18）：簡報、IEEE 報告的修訂與 Fig. 1 由 Claude Code（Claude Opus）協助。報告依 L11 補上示範影片與 Doxygen 連結、改以最終提交 `88ba47a` 的 CI 結果為準；Fig. 1 是 Claude Code 在作者 Mac 上執行 `88ba47a` 的 desktop release（展示模式，疊層以 F3 隱藏）後擷取裁切。簡報封面與三區插圖由 Claude Code 以 Pillow 腳本把遊戲既有貼圖（`assets/art/textures/`）合成，不是遊戲截圖，也沒有新增外部素材。課程 AI 規範（L1 課綱）由作者核對；報告第 IX 節的揭露文字由作者定稿。
 - 報告擴寫到 8 頁（2026-12-19）：由 Claude Code（Claude Opus）依 L11 p.9 逐項補齊並擴寫：新增流程圖（依簡報第 3 頁重畫）、物種表、前端與後門鍵小節、執行緒池程式碼節錄、各階段耗時表（取自 `docs/evidence/phase-7-perf/trials.csv` 的診斷列）與結論；圖表改用提案圖的配色。Fig. 4 是作者自己在錄製示範時的遊戲截圖。內容都對照程式碼與量測檔查證，由作者審閱。
 - 報告逐段審閱與改寫（2026-12-19）：作者逐節審閱，由 Claude Code（Claude Opus）依作者意見與定稿簡報的架構重寫：三個版本改稱 Brute force、Grid、Parallel，移除與提案的對照表、commit 雜湊與指令細節，AI 使用說明依作者意思改寫。Claude Code 在作者的 Apple M4 Pro 上以最終程式碼重跑正式世界的效能測試，原始數據放在 `docs/evidence/final-m4/`。
+- 報告圖表重新設計（2026-12-19）：由 Claude Code（Claude Opus）把流程圖、執行順序、架構與效能曲線改畫成遊戲與定稿簡報的深色配色，圖中文字用遊戲的 Inter 字型；在作者的 Mac 上重拍 Fig. 3 的遊戲截圖；新增「誰吃誰」、物種總覽、網格查詢示意與美術流程四張圖，生物圖直接取自 `assets/art/textures`，美術流程的後四格由 `tools/art/art_sheet.cpp` 產生。門檻與體型都對照程式碼查證，由作者審閱定稿。
 - README 重整、網站首頁改版（依作業系統推薦下載、首頁 Boids 魚群動畫、捲動動畫）與文件過時內容稽核修正（2026-12-17 起的 README 與網站提交，以及其後的文件 PR）：由 Anthropic 的 Claude Code（Claude Opus）協助撰寫與驗證，稽核另派 Claude Sonnet 子代理比對原始碼；作者決定範圍並審查合併。網站以 GitHub 公開 REST API 讀取最新 release 的版本與檔案大小，沒有新增函式庫、字型或圖片。
 
 ## Documentation toolchain
