@@ -13,7 +13,7 @@ leaves early once you do what it describes.
 
 \htmlonly
 <figure class="ae-shot">
-  <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1280" height="720"/>
+  <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1512" height="982"/>
 </figure>
 \endhtmlonly
 
