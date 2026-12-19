@@ -10,28 +10,44 @@ The code is split into two layers with a strict one-way dependency:
 - The desktop game, `abyss`. It uses raylib 5.5 for the window, input, drawing and audio, turns mouse and
   keyboard input into commands, and draws the state the core has committed.
 
-\dot
-digraph layers {
-  graph [bgcolor="transparent", rankdir=TB, nodesep=0.5, ranksep=0.45, fontname="Helvetica"];
-  node  [shape=box, style="rounded,filled", fillcolor="#0C1C26", color="#3A606C", fontcolor="#DCE8EC", fontname="Helvetica", fontsize=11, margin="0.2,0.08"];
-  edge  [color="#80A2AA", fontcolor="#80A2AA", fontname="Helvetica", fontsize=9, arrowsize=0.7];
-  player  [label="Player\nmouse and keyboard", fillcolor="#0E262E"];
-  raylib  [label="raylib 5.5\nwindow, input, drawing, audio", color="#9C96D0", fontcolor="#C8C4EC"];
-  tests   [label="Tests and benchmarks\nCTest, abyss_playthrough, abyss_benchmark", fillcolor="#0E262E"];
-  app     [label="Desktop game: abyss\nmain.cpp, ui.cpp, renderer.cpp, audio.cpp", color="#80E8C4"];
-  core    [label="Simulation core: abyss_core\nabyss::Simulation", color="#80E8C4", penwidth=1.6];
-  grid    [label="SpatialGrid\ncandidate index"];
-  pool    [label="ThreadPool\nparallel creature updates"];
-  { rank=same; player; raylib; }
-  { rank=same; app; tests; }
-  player -> app [label=" input"];
-  raylib -> app [dir=both, label=" window, drawing"];
-  app -> core [label=" PlayerInput, commands\n world(), events", dir=both];
-  tests -> core [label=" public API"];
-  core -> grid;
-  core -> pool;
-}
-\enddot
+\htmlonly
+<figure class="ae-diagram">
+<svg viewBox="0 0 760 412" role="img" aria-label="Layers: the player and raylib feed the desktop game abyss; the game and the tests both use the simulation core abyss_core through its public API; the core owns the SpatialGrid and the ThreadPool. Every dependency points toward the core.">
+  <defs>
+    <marker id="ae-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#80A2AA"/></marker>
+  </defs>
+  <g class="ae-dg-edge" marker-end="url(#ae-arrow)">
+    <line x1="140" y1="82" x2="140" y2="126"/>
+    <line x1="400" y1="82" x2="400" y2="126" marker-start="url(#ae-arrow)"/>
+    <line x1="262" y1="210" x2="262" y2="264"/>
+    <line x1="338" y1="264" x2="338" y2="210"/>
+    <line x1="650" y1="210" x2="600" y2="264"/>
+    <line x1="270" y1="330" x2="270" y2="356"/>
+    <line x1="500" y1="330" x2="500" y2="356"/>
+  </g>
+  <g class="ae-dg-label">
+    <text x="150" y="108">input</text>
+    <text x="410" y="108">window, drawing, audio</text>
+    <text x="252" y="242" text-anchor="end">PlayerInput, commands</text>
+    <text x="348" y="242">world(), events</text>
+    <text x="636" y="242">public API</text>
+  </g>
+  <g class="ae-dg-box"><rect x="40" y="26" width="200" height="56" rx="8"/><text x="140" y="50" class="t">Player</text><text x="140" y="68" class="s">mouse and keyboard</text></g>
+  <g class="ae-dg-box ae-dg-violet"><rect x="280" y="26" width="240" height="56" rx="8"/><text x="400" y="50" class="t">raylib 5.5</text><text x="400" y="68" class="s">window, input, drawing, audio</text></g>
+  <g class="ae-dg-box ae-dg-band"><rect x="40" y="126" width="480" height="84" rx="10"/>
+    <text x="58" y="150" class="t" text-anchor="start">Desktop game <tspan class="c">abyss</tspan></text>
+    <g class="ae-dg-chip"><rect x="58" y="164" width="98" height="28" rx="6"/><text x="107" y="183">main.cpp</text>
+      <rect x="166" y="164" width="84" height="28" rx="6"/><text x="208" y="183">ui.cpp</text>
+      <rect x="260" y="164" width="124" height="28" rx="6"/><text x="322" y="183">renderer.cpp</text>
+      <rect x="394" y="164" width="108" height="28" rx="6"/><text x="448" y="183">audio.cpp</text></g></g>
+  <g class="ae-dg-box"><rect x="560" y="126" width="180" height="84" rx="10"/><text x="650" y="152" class="t">Tests and benchmarks</text><text x="650" y="172" class="s">CTest, abyss_playthrough,</text><text x="650" y="190" class="s">abyss_benchmark</text></g>
+  <g class="ae-dg-box ae-dg-core"><rect x="150" y="264" width="470" height="66" rx="10"/><text x="385" y="292" class="t">Simulation core <tspan class="c">abyss_core</tspan></text><text x="385" y="314" class="s">abyss::Simulation: no raylib, no clock, no display</text></g>
+  <g class="ae-dg-box"><rect x="160" y="356" width="220" height="50" rx="8"/><text x="270" y="378" class="t">SpatialGrid</text><text x="270" y="396" class="s">candidate index</text></g>
+  <g class="ae-dg-box"><rect x="390" y="356" width="220" height="50" rx="8"/><text x="500" y="378" class="t">ThreadPool</text><text x="500" y="396" class="s">parallel creature updates</text></g>
+</svg>
+<figcaption>Every dependency points toward the core, so the tests and the benchmark build without a display.</figcaption>
+</figure>
+\endhtmlonly
 
 ## One frame on the desktop
 
@@ -55,23 +71,22 @@ number generator, so drawing cannot change the outcome of a run.
 
 Every call to abyss::Simulation::step advances the world by one tick in a fixed order:
 
-\dot
-digraph tick {
-  graph [bgcolor="transparent", rankdir=TB, nodesep=0.3, ranksep=0.32, fontname="Helvetica"];
-  node  [shape=box, style="rounded,filled", fillcolor="#0C1C26", color="#3A606C", fontcolor="#DCE8EC", fontname="Helvetica", fontsize=11, width=4.6, margin="0.18,0.07"];
-  edge  [color="#80A2AA", arrowsize=0.7];
-  input   [label="1  Read PlayerInput: Frenzy and combo timers, sprint stamina, spread;\nkeep the target inside the basin and route it along open water"];
-  index   [label="2  Index the current state: grid cells for creatures and food (grid and parallel only)"];
-  plan    [label="3  Plan centrally: pack hunts and the school's formation slots"];
-  steer   [label="4  Steering and movement for every creature: read current, write own next slot\none loop, or contiguous slices on the thread pool", color="#80E8C4"];
-  sync    [label="5  Synchronize: all workers done", shape=box, style="rounded,filled,dashed", fillcolor="#06101A", color="#9C96D0", fontcolor="#9C96D0"];
-  combat  [label="6  Bites in attacker order, judged on before/after poses;\none lethal claim per victim, so a fish killed this tick can still bite", color="#EC6052"];
-  species [label="7  Species effects: squid ink clouds, puffer inflation"];
-  food    [label="8  Plankton and scraps: the closest touching school fish wins each slot (ties: lowest ID)", color="#E8C480"];
-  commit  [label="9  Remove the dead, birth one fish if the bar is full and below capacity; swap buffers;\nreplenish wild species, apply levels, update milestones", color="#80E8C4"];
-  input -> index -> plan -> steer -> sync -> combat -> species -> food -> commit;
-}
-\enddot
+\htmlonly
+<div class="ae-tick" role="list" aria-label="The nine stages of one simulation tick">
+  <p class="ae-tick-tag ae-tick-gold">Main thread</p>
+  <div class="ae-tick-row" role="listitem"><span>1</span><p><strong>Read PlayerInput.</strong> Frenzy and combo timers, sprint stamina, spread; keep the target inside the basin and route it along open water.</p></div>
+  <div class="ae-tick-row" role="listitem"><span>2</span><p><strong>Index the current state.</strong> Grid cells for creatures and food (grid and parallel only).</p></div>
+  <div class="ae-tick-row" role="listitem"><span>3</span><p><strong>Plan centrally.</strong> Pack hunts and the school's formation slots.</p></div>
+  <p class="ae-tick-tag ae-tick-mint">Workers</p>
+  <div class="ae-tick-row ae-tick-work" role="listitem"><span>4</span><p><strong>Steering and movement for every creature.</strong> Read the current state, write only your own next slot: one loop, or contiguous slices on the thread pool.</p></div>
+  <div class="ae-tick-row ae-tick-sync" role="listitem"><span>5</span><p><strong>Synchronize.</strong> All workers done.</p></div>
+  <p class="ae-tick-tag ae-tick-gold">Main thread, fixed order</p>
+  <div class="ae-tick-row ae-tick-ember" role="listitem"><span>6</span><p><strong>Bites in attacker order,</strong> judged on before/after poses; one lethal claim per victim, so a fish killed this tick can still bite.</p></div>
+  <div class="ae-tick-row" role="listitem"><span>7</span><p><strong>Species effects.</strong> Squid ink clouds, puffer inflation.</p></div>
+  <div class="ae-tick-row" role="listitem"><span>8</span><p><strong>Plankton and scraps.</strong> The closest touching school fish wins each slot (ties: lowest ID).</p></div>
+  <div class="ae-tick-row ae-tick-commit" role="listitem"><span>9</span><p><strong>Commit.</strong> Remove the dead, birth one fish if the bar is full and below capacity, swap buffers; replenish wild species, apply levels, update milestones.</p></div>
+</div>
+\endhtmlonly
 
 Step 4 computes only intentions and new positions from a read-only snapshot; decisions that need a view of
 several creatures, such as which hunters form a pack, are made before it on the main thread. Everything that
@@ -141,8 +156,9 @@ single-seed results and not a prediction of the game's frame rate.
 
 \htmlonly
 <figure class="ae-figure">
-  <img src="population-speedup.svg" alt="Speedup of grid and parallel backends over brute force by population size" loading="lazy"/>
-  <figcaption>Population vs. speedup, historical Phase 4 synthetic workload. Source data and method:
+  <img src="population-speedup.svg" alt="Line chart: speedup over Brute by initial population, 25 to 5,000 creatures; Grid levels off near 5x, Parallel with 8 workers reaches 21.2x at 5,000" loading="lazy"/>
+  <figcaption>Speedup over Brute by population, historical Phase 4 synthetic workload (drawn from
+  <code>docs/evidence/phase-4/summary.csv</code> by <code>tools/docs/site_speedup_chart.py</code>). Source data and method:
   <a href="https://github.com/wulukewu/abyss-evolution/blob/main/docs/delivery/PERFORMANCE.md">docs/delivery/PERFORMANCE.md</a> (Traditional Chinese).</figcaption>
 </figure>
 \endhtmlonly

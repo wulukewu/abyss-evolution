@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" role="img" aria-labelledby="t d" font-family="Inter, system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title id="t">Speedup over Brute by population, Phase 4 synthetic workload</title>
+<desc id="d">Uniform synthetic workload, 25 to 5,000 initial creatures. Brute is the 1x line. Brute (reference): 25 1.00x, 50 1.00x, 100 1.00x, 500 1.00x, 1000 1.00x, 2000 1.00x, 5000 1.00x; Grid: 25 2.95x, 50 3.14x, 100 2.98x, 500 4.09x, 1000 4.75x, 2000 5.27x, 5000 5.29x; Parallel, 4 workers: 25 0.98x, 50 1.38x, 100 2.41x, 500 9.30x, 1000 11.94x, 2000 15.90x, 5000 17.60x; Parallel, 8 workers: 25 0.71x, 50 1.19x, 100 2.03x, 500 8.39x, 1000 13.45x, 2000 17.06x, 5000 21.20x.</desc>
+<rect width="880" height="440" rx="10" fill="#08141C"/>
+<line x1="64" y1="30" x2="86" y2="30" stroke="#80A2AA" stroke-width="3" stroke-dasharray="5 5"/>
+<text x="94" y="34" font-size="13" fill="#DCE8EC">Brute (reference)</text>
+<line x1="267.4" y1="30" x2="289.4" y2="30" stroke="#70BECC" stroke-width="3"/>
+<text x="297.4" y="34" font-size="13" fill="#DCE8EC">Grid</text>
+<line x1="364.2" y1="30" x2="386.2" y2="30" stroke="#E8C480" stroke-width="3"/>
+<text x="394.2" y="34" font-size="13" fill="#DCE8EC">Parallel, 4 workers</text>
+<line x1="584.0" y1="30" x2="606.0" y2="30" stroke="#80E8C4" stroke-width="3"/>
+<text x="614.0" y="34" font-size="13" fill="#DCE8EC">Parallel, 8 workers</text>
+<line x1="64" y1="363.6" x2="856" y2="363.6" stroke="#12242C"/>
+<text x="54" y="367.6" font-size="12" fill="#80A2AA" text-anchor="end">1×</text>
+<line x1="64" y1="314.0" x2="856" y2="314.0" stroke="#12242C"/>
+<text x="54" y="318.0" font-size="12" fill="#80A2AA" text-anchor="end">5×</text>
+<line x1="64" y1="252.0" x2="856" y2="252.0" stroke="#12242C"/>
+<text x="54" y="256.0" font-size="12" fill="#80A2AA" text-anchor="end">10×</text>
+<line x1="64" y1="190.0" x2="856" y2="190.0" stroke="#12242C"/>
+<text x="54" y="194.0" font-size="12" fill="#80A2AA" text-anchor="end">15×</text>
+<line x1="64" y1="128.0" x2="856" y2="128.0" stroke="#12242C"/>
+<text x="54" y="132.0" font-size="12" fill="#80A2AA" text-anchor="end">20×</text>
+<line x1="64" y1="66.0" x2="856" y2="66.0" stroke="#12242C"/>
+<text x="54" y="70.0" font-size="12" fill="#80A2AA" text-anchor="end">25×</text>
+<text x="64.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">25</text>
+<text x="196.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">50</text>
+<text x="328.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">100</text>
+<text x="460.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">500</text>
+<text x="592.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">1,000</text>
+<text x="724.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">2,000</text>
+<text x="856.0" y="398" font-size="12" fill="#80A2AA" text-anchor="middle">5,000</text>
+<text x="460.0" y="424" font-size="12" fill="#80A2AA" text-anchor="middle">initial creatures (categories, not to scale)</text>
+<polyline points="64.0,363.6 196.0,363.6 328.0,363.6 460.0,363.6 592.0,363.6 724.0,363.6 856.0,363.6" fill="none" stroke="#80A2AA" stroke-width="2.6" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<polyline points="64.0,339.5 196.0,337.1 328.0,339.0 460.0,325.3 592.0,317.0 724.0,310.7 856.0,310.4" fill="none" stroke="#70BECC" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="64.0" cy="339.5" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="196.0" cy="337.1" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="328.0" cy="339.0" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="460.0" cy="325.3" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="592.0" cy="317.0" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="724.0" cy="310.7" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<circle cx="856.0" cy="310.4" r="3.6" fill="#08141C" stroke="#70BECC" stroke-width="2"/>
+<polyline points="64.0,363.8 196.0,358.8 328.0,346.2 460.0,260.7 592.0,227.9 724.0,178.8 856.0,157.8" fill="none" stroke="#E8C480" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="64.0" cy="363.8" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="196.0" cy="358.8" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="328.0" cy="346.2" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="460.0" cy="260.7" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="592.0" cy="227.9" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="724.0" cy="178.8" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<circle cx="856.0" cy="157.8" r="3.6" fill="#08141C" stroke="#E8C480" stroke-width="2"/>
+<polyline points="64.0,367.1 196.0,361.2 328.0,350.8 460.0,272.0 592.0,209.2 724.0,164.5 856.0,113.1" fill="none" stroke="#80E8C4" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="64.0" cy="367.1" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="196.0" cy="361.2" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="328.0" cy="350.8" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="460.0" cy="272.0" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="592.0" cy="209.2" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="724.0" cy="164.5" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<circle cx="856.0" cy="113.1" r="3.6" fill="#08141C" stroke="#80E8C4" stroke-width="2"/>
+<text x="848.0" y="101.1" font-size="13" fill="#80E8C4" text-anchor="end" font-weight="600">21.2×</text>
+</svg>

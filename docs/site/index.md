@@ -3,6 +3,8 @@ Abyss: Evolution {#mainpage}
 
 \htmlonly
 <section class="ae-hero ae-bleed" id="ae-hero">
+  <img class="ae-hero-art" src="hero.jpg" alt="Illustration made from the game's own art: a small school of fish swims above the Leviathan near the seafloor of the abyss" width="2560" height="1440"/>
+  <div class="ae-hero-shade" aria-hidden="true"></div>
   <canvas class="ae-school" aria-hidden="true"></canvas>
   <div class="ae-rays" aria-hidden="true"></div>
   <div class="ae-hero-inner">
@@ -19,10 +21,6 @@ Abyss: Evolution {#mainpage}
       </div>
       <p class="ae-dl-alt ae-rise" style="--d: 4" data-ae-dl-alt>Windows, macOS and Linux builds are on <a href="https://github.com/wulukewu/abyss-evolution/releases/latest">GitHub Releases</a>.</p>
     </div>
-    <figure class="ae-hero-shot ae-rise" style="--d: 2">
-      <img src="hero.jpg" alt="A school of about twenty fish meets the Leviathan head-on near the seafloor of the Midnight Zone" width="800" height="450"/>
-      <figcaption>The school meets the Leviathan in the abyss.</figcaption>
-    </figure>
   </div>
   <p class="ae-hero-hint ae-rise" style="--d: 5">The fish behind this text flock with Boids rules, like the school in the game. Move your pointer to lead them.</p>
   <a class="ae-scroll-cue" href="#ae-features" aria-label="Scroll to the features"><span></span></a>
@@ -62,15 +60,15 @@ Abyss: Evolution {#mainpage}
   <h2 class="ae-section-title ae-reveal">Three zones, one continuous basin</h2>
   <div class="ae-depth">
     <figure class="ae-reveal" style="--d: 0">
-      <div class="ae-depth-img"><img src="shot-sunlight.jpg" alt="The school foraging in the bright Sunlight Zone" width="872" height="490" loading="lazy"/></div>
+      <div class="ae-depth-img"><img src="zone-sunlight.jpg" alt="Illustration: the school heads for gold food in the Sunlight Zone, past a silver shoal and a puffer" width="1472" height="920" loading="lazy"/></div>
       <figcaption><span class="ae-depth-tag">01</span><strong>Sunlight Zone</strong>Shoals, shrimp, puffers and the first hunters. Feed and grow.</figcaption>
     </figure>
     <figure class="ae-reveal" style="--d: 1">
-      <div class="ae-depth-img"><img src="shot-twilight.jpg" alt="Barracudas lunge at the school in the Twilight Zone" width="872" height="490" loading="lazy"/></div>
+      <div class="ae-depth-img"><img src="zone-twilight.jpg" alt="Illustration: a barracuda winds up a dashed strike line at the school in the Twilight Zone, beside a jellyfish" width="1472" height="920" loading="lazy"/></div>
       <figcaption><span class="ae-depth-tag">02</span><strong>Twilight Zone</strong>The walls close in: lanternfish, jellyfish, squid ink and barracudas.</figcaption>
     </figure>
     <figure class="ae-reveal" style="--d: 2">
-      <div class="ae-depth-img"><img src="shot-midnight.jpg" alt="The school in the dark Midnight Zone" width="872" height="490" loading="lazy"/></div>
+      <div class="ae-depth-img"><img src="zone-midnight.jpg" alt="Illustration: the school slips between a gulper eel and an angler by a vent in the Midnight Zone" width="1491" height="933" loading="lazy"/></div>
       <figcaption><span class="ae-depth-tag">03</span><strong>Midnight Zone</strong>Anglers, gulper eels and octopuses by the vents, then the canyon to the abyss.</figcaption>
     </figure>
   </div>

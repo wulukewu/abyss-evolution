@@ -66,6 +66,9 @@ own rig bends for swimming, fins and jaws, and uses the vector shapes for rim li
 tools use vtracer (MIT or Apache-2.0), mapbox-earcut (ISC), svgelements (MIT), NumPy and SciPy (BSD-3-Clause)
 and Pillow (MIT-CMU); none of them ships with the game.
 
+The illustrations on the home page and the title slide of the final presentation are composed from these
+same textures by the scripts in `tools/art/deck/` (Pillow and NumPy); they add no outside art.
+
 The app icon (`assets/icon/abyss-icon.svg`) was drawn for this project as a hand-written SVG and is rendered
 to its sizes with resvg-py (MIT) and Pillow by `tools/icon/render_icon.py`.
 
