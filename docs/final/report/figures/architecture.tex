@@ -1,25 +1,44 @@
-% Layers and ownership (Fig. 1). Sources: CMakeLists.txt, include/abyss/simulation.hpp.
+% Layers and ownership (Fig. 4). Sources: CMakeLists.txt, include/abyss/simulation.hpp, src/*.hpp.
 \begin{tikzpicture}[
-  font=\footnotesize,
-  box/.style={draw, rounded corners=1.5pt, align=center, inner sep=3pt},
-  core/.style={box, fill=black!7},
-  member/.style={box, fill=white, font=\scriptsize, minimum height=6.5mm},
-  dep/.style={-{Latex[length=1.8mm]}, semithick},
-  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}]
-  \node[box, text width=37mm] (app) at (-2.17,0)
-    {\textbf{abyss} (desktop game)\\[-1pt]\scriptsize input, rendering, audio, menus\\[-1pt]\scriptsize raylib 5.5};
-  \node[box, text width=37mm] (tools) at (2.17,0)
-    {\textbf{Headless targets}\\[-1pt]\scriptsize four test executables,\\[-1pt]\scriptsize \texttt{abyss\_benchmark}};
+  font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2mm, inner frame ysep=2.4mm,
+  layer/.style={draw=abnodeline, fill=abpanel, rounded corners=3pt, line width=0.5pt},
+  core/.style={draw=abmint, fill=abmintfill, rounded corners=3pt, line width=0.9pt},
+  chip/.style={draw=abnodeline, fill=abnode, rounded corners=1.8pt, align=center, inner sep=2pt,
+               font=\abfont\tiny, minimum height=6.4mm, text=abtext, line width=0.45pt},
+  ttl/.style={font=\abfont\scriptsize\bfseries, anchor=north west, inner sep=0pt},
+  sub/.style={font=\abfont\tiny, text=abmute, anchor=north west, inner sep=0pt},
+  dep/.style={-{Stealth[length=1.6mm]}, abmute, line width=0.6pt},
+  lbl/.style={font=\abfont\tiny, text=abmute, fill=abbg, inner sep=1.2pt}]
 
-  \node[core, minimum width=84mm, minimum height=31mm, anchor=north] (lib) at (0,-1.75) {};
-  \node[anchor=north, align=center] at (0,-1.82)
-    {\textbf{abyss\_core}: \texttt{abyss::Simulation}\\[-1pt]\scriptsize no raylib, display, audio, or wall clock in game logic};
-  \node[member, text width=24mm] (w)  at (-2.75,-3.18) {\texttt{World}\\committed state};
-  \node[member, text width=24mm] (n)  at (0,-3.18)     {\texttt{next\_agents\_}\\write buffer};
-  \node[member, text width=24mm] (r)  at (2.75,-3.18)  {\texttt{std::mt19937}\\main thread only};
-  \node[member, text width=38mm] (g)  at (-2.05,-4.15) {two \texttt{SpatialGrid}\\agents, food};
-  \node[member, text width=38mm] (p)  at (2.05,-4.15)  {\texttt{unique\_ptr<ThreadPool>}\\and per-worker scratch};
+  % Desktop game layer
+  \node[layer, minimum width=52mm, minimum height=19mm, anchor=north west] (app) at (0,0) {};
+  \node[ttl] at (1.5mm,-1.6mm) {abyss \textcolor{abmute}{\mdseries desktop game}};
+  \node[sub] at (1.5mm,-4.6mm) {raylib 5.5: window, input, drawing, audio};
+  \node[chip] at (8.2mm,-10.4mm) {\texttt{Frame}\\\texttt{Renderer}};
+  \node[chip] at (20.6mm,-10.4mm) {\texttt{PostFx}};
+  \node[chip] at (33.4mm,-10.4mm) {\texttt{Creature}\\\texttt{Art}, \texttt{Rig}};
+  \node[chip] at (45.4mm,-10.4mm) {\texttt{Game}\\\texttt{Audio}};
+  \node[sub, anchor=north west] at (1.5mm,-15.2mm) {\texttt{DemoRun}: demonstration scenes (friend of \texttt{Simulation})};
 
-  \draw[dep] (app.south) -- node[lbl, pos=0.45] {input, commands} (app.south |- lib.north);
-  \draw[dep] (tools.south) -- node[lbl, pos=0.45] {public API} (tools.south |- lib.north);
+  % Headless layer
+  \node[layer, minimum width=26mm, minimum height=19mm, anchor=north west] (tools) at (54mm,0) {};
+  \node[ttl] at (55.5mm,-1.6mm) {Headless};
+  \node[sub] at (55.5mm,-4.6mm) {no raylib};
+  \node[chip, text width=21mm] at (67mm,-11.4mm) {72 CTest tests,\\\texttt{abyss\_benchmark}};
+
+  % Core
+  \node[core, minimum width=80mm, minimum height=27mm, anchor=north west] (lib) at (0,-25mm) {};
+  \node[ttl, text=abmint] at (1.5mm,-26.6mm) {abyss\_core \textcolor{abmute}{\mdseries static library}};
+  \node[sub] at (1.5mm,-29.6mm) {no raylib, no display, no wall clock in game logic};
+  \node[chip, draw=abmint, text width=17mm, font=\abfont\tiny\bfseries] (sim) at (40mm,-35mm) {\texttt{Simulation}\\[-1pt]\mdseries owns all changing state};
+  \foreach \x/\t in {9/{\texttt{World}\\\texttt{vector<Agent>}}, 24/{\texttt{next\_agents\_}\\write buffer}, 40/{\texttt{SpatialGrid}\\\texttimes 2: creatures, food}, 56/{\texttt{ThreadPool}\\\texttt{unique\_ptr}}, 71/{\texttt{mt19937}\\main thread}}
+    \node[chip, text width=13.4mm] at (\x mm,-46mm) {\t};
+  \foreach \x in {9,24,40,56,71}
+    \draw[abmint!70, line width=0.45pt] (sim.south) -- ++(0,-1.8mm) -| (\x mm,-42.6mm);
+
+  \draw[dep] (26mm,-19mm) -- node[lbl] {\texttt{PlayerInput} in, \texttt{const World\&} out} (26mm,-25mm);
+  \draw[dep] (67mm,-19mm) -- node[lbl] {public API} (67mm,-25mm);
 \end{tikzpicture}

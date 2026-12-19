@@ -1,0 +1,36 @@
+% Who eats whom (Fig. 2): the size ratio rho = victim size / attacker size against a level-1 school fish
+% (size 14). Thresholds from food_relation in src/combat.cpp; sizes from species_table in src/ocean.cpp.
+% Sprites are the game's textures (assets/art/textures), widths proportional to the reference size.
+\begin{tikzpicture}[
+  x=1mm, y=1mm, font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2.2mm, inner frame ysep=2.2mm,
+  zone/.style={font=\abfont\tiny\bfseries, anchor=north west, inner sep=0pt},
+  nm/.style={font=\abfont\tiny, text=abmute, anchor=north, inner sep=0pt, align=center},
+  tk/.style={font=\abfont\tiny, text=abmute, anchor=north, inner sep=0pt}]
+  \def\k{0.43}
+  % zones: rho <= 0.8 | 0.8 .. 1.6 | >= 1.6 on x = 40 + 18 log2(rho)
+  \fill[abmintfill, rounded corners=2pt] (2,0) rectangle (34.2,25);
+  \fill[abgoldfill] (34.2,0) rectangle (52.2,25);
+  \fill[abcoral!14!abbg, rounded corners=2pt] (52.2,0) rectangle (78,25);
+  \node[zone, text=abmint] at (3.4,23.6) {SWALLOW WHOLE};
+  \node[zone, text=abgold] at (35.4,23.6) {BITE TOGETHER};
+  \node[zone, text=abcoral] at (53.4,23.6) {DANGER: FLEE};
+  \node[font=\abfont\tiny, text=abmute, anchor=north west, inner sep=0pt] at (53.4,20.4) {rare long shots};
+  % sprites, bottom on y = 4, centred on their ratio
+  \foreach \x/\f/\s/\n in {7.5/shrimp/4/{shrimp\\0.29}, 28.5/shoal/9/{shoal\\0.64}, 41.8/puffer/15/{puffer\\1.07},
+                          52.9/shallow-hunter/23/{hunter\\1.64}, 68.5/barracuda/42/{barracuda\\3.0}}{
+    \pgfmathsetmacro\w{\s*\k}
+    \node[inner sep=0pt, anchor=south] (s) at (\x,4.2) {\includegraphics[width=\w mm]{figures/sprite-\f.png}};
+    \node[nm] at (\x,3.6) {\n};}
+  % axis
+  \draw[abmute, line width=0.5pt] (2,-0.6) -- (78,-0.6);
+  \foreach \x/\l in {4/0.25, 22/0.5, 34.2/0.8, 52.2/1.6, 58/2, 76/4}{
+    \draw[abmute, line width=0.5pt] (\x,-0.6) -- (\x,-1.6);
+    \node[tk] at (\x,-2.2) {\l};}
+  \node[font=\abfont\tiny, text=abmute, anchor=north] at (40,-5.6) {size ratio $\rho$ = victim / attacker};
+  % reference attacker
+  \node[inner sep=0pt, anchor=south west] at (3.2,12.6) {\pgfmathsetmacro\w{14*\k}\includegraphics[width=\w mm]{figures/sprite-player.png}};
+  \node[font=\abfont\tiny, text=abmint, anchor=west, inner sep=0pt] at (10.4,14.4) {attacker: your fish (size 14)};
+\end{tikzpicture}

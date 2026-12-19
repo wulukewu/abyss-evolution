@@ -1,0 +1,32 @@
+% The creatures of the ocean by zone (Fig. 2). Sprites: assets/art/textures; sizes: species_table in src/ocean.cpp.
+\begin{tikzpicture}[
+  x=0.965mm, y=1mm, font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2.2mm, inner frame ysep=2.2mm,
+  panel/.style={fill=abpanel, rounded corners=3pt},
+  head/.style={font=\abfont\tiny\bfseries, anchor=north west, inner sep=0pt},
+  nm/.style={font=\abfont\tiny, anchor=north, inner sep=0pt, align=center}]
+  \newcommand\cell[5]{% x, y, file, name, size
+    \node[inner sep=0pt] at (#1,#2) {\includegraphics[width=19mm,height=10.5mm,keepaspectratio]{figures/sprite-#3.png}};
+    \node[nm] at (#1,#2-6.6) {#4\enspace{\color{abmute}#5}};}
+  \fill[panel] (0,0) rectangle (72,-41.5);
+  \fill[panel] (75,0) rectangle (124,-41.5);
+  \fill[panel] (127,0) rectangle (176,-41.5);
+  \node[head, text=abmint] at (2.4,-2) {SUNLIGHT};
+  \node[head, text=abviolet] at (77.4,-2) {TWILIGHT};
+  \node[head, text=abcoral] at (129.4,-2) {MIDNIGHT};
+  \cell{12}{-12}{player}{your school}{14--82}
+  \cell{36}{-12}{shoal}{sunlight shoal}{9}
+  \cell{60}{-12}{shrimp}{shrimp}{4}
+  \cell{24}{-30.5}{puffer}{puffer}{15}
+  \cell{48}{-30.5}{shallow-hunter}{shallow hunter}{23}
+  \cell{87.5}{-12}{lanternfish}{lanternfish}{20}
+  \cell{111.5}{-12}{jellyfish}{jellyfish}{30}
+  \cell{87.5}{-30.5}{squid}{squid}{34}
+  \cell{111.5}{-30.5}{barracuda}{barracuda}{42}
+  \cell{139.5}{-12}{angler}{angler}{49}
+  \cell{163.5}{-12}{gulper}{gulper eel}{61}
+  \cell{139.5}{-30.5}{octopus}{deep octopus}{65}
+  \cell{163.5}{-30.5}{leviathan}{Leviathan}{110}
+\end{tikzpicture}

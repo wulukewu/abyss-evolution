@@ -1,0 +1,35 @@
+% How a radius query uses the grid (Fig. 4). Schematic: 46 fixed points, one query.
+\begin{tikzpicture}[
+  font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2.2mm, inner frame ysep=2.4mm,
+  dot/.style={circle, inner sep=0pt, minimum size=1.25mm},
+  txt/.style={anchor=north west, inner sep=0pt, text width=33mm, align=left, font=\abfont\tiny,
+              execute at begin node={\hyphenpenalty=10000}}]
+  \def\c{4.6mm}
+  \begin{scope}[x=\c, y=\c]
+    \fill[abmintfill] (3,2) rectangle (6,5);
+    \draw[abnodeline, line width=0.35pt, step={(1,1)}] (0,0) grid (8,6);
+    \draw[abmint, line width=0.9pt] (3,2) rectangle (6,5);
+    \draw[abmint, line width=0.6pt, densely dashed] (4.6,3.3) circle (1.25);
+    \foreach \x/\y in {2.64/1.01, 5.16/0.56, 0.6/3.04, 0.44/2.62, 0.69/0.67, 1.1/1.42, 4.98/5.55, 7.67/0.42, 6.76/1.8, 1.26/0.82, 2.53/4.8, 1.54/3.47, 4.37/0.51, 0.61/1.32, 2.57/3.49, 3.64/1.86, 6.27/4.13, 2.03/3.42, 4.19/5.14, 5.77/1.79, 7.7/0.82, 1.32/2.94, 0.45/3.96, 6.04/3.42, 6.89/1.94, 6.62/5.53, 0.62/4.15, 5.13/5.81, 6.48/1.77, 0.32/2.78, 1.44/0.82, 0.6/4.53, 1.15/1.56, 3.16/5.12, 0.77/2.71, 4.38/5.19}
+      \node[dot, fill=abmute!55] at (\x,\y) {};
+    % candidates in the shaded cells: kept (inside the circle) and rejected by the exact test
+    \foreach \x/\y in {4.28/2.23, 4.59/2.41, 5.07/2.27, 5.39/2.59, 5.5/3.54, 4.62/2.75, 3.8/3.94}
+      \node[dot, fill=abmint] at (\x,\y) {};
+    \foreach \x/\y in {3.42/4.86, 3.37/4.47, 3.12/3.96}
+      \node[dot, fill=abgold] at (\x,\y) {};
+    \node[dot, fill=abcoral, minimum size=1.8mm, draw=abbg, line width=0.4pt] at (4.6,3.3) {};
+  \end{scope}
+  \begin{scope}[xshift=40.5mm]
+    \node[txt] at (0,27.2mm) {{\abfont\scriptsize\bfseries Brute force}\\[1pt]the {\color{abcoral}creature} tests all other 46};
+    \node[txt] at (0,19.2mm) {{\abfont\scriptsize\bfseries\color{abmint} Grid}\\[1pt]tests only the 10 creatures in the shaded cells, sorted by index};
+    \node[dot, fill=abmint] at (0.7mm,8.1mm) {};
+    \node[txt, anchor=west, text width=31mm] at (2.2mm,8.1mm) {kept by the exact distance test (7)};
+    \node[dot, fill=abgold] at (0.7mm,4.3mm) {};
+    \node[txt, anchor=west, text width=31mm] at (2.2mm,4.3mm) {in a shaded cell, out of range (3)};
+    \node[dot, fill=abmute!55] at (0.7mm,0.6mm) {};
+    \node[txt, anchor=west, text width=31mm] at (2.2mm,0.6mm) {never examined};
+  \end{scope}
+\end{tikzpicture}
