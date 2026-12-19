@@ -1,0 +1,28 @@
+% From generated image to animated creature (Fig. 5), shown for the Leviathan.
+% Images: assets/art/source/leviathan.png (1), and renders of the game's own drawing code by
+% tools/art/art_sheet.cpp: pairs (2), overlay (3) and anim (4, 5), all cropped to one height.
+\begin{tikzpicture}[
+  font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2.2mm, inner frame ysep=2.2mm,
+  img/.style={inner sep=0pt, anchor=north west},
+  frame/.style={draw=abnodeline, line width=0.6pt, rounded corners=2pt},
+  step/.style={anchor=north west, inner sep=0pt, text width=#1, align=left,
+               execute at begin node={\hyphenpenalty=10000}},
+  a/.style={-{Stealth[length=1.8mm]}, abmint, line width=0.8pt}]
+  \def\h{19mm}
+  \def\gap{5.2mm}
+  \newcommand\tile[5]{% x, file, number, title, note
+    \node[img] (#3) at (#1,0) {\includegraphics[height=\h]{figures/#2}};
+    \draw[frame] (#3.north west) rectangle (#3.south east);
+    \node[step=30mm] at ([yshift=-1.6mm]#3.south west)
+      {{\bfseries\color{abmint}#3\enspace}{\bfseries #4}\\[0.4pt]{\color{abmute}\tiny #5}};}
+  \tile{0mm}{art-src.png}{1}{Generated image}{ChatGPT, from a written prompt}
+  \tile{35.6mm}{art-vec.png}{2}{Traced vector shapes}{project tool; rim light, glow, outlines}
+  \tile{72.3mm}{art-ov.png}{3}{Texture and rig}{debug view: fin capsules, jaw line}
+  \tile{105.6mm}{art-swim.png}{4}{In game: swimming}{body wave and flapping fins}
+  \tile{141.4mm}{art-jaw.png}{5}{In game: lunging}{hinged jaw opens}
+  \foreach \u/\v in {1/2,2/3,3/4,4/5}
+    \draw[a] ([xshift=0.8mm]\u.east) -- ([xshift=-0.8mm]\v.west);
+\end{tikzpicture}

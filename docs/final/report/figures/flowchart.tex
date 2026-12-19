@@ -1,33 +1,43 @@
-% Flowchart of one frame of the desktop game (Fig. 2).
+% Flowchart of one frame of the desktop game (Fig. 2), in the palette of the game and the final slides.
 % Sources: the frame loop in src/main.cpp and Simulation::step in src/simulation.cpp.
 \begin{tikzpicture}[
-  x=0.955mm, y=1mm, font=\scriptsize, color=abink,
-  proc/.style={draw=abedge, fill=abfillsea, rounded corners=2pt, align=center,
-               inner sep=2.2pt, minimum height=6.5mm, text=abink},
-  work/.style={proc, draw=abteal, fill=abfillteal, very thick},
-  central/.style={proc, draw=abamber, fill=abfillamber, very thick},
-  ask/.style={diamond, draw=abslate, fill=white, aspect=2.1, inner sep=0.6pt,
-              align=center, font=\scriptsize\bfseries, text=abink},
-  term/.style={circle, draw=abslate, fill=white, inner sep=1pt, font=\scriptsize\bfseries},
-  a/.style={-{Latex[length=1.5mm]}, abslate, semithick},
-  lab/.style={font=\tiny, text=abslate, inner sep=1pt},
-  note/.style={font=\tiny, text=abslate, align=center}]
+  x=0.9mm, y=1mm, font=\abfont\scriptsize\frenchspacing, color=abtext,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=2.2mm, inner frame ysep=2.6mm,
+  proc/.style={draw=abnodeline, fill=abnode, rounded corners=2.5pt, align=center,
+               inner sep=2.2pt, minimum height=6.6mm, text=abtext, line width=0.5pt},
+  work/.style={proc, draw=abmint, fill=abmintfill, line width=0.9pt},
+  central/.style={proc, draw=abgold, fill=abgoldfill, line width=0.9pt},
+  ask/.style={diamond, draw=abmute, fill=abpanel, aspect=2.1, inner sep=0.5pt, line width=0.5pt,
+              align=center, font=\abfont\scriptsize\bfseries, text=abtext},
+  term/.style={circle, draw=abmint, fill=abbg, inner sep=1pt, line width=0.7pt,
+               font=\abfont\scriptsize\bfseries, text=abmint},
+  a/.style={-{Stealth[length=1.6mm]}, abmute, line width=0.55pt},
+  lab/.style={font=\abfont\tiny, text=abmute, inner sep=1pt},
+  note/.style={font=\abfont\tiny, text=abmute, align=center},
+  lane/.style={font=\abfont\tiny\bfseries, text=abmint, anchor=west, inner sep=0pt}]
+
+  % Lane labels
+  \node[lane, rotate=90, anchor=center] at (-6.5,3) {FRAME};
+  \node[lane, rotate=90, anchor=center] at (-6.5,-18) {STEP};
+  \node[lane, rotate=90, anchor=center, text=abgold] at (-6.5,-38) {COMMIT};
 
   % Row 1: frame loop and indexing
   \node[term] (A) at (0,0) {A};
   \node[ask] (play) at (17,0) {Playing?};
   \node[ask] (due) at (45,0) {Tick due?};
-  \node[proc, text width=19mm] (input) at (71,0) {Read input:\\cursor, sprint, spread};
-  \node[ask] (grid) at (97,0) {Use grid?};
-  \node[proc, text width=21mm] (build) at (124,5.2) {Yes: rebuild agent\\and food grids};
-  \node[proc, text width=21mm] (copy) at (124,-5.2) {No: copy positions\\for a full scan};
-  \node[proc, text width=19mm] (plan) at (152,0) {Plan hunts, ink,\\formation slots};
-  \node[ask] (par) at (174,-17) {Parallel?};
+  \node[proc, text width=21mm] (input) at (72,0) {Read input: cursor,\\sprint, spread};
+  \node[ask] (grid) at (99,0) {Use grid?};
+  \node[proc, text width=22mm] (build) at (127,5.4) {Yes: rebuild the\\creature and food grids};
+  \node[proc, text width=22mm] (copy) at (127,-5.4) {No: copy positions\\for a full scan};
+  \node[proc, text width=19mm] (plan) at (155,0) {Plan hunts, ink,\\formation slots};
+  \node[ask] (par) at (176,-17) {Parallel?};
 
-  \node[proc, text width=17mm] (menu) at (17,12) {No: draw the menu};
-  \node[proc, text width=17mm] (draw) at (45,12) {No: draw the frame};
-  \node[note] at (17,-8.3) {title, guide, pause,\\victory, game over};
-  \node[note] at (45,-8.3) {$\ge 1/60$\,s banked,\\at most 8 per frame};
+  \node[proc, text width=17mm, draw=abnodeline!70] (menu) at (17,12) {No: draw the menu};
+  \node[proc, text width=17mm, draw=abnodeline!70] (draw) at (45,12) {No: draw the frame};
+  \node[note] at (17,-8.2) {title, guide, pause,\\victory, game over};
+  \node[note] at (45,-8.2) {1/60\,s or more banked,\\at most 8 per frame};
 
   \draw[a] (A) -- (play);
   \draw[a] (play) -- node[lab, above] {yes} (due);
@@ -42,47 +52,47 @@
   \draw[a] (plan.east) -| (par.north);
 
   % Row 2: movement, barrier, central resolution
-  \node[work, text width=24mm] (workers) at (143,-13) {Yes: $N$ workers run\\\texttt{move\_agent} on slices};
-  \node[proc, text width=24mm] (loop) at (143,-23.5) {No: one loop runs\\\texttt{move\_agent}};
-  \draw[abteal, line width=1.4pt] (125.5,-10) -- (125.5,-26.5);
-  \node[lab, text=abteal, rotate=90] at (123.3,-17.5) {barrier};
-  \node[central, text width=27mm] (eat) at (103,-17.5) {Who eats whom? Contact\\and size ratio, in\\attacker-ID order};
-  \node[proc, text width=20mm] (food) at (75,-17.5) {Ink, inflation, food;\\remove the dead};
-  \node[ask] (breed) at (50,-17.5) {Breed?};
-  \node[proc, text width=16mm] (born) at (24,-17.5) {Yes: add one\\newborn};
+  \node[work, text width=24mm] (workers) at (145,-12.6) {Yes: \textit{N} workers run\\\texttt{move\_agent} on slices};
+  \node[proc, text width=24mm] (loop) at (145,-23.4) {No: one loop runs\\\texttt{move\_agent}};
+  \draw[abmint, line width=1.6pt, line cap=round] (127.5,-9.5) -- (127.5,-26.5);
+  \node[lab, text=abmint, rotate=90, font=\abfont\tiny\bfseries] at (125.1,-18) {BARRIER};
+  \node[central, text width=28mm] (eat) at (105.5,-18) {Who eats whom? Contact\\and size ratio, in\\attacker-ID order};
+  \node[proc, text width=20mm] (food) at (72,-18) {Ink, inflation, food;\\remove the dead};
+  \node[ask] (breed) at (48.5,-18) {Breed?};
+  \node[proc, text width=16mm] (born) at (24,-18) {Yes: add one\\newborn};
 
-  \draw[a] (par.west) ++(0,0) -- ++(-3,0) |- (workers.east);
-  \draw[a] (par.west) ++(0,0) -- ++(-3,0) |- (loop.east);
-  \draw[a] (workers.west) -- (125.5,-13);
-  \draw[a] (loop.west) -- (125.5,-23.5);
-  \draw[a] (125.5,-17.5) -- (eat.east);
+  \draw[a] (par.west) -- ++(-3,0) |- (workers.east);
+  \draw[a] (par.west) -- ++(-3,0) |- (loop.east);
+  \draw[a] (workers.west) -- (127.5,-12.6);
+  \draw[a] (loop.west) -- (127.5,-23.4);
+  \draw[a] (127.5,-18) -- (eat.east);
   \draw[a] (eat) -- (food);
   \draw[a] (food) -- (breed);
-  \draw[a] (breed) -- (born);
+  \draw[a] (breed) -- node[lab, above] {yes} (born);
 
   % Row 3: commit and end of run
-  \node[central, text width=20mm] (swap) at (24,-34) {Swap the buffers,\\replenish wildlife};
-  \node[ask] (level) at (52,-34) {Level up?};
-  \node[proc, text width=19mm] (grow) at (79,-34) {Yes: grow, apply\\the fixed trait};
-  \node[ask] (over) at (106,-34) {Run over?};
-  \node[proc, text width=21mm] (end) at (134,-34) {Yes: victory or\\game-over screen};
-  \node[term] (A2) at (106,-46) {A};
-  \node[note, anchor=west] at (109,-46) {next tick or next frame};
+  \node[central, text width=20mm] (swap) at (24,-36) {Swap the buffers,\\replenish wildlife};
+  \node[ask] (level) at (52,-36) {Level up?};
+  \node[proc, text width=19mm] (grow) at (80,-36) {Yes: grow, apply\\the fixed trait};
+  \node[ask] (over) at (108,-36) {Run over?};
+  \node[proc, text width=21mm] (end) at (137,-36) {Yes: victory or\\game-over screen};
+  \node[term] (A2) at (108,-48) {A};
+  \node[note, anchor=west] at (111.5,-48) {next tick or next frame};
 
   \draw[a] (born) -- (swap);
-  \draw[a] (breed.south) -- node[lab, right, pos=.3] {no} ++(0,-5.5) -| ([xshift=6mm]swap.north);
+  \draw[a] (breed.south) -- node[lab, right, pos=.35] {no} ++(0,-7) -| ([xshift=6mm]swap.north);
   \draw[a] (swap) -- (level);
   \draw[a] (level) -- (grow);
   \draw[a] (grow) -- (over);
-  \draw[a] (level.south) -- node[lab, left, pos=.4] {no} ++(0,-4.5) -| ([xshift=-4mm]over.south west);
+  \draw[a] (level.north) -- ++(0,6.2) -| node[lab, above, pos=.25] {no} (over.north);
   \draw[a] (over) -- (end);
-  \draw[a] (over.south) -- node[lab, right, pos=.45] {no} (A2.north);
+  \draw[a] (over.south) -- node[lab, right, pos=.5] {no} (A2.north);
 
   % Legend
-  \draw[abslate, fill=white] (149.5,-41.5) -- (152,-40.3) -- (154.5,-41.5) -- (152,-42.7) -- cycle;
-  \node[lab, anchor=west] at (155.5,-41.5) {decision (\texttt{if})};
-  \node[draw=abteal, fill=abfillteal, very thick, minimum width=4mm, minimum height=2.6mm, inner sep=0pt] at (152,-45.5) {};
-  \node[lab, anchor=west] at (155.5,-45.5) {worker threads};
-  \node[draw=abamber, fill=abfillamber, very thick, minimum width=4mm, minimum height=2.6mm, inner sep=0pt] at (152,-49.5) {};
-  \node[lab, anchor=west] at (155.5,-49.5) {main thread, fixed order};
+  \draw[abmute, fill=abpanel, line width=0.5pt] (153.5,-41.6) -- (156,-40.4) -- (158.5,-41.6) -- (156,-42.8) -- cycle;
+  \node[lab, anchor=west] at (159.5,-41.6) {decision (\texttt{if})};
+  \node[draw=abmint, fill=abmintfill, line width=0.9pt, minimum width=4.4mm, minimum height=2.7mm, inner sep=0pt, rounded corners=1pt] at (156,-45.6) {};
+  \node[lab, anchor=west] at (159.5,-45.6) {worker threads};
+  \node[draw=abgold, fill=abgoldfill, line width=0.9pt, minimum width=4.4mm, minimum height=2.7mm, inner sep=0pt, rounded corners=1pt] at (156,-49.6) {};
+  \node[lab, anchor=west] at (159.5,-49.6) {main thread, fixed order};
 \end{tikzpicture}

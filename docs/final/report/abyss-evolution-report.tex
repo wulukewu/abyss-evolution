@@ -12,7 +12,10 @@
 \usepackage{flushend}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
-\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,shapes.geometric,calc,fit}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,shapes.geometric,calc,fit,backgrounds}
+% Figure lettering uses Inter, the game's own typeface; the body text stays in Times.
+\makeatletter\def\Inter@scale{0.92}\makeatother
+\newcommand{\abfont}{\fontfamily{Inter-TLF}\selectfont}
 \pgfplotsset{compat=1.18}
 
 % Figure palette, sampled from the proposal's diagrams.
@@ -26,6 +29,19 @@
 \definecolor{abfillamber}{HTML}{FBF1DF}
 \definecolor{abfilllav}{HTML}{F1EFF7}
 \definecolor{abedge}{HTML}{9FB4C0}
+% Dark figure palette, sampled from the game and the final slides.
+\definecolor{abbg}{HTML}{0A1520}
+\definecolor{abpanel}{HTML}{112131}
+\definecolor{abnode}{HTML}{16283A}
+\definecolor{abnodeline}{HTML}{2E4A63}
+\definecolor{abtext}{HTML}{E6EFEE}
+\definecolor{abmute}{HTML}{8FA9B5}
+\definecolor{abmint}{HTML}{5EE6A8}
+\definecolor{abmintfill}{HTML}{10302A}
+\definecolor{abgold}{HTML}{FFD58A}
+\definecolor{abgoldfill}{HTML}{2C2818}
+\definecolor{abcoral}{HTML}{F27A73}
+\definecolor{abviolet}{HTML}{A89BEA}
 
 \newcommand{\code}[1]{\texttt{#1}}
 \lstset{language=C++, basicstyle=\ttfamily\scriptsize, keywordstyle=\bfseries,
@@ -107,9 +123,16 @@ The goal is to grow a school strong enough to eat the Leviathan in the deepest z
 
 The mouse steers the whole school, which starts with three fish. Left click or Space sprints at the cost of a shared stamina bar, and right click or Tab spreads the formation. Eating plankton and smaller fish fills two bars. A full breeding bar (50 points) produces one new fish, up to a capacity that grows with the level. A full growth bar raises the level, which enlarges every fish (Table~\ref{tab:levels}) and, without pausing, applies one fixed trait per level from 2 to 7: Faster Swimming (+12\% speed), More Fish (+25\% breeding), Wider View (+20\% sight), Sharper Teeth (+30\% damage to larger foes), Longer Frenzy (+1.5\,s, +25\% stamina per meal), and Sharper Teeth again. Growth from a meal of size $s$ by a school of body size $B$ is $s\,f^2 m$, where $f=\min(1, s/0.8B)$ makes small food progressively less valuable and the chain multiplier $m$ rises from 1.0 by 0.1 per consecutive meal to at most 1.5.
 
-Who eats whom depends on one size ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$. If $\rho \le 0.8$, the attacker swallows the victim whole. Between 0.8 and 1.6, several fish must bite it together. If $\rho \ge 1.6$, the victim is a danger to flee from; a school fish lands only rare long shots on it, $0.04\,(1.6/\rho)^2$ per bite. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Longer Frenzy trait). The Leviathan has size 110 and 12{,}000 hit points; at most eight school bites land on it per tick, and below level 7 only as long shots. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run; play may continue while new ones rise every 60\,s, up to three. Losing every fish ends the run.
+Who eats whom depends on one size ratio, $\rho = s_{\text{victim}}/s_{\text{attacker}}$ (Fig.~\ref{fig:food}). If $\rho \le 0.8$, the attacker swallows the victim whole. Between 0.8 and 1.6, several fish must bite it together. If $\rho \ge 1.6$, the victim is a danger to flee from; a school fish lands only rare long shots on it, $0.04\,(1.6/\rho)^2$ per bite. A successful predator bite always kills a school fish. Fifteen meals in a chain, each within 2\,s of the previous one, start a 5\,s \emph{Frenzy} with free sprinting and stronger bites; each fish swallowed during it adds 1\,s, with at most 8\,s remaining (longer with the Longer Frenzy trait). The Leviathan has size 110 and 12{,}000 hit points; at most eight school bites land on it per tick, and below level 7 only as long shots. It warns for 1\,s before a lunge that can take up to six fish. Eating it wins the run; play may continue while new ones rise every 60\,s, up to three. Losing every fish ends the run.
 
-The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time (Table~\ref{tab:species}), and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Each zone also holds four feeding hotspots, such as coral reefs, around which plankton gathers. Fig.~\ref{fig:screens} shows two scenes.
+\begin{figure}[t]
+\centering
+\input{figures/foodchain}
+\caption{Who eats whom, seen from a level-1 school fish. The size ratio alone decides the relation. The creatures are the game's own sprites, with widths proportional to their reference size.}
+\label{fig:food}
+\end{figure}
+
+The world is $20000 \times 16000$ units, split by depth into Sunlight (top 25\%), Twilight (down to 60\%), and Midnight zones. Rock walls narrow with depth into a winding canyon that leads to the Leviathan's lair. Eleven wild species are replenished over time (Table~\ref{tab:species}, Fig.~\ref{fig:species}), and their behaviors include announced lunges, pack hunting, kelp cover, jellyfish stings, squid ink, puffer inflation, angler lures, and octopus camouflage. Each zone also holds four feeding hotspots, such as coral reefs, around which plankton gathers. Fig.~\ref{fig:screens} shows two scenes.
 
 \begin{table}[t]
 \caption{School Levels}
@@ -161,8 +184,15 @@ Leviathan      & Midnight  & 110 & 91  & Boss; 12{,}000 HP, guards lair \\
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.43\textwidth]{figures/shot-twilight.jpg}\hspace{5mm}%
-\includegraphics[width=0.43\textwidth]{figures/shot-leviathan.jpg}
+\input{figures/species}
+\caption{The creatures of the ocean by depth zone, drawn with the game's own textures; numbers are reference body sizes.}
+\label{fig:species}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.485\textwidth]{figures/shot-twilight.jpg}\hfill
+\includegraphics[width=0.485\textwidth]{figures/shot-leviathan.jpg}
 \caption{Cropped macOS captures of the final build, in scenes staged with the demonstration scene picker. Left: a barracuda pack closing on the school in the Twilight zone. Right: a level-7 school facing the Leviathan; the dashed line announces its lunge.}
 \label{fig:screens}
 \end{figure*}
@@ -252,7 +282,14 @@ for (std::size_t i = 0; i < objects.size(); ++i)
   indices_[write_[cell(objects[i].position)]++] = i;
 \end{lstlisting}
 
-\code{SpatialGrid::query} turns the bounding square of a search circle into a rectangle of cells and returns the indices found there. The caller then applies exactly the same species, distance, and body-shape tests as Brute force. If the candidates come from several cells, they are sorted first. Order matters because floating-point addition is not associative: summing the same neighbors in another order can change the last bits of a force, and the difference would grow over time. Sorting adds a logarithmic factor, but it lets every result of Grid be compared bit for bit with Brute force. A tick of Grid thus costs about $O(C+N+Nk\log k)$ for $k$ candidates per query, instead of the proposal's $O(N+Nk)$. It degrades in two directions: crowded cells make $k$ approach $N$, and a few creatures in a large world still pay the $O(C)$ rebuild. Some smaller subsystems, such as pack planning and food contention, still loop without the grid.
+\begin{figure}[t]
+\centering
+\input{figures/gridquery}
+\caption{A radius query on the grid (schematic). Only the cells that overlap the search circle are examined, and their candidates are sorted before the same exact test that Brute force applies.}
+\label{fig:query}
+\end{figure}
+
+\code{SpatialGrid::query} turns the bounding square of a search circle into a rectangle of cells and returns the indices found there (Fig.~\ref{fig:query}). The caller then applies exactly the same species, distance, and body-shape tests as Brute force. If the candidates come from several cells, they are sorted first. Order matters because floating-point addition is not associative: summing the same neighbors in another order can change the last bits of a force, and the difference would grow over time. Sorting adds a logarithmic factor, but it lets every result of Grid be compared bit for bit with Brute force. A tick of Grid thus costs about $O(C+N+Nk\log k)$ for $k$ candidates per query, instead of the proposal's $O(N+Nk)$. It degrades in two directions: crowded cells make $k$ approach $N$, and a few creatures in a large world still pay the $O(C)$ rebuild. Some smaller subsystems, such as pack planning and food contention, still loop without the grid.
 
 \subsection{Sharing the Work: \code{ThreadPool::run}}
 \label{sec:threads}
@@ -335,7 +372,14 @@ Name & Responsibility \\
 
 \subsection{Desktop Front End}
 
-The desktop game turns the committed state into a frame and never writes it back. \code{FrameRenderer} draws the world twice per frame: once in ordinary colors, and once into a light layer that holds only glowing things, namely the player's school, bioluminescence, food, and danger. \code{PostFx} blooms only the light layer, tints the color layer toward the palette of the school's depth, and darkens the edges; the interface is drawn afterwards. The 13 species and 9 props start from images generated with ChatGPT; offline tools written for the project with AI assistance cut each image into a texture and trace it into vector shapes. The game draws the textures on triangle meshes, which \code{CreatureRig} bends every frame with a body wave, flapping fins, a hinged jaw, and a stretch during a lunge, and uses the vector shapes for rim light, glow, and outlines. The pose depends only on the creature record and the time, so drawing cannot change the simulation. Rock walls, the seafloor, lighting, and particles are drawn in code.
+The desktop game turns the committed state into a frame and never writes it back. \code{FrameRenderer} draws the world twice per frame: once in ordinary colors, and once into a light layer that holds only glowing things, namely the player's school, bioluminescence, food, and danger. \code{PostFx} blooms only the light layer, tints the color layer toward the palette of the school's depth, and darkens the edges; the interface is drawn afterwards. The 13 species and 9 props start from images generated with ChatGPT; offline tools written for the project with AI assistance cut each image into a texture and trace it into vector shapes. The game draws the textures on triangle meshes, which \code{CreatureRig} bends every frame with a body wave, flapping fins, a hinged jaw, and a stretch during a lunge, and uses the vector shapes for rim light, glow, and outlines (Fig.~\ref{fig:art}). The pose depends only on the creature record and the time, so drawing cannot change the simulation. Rock walls, the seafloor, lighting, and particles are drawn in code.
+
+\begin{figure*}[t]
+\centering
+\input{figures/artflow}
+\caption{From generated image to animated creature, shown for the Leviathan. Panels 2--5 are rendered by the game's own drawing code; panel 3 is a debug view of the rig.}
+\label{fig:art}
+\end{figure*}
 
 \code{GameAudio} streams four music tracks, one per zone and one for the Leviathan fight, and plays cues for bites, meals, births, level-ups, Frenzy, lunges, and losses; the music and some cues are free recordings by other authors, listed at the end of this report, and the hit-feel cues are synthesized at start-up by \code{abyss::synth}. The font, textures, music, and effects are embedded in the executable, and volumes, brightness, and toggles are kept in a small settings file. Fig.~\ref{fig:hud} shows the interface during play.
 
@@ -431,7 +475,7 @@ Table~\ref{tab:official} shows the result. Grid alone made a tick 5.5 times fast
 
 \subsection{Why Eight Workers Are Not Eight Times Faster}
 
-Over Grid, eight workers were 2.9 times faster on the VM and 4.4 times on the laptop (Fig.~\ref{fig:scaling}). Large synthetic loads on the VM scaled better: 5{,}000 uniformly spread agents reached 4.9 times. One limit is the part that stays sequential. Each VM configuration also ran one instrumented trial that times every stage (Table~\ref{tab:stages}); the timers themselves slow the tick. Steering and movement dominate both sequential versions, and Grid cut that stage from 47.2 to 8.8\,ms. With eight workers it took 4.5\,ms of wall time, while indexing, combat, food, and population updates still took about 0.9\,ms, or 16\% of the tick. Summed over the workers, \code{move\_agent} used 11.4\,ms of processor time against 8.8\,ms on one thread; the measurements do not separate this growth into dispatch cost, load imbalance, memory contention, or interference on the shared machine.
+Over Grid, eight workers were 2.9 times faster on the VM and 4.4 times on the laptop (Fig.~\ref{fig:scaling}). Large synthetic loads on the VM scaled better: 5{,}000 uniformly spread agents reached 4.9 times. One limit is the part that stays sequential. Each VM configuration also ran one instrumented trial that times every stage (Table~\ref{tab:stages}); the timers themselves slow the tick. Steering and movement dominate both sequential versions, and Grid cut that stage from 47.2 to 8.8\,ms. With eight workers it took 4.5\,ms of wall time, while indexing, combat, food, and population updates still took about 0.9\,ms, or 16\% of the tick. Summed over the workers, \code{move\_agent} used 11.4\,ms of processor time against 8.8\,ms on one thread; the measurements do not separate this growth into dispatch cost, load imbalance, memory contention, or interference on the shared machine. The laptop, whose eight workers reached an efficiency of 0.55 against 0.36 on the VM, suggests that part of the loss belongs to the virtual machine rather than to the code; its runs were not instrumented, so the two causes are not separated there either.
 
 \begin{table}[t]
 \caption{Stage Times per Tick on the VM, Instrumented Trials (ms)}

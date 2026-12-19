@@ -1,26 +1,34 @@
-% Worker scaling relative to the sequential grid.
+% Worker scaling relative to Grid (Fig. 6).
 % Values: column speedup_vs_grid of docs/evidence/phase-7-perf/summary.csv (VM), cell size 128;
-% laptop line: docs/evidence/final-m4/summary.csv (Apple M4 Pro, commit 88ba47a).
-\begin{tikzpicture}
+% laptop line: docs/evidence/final-m4/summary.csv (Apple M4 Pro, final code).
+\begin{tikzpicture}[
+  font=\abfont\scriptsize\frenchspacing,
+  show background rectangle,
+  background rectangle/.style={fill=abbg, rounded corners=4pt},
+  inner frame xsep=1.6mm, inner frame ysep=1.8mm]
 \begin{axis}[
-  width=\columnwidth, height=50mm,
+  width=\dimexpr\columnwidth-4mm\relax, height=52mm,
   xlabel={worker threads}, ylabel={speedup over Grid},
   xmode=log, log basis x=2, xtick={1,2,4,8}, xticklabels={1,2,4,8},
-  xmin=0.9, xmax=9, ymin=0, ymax=6, ytick={0,1,2,3,4,5,6},
-  ymajorgrids, grid style={abedge!45}, axis line style={abslate}, tick style={abslate},
-  tick label style={font=\footnotesize}, label style={font=\footnotesize},
-  legend style={font=\scriptsize, at={(0.03,0.97)}, anchor=north west, draw=abedge},
+  xmin=0.88, xmax=9.4, ymin=0, ymax=6, ytick={0,1,2,3,4,5,6},
+  ymajorgrids, grid style={abnodeline, line width=0.4pt},
+  axis line style={abnodeline}, tick style={abnodeline}, axis x line*=bottom, axis y line*=left,
+  ticklabel style={font=\abfont\scriptsize, text=abmute, /pgf/number format/assume math mode=true}, yticklabels={0,1,2,3,4,5,6}, label style={font=\abfont\scriptsize, text=abmute},
+  legend style={font=\abfont\tiny, at={(0.02,0.98)}, anchor=north west, draw=abnodeline, fill=abpanel,
+                text=abtext, rounded corners=1.5pt, row sep=-1pt, inner sep=2pt},
   legend cell align=left]
-  \addplot[abink, thick, mark=*] coordinates {(1,0.85182) (2,1.51949) (4,2.18237) (8,2.86103)};
+  \addplot[abmute!60, line width=0.5pt, densely dashed, domain=1:6, samples=2, forget plot] {x};
+  \node[font=\abfont\tiny, text=abmute, rotate=35] at (axis cs:4.3,5.35) {ideal};
+  \addplot[abmint, line width=1.3pt, mark=*, mark size=1.6pt] coordinates {(1,0.85182) (2,1.51949) (4,2.18237) (8,2.86103)};
   \addlegendentry{standard world, VM}
-  \addplot[abamber!70!abink, thick, mark=diamond*, mark size=2.6pt] coordinates {(1,0.98044) (2,1.69706) (4,2.97153) (8,4.38642)};
+  \addplot[abgold, line width=1.3pt, mark=diamond*, mark size=2.4pt] coordinates {(1,0.98044) (2,1.69706) (4,2.97153) (8,4.38642)};
   \addlegendentry{standard world, laptop}
-  \addplot[abteal, thick, densely dashed, mark=square*, mark options={solid}]
+  \addplot[abviolet, line width=0.7pt, densely dashed, mark=square*, mark size=1.3pt, mark options={solid}]
     coordinates {(1,0.96497) (2,1.75007) (4,3.45392) (8,4.94701)};
   \addlegendentry{uniform 5{,}000, VM}
-  \addplot[absea, thick, mark=triangle*] coordinates {(1,0.98107) (2,1.81331) (4,3.21482) (8,4.39395)};
+  \addplot[abmute, line width=0.7pt, mark=triangle*, mark size=1.6pt] coordinates {(1,0.98107) (2,1.81331) (4,3.21482) (8,4.39395)};
   \addlegendentry{clustered 2{,}000, VM}
-  \addplot[abamber, thick, densely dotted, mark=o, mark options={solid}]
+  \addplot[abcoral, line width=0.7pt, densely dotted, mark=o, mark size=1.4pt, mark options={solid}]
     coordinates {(1,0.71778) (2,1.14854) (4,1.43651) (8,1.53720)};
   \addlegendentry{uniform 500, VM}
 \end{axis}
