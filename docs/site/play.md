@@ -13,7 +13,7 @@ leaves early once you do what it describes.
 
 \htmlonly
 <figure class="ae-shot">
-  <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1280" height="720"/>
+  <img src="shot-howto.jpg" alt="The in-game How to play screen with four rule cards" width="1512" height="982"/>
 </figure>
 \endhtmlonly
 
@@ -137,9 +137,9 @@ From level 6, an arrow with the distance points toward the Leviathan whenever it
 
 \htmlonly
 <div class="ae-zones">
-  <figure><img src="shot-sunlight.jpg" alt="Sunlight Zone" loading="lazy"/><figcaption><strong>Sunlight Zone</strong>Feed and grow your school.</figcaption></figure>
-  <figure><img src="shot-twilight.jpg" alt="Twilight Zone" loading="lazy"/><figcaption><strong>Twilight Zone</strong>Larger prey live deeper.</figcaption></figure>
-  <figure><img src="shot-midnight.jpg" alt="Midnight Zone" loading="lazy"/><figcaption><strong>Midnight Zone</strong>Find the Leviathan near the seafloor.</figcaption></figure>
+  <figure><img src="zone-sunlight.jpg" alt="Illustration of the Sunlight Zone" loading="lazy"/><figcaption><strong>Sunlight Zone</strong>Feed and grow your school.</figcaption></figure>
+  <figure><img src="zone-twilight.jpg" alt="Illustration of the Twilight Zone" loading="lazy"/><figcaption><strong>Twilight Zone</strong>Larger prey live deeper.</figcaption></figure>
+  <figure><img src="zone-midnight.jpg" alt="Illustration of the Midnight Zone" loading="lazy"/><figcaption><strong>Midnight Zone</strong>Find the Leviathan near the seafloor.</figcaption></figure>
 </div>
 \endhtmlonly
 

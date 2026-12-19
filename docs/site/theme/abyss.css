@@ -692,16 +692,30 @@ canvas.ae-school {
 .ae-dl-alt a { color: var(--ae-text); text-decoration: underline; text-decoration-color: var(--ae-edge); text-underline-offset: 3px; }
 .ae-dl-alt a:hover { color: var(--ae-mint); }
 
-.ae-hero-shot { margin: 0; animation: ae-float 9s ease-in-out infinite; }
-.ae-hero-shot img {
-  display: block;
+/* Full-bleed artwork behind the hero, as on the title slide: the Leviathan sits on the right and a
+   left-hand shade keeps the text readable. The flocking canvas and the light shafts draw above it. */
+.ae-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   width: 100%;
-  height: auto;
-  border-radius: 10px;
-  border: 1px solid rgba(128, 232, 196, 0.22);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 120px rgba(64, 170, 160, 0.2);
+  height: 100%;
+  object-fit: cover;
+  object-position: 82% 46%;
+  pointer-events: none;
+  animation: ae-drift 28s ease-in-out infinite alternate;
 }
-.ae-hero-shot figcaption { margin-top: 12px; color: var(--ae-muted); font-size: 12px; text-align: right; }
+.ae-hero-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(4, 10, 15, 0.9) 0%, rgba(4, 10, 15, 0.74) 30%, rgba(4, 10, 15, 0.2) 52%, rgba(4, 10, 15, 0) 64%),
+    linear-gradient(0deg, var(--ae-ink) 0%, rgba(4, 10, 15, 0) 26%),
+    linear-gradient(180deg, rgba(4, 10, 15, 0.55) 0%, rgba(4, 10, 15, 0) 18%);
+}
+@keyframes ae-drift { from { transform: scale(1.02) translate3d(0, 0, 0); } to { transform: scale(1.06) translate3d(-1%, -0.6%, 0); } }
 .textblock p.ae-hero-hint {
   position: relative;
   z-index: 1;
@@ -771,7 +785,7 @@ canvas.ae-school {
 .ae-depth { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
 .ae-depth figure { margin: 0; }
 .ae-depth-img { overflow: hidden; border-radius: 10px; border: 1px solid var(--ae-edge); }
-.ae-depth-img img { display: block; width: 100%; height: auto; transition: transform 700ms cubic-bezier(.2,.7,.2,1), filter 400ms ease; filter: saturate(0.9); }
+.ae-depth-img img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; transition: transform 700ms cubic-bezier(.2,.7,.2,1), filter 400ms ease; filter: saturate(0.9); }
 .ae-depth figure:hover .ae-depth-img img { transform: scale(1.06); filter: saturate(1.1); }
 .ae-depth figcaption { margin-top: 14px; color: var(--ae-muted); font-size: 14px; line-height: 1.55; }
 .ae-depth figcaption strong { display: block; color: var(--ae-text); font-size: 17px; font-weight: 500; margin-bottom: 2px; }
@@ -904,7 +918,9 @@ canvas.ae-school {
 
 /* Hero entrance: each block rises in turn (delay from --d). */
 .ae-js .ae-rise { opacity: 0; animation: ae-rise 900ms cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(var(--d, 0) * 110ms + 100ms); }
-.ae-js .ae-hero-shot.ae-rise { animation: ae-rise 900ms cubic-bezier(.2,.7,.2,1) forwards, ae-float 9s ease-in-out 1.2s infinite; animation-delay: 320ms, 1.2s; }
+.ae-js .ae-hero-art { opacity: 0; animation: ae-fade-in 1600ms ease 100ms forwards, ae-drift 28s ease-in-out infinite alternate; }
+@keyframes ae-fade-in { to { opacity: 1; } }
+@keyframes ae-fade-in-dim { to { opacity: 0.55; } }
 /* Scroll reveal: abyss.js adds .ae-in when the block enters the viewport. */
 .ae-js .ae-reveal { opacity: 0; transform: translateY(26px); transition: opacity 800ms ease, transform 800ms cubic-bezier(.2,.7,.2,1); transition-delay: calc(var(--d, 0) * 90ms); }
 .ae-js .ae-reveal.ae-in { opacity: 1; transform: none; }
@@ -913,7 +929,6 @@ canvas.ae-school {
 .ae-js .ae-platform.ae-in:hover { transform: translateY(-4px); }
 
 @keyframes ae-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
-@keyframes ae-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 @keyframes ae-sway { from { transform: translateX(-3%) skewX(-2deg); opacity: 0.75; } to { transform: translateX(3%) skewX(2deg); opacity: 1; } }
 @keyframes ae-scroll { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 0; } }
 @keyframes ae-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
@@ -966,7 +981,41 @@ canvas.ae-school {
 /* ------------------------------------------------------ Guide blocks ------- */
 
 .ae-shot, .ae-figure { margin: 18px 0 26px; }
-.ae-figure img { background: #F4F7F8; padding: 10px; box-sizing: border-box; }
+.ae-figure img { border-color: var(--ae-edge-soft); }
+
+/* Hand-drawn diagrams (architecture page): inline SVG that takes the page font and palette. */
+.ae-diagram { margin: 22px 0 30px; padding: 22px 22px 16px; background: var(--ae-panel-solid); border: 1px solid var(--ae-edge-soft); border-radius: 10px; }
+.ae-diagram svg { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; overflow: visible; }
+.ae-diagram figcaption { margin-top: 14px; color: var(--ae-muted); font-size: 13px; text-align: center; }
+.ae-dg-box rect { fill: var(--ae-inset); stroke: #3A606C; stroke-width: 1.2; }
+.ae-dg-box text { text-anchor: middle; fill: var(--ae-text); }
+.ae-dg-box .t { font-size: 15px; font-weight: 600; }
+.ae-dg-box .s { font-size: 12.5px; fill: var(--ae-muted); }
+.ae-dg-box .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 500; fill: var(--ae-mint); }
+.ae-dg-violet rect { stroke: var(--ae-violet); }
+.ae-dg-band > rect { fill: #0A1A23; stroke: var(--ae-mint); stroke-opacity: 0.55; }
+.ae-dg-core rect { fill: #0E262E; stroke: var(--ae-mint); stroke-width: 2; filter: drop-shadow(0 0 10px rgba(128, 232, 196, 0.22)); }
+.ae-dg-chip rect { fill: #10232D; stroke: var(--ae-edge); stroke-width: 1; }
+.ae-dg-chip text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: var(--ae-text); text-anchor: middle; }
+.ae-dg-edge line { stroke: var(--ae-muted); stroke-width: 1.4; }
+.ae-dg-label text { font-size: 12px; fill: var(--ae-muted); }
+
+/* One simulation tick: nine stages, coloured by which thread runs them (as on the slides). */
+.ae-tick { margin: 22px 0 30px; padding: 18px 22px 20px; background: var(--ae-panel-solid); border: 1px solid var(--ae-edge-soft); border-radius: 10px; }
+.textblock .ae-tick-tag { margin: 14px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; }
+.textblock .ae-tick-tag:first-child { margin-top: 0; }
+.ae-tick-gold { color: var(--ae-gold); }
+.ae-tick-mint { color: var(--ae-mint); }
+.ae-tick-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; margin: 6px 0; padding: 10px 14px; background: var(--ae-inset); border: 1px solid var(--ae-edge-soft); border-left: 3px solid var(--ae-gold); border-radius: 6px; }
+.ae-tick-row span { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(232, 196, 128, 0.14); color: var(--ae-gold); font-size: 12px; font-weight: 700; }
+.textblock .ae-tick-row p { margin: 1px 0 0; color: var(--ae-muted); font-size: 14px; line-height: 1.5; }
+.ae-tick-row p strong { color: var(--ae-text); font-weight: 600; }
+.ae-tick-work { border-left-color: var(--ae-mint); background: rgba(128, 232, 196, 0.07); }
+.ae-tick-work span { background: rgba(128, 232, 196, 0.16); color: var(--ae-mint); }
+.ae-tick-sync { border: 1px dashed var(--ae-violet); background: transparent; }
+.ae-tick-sync span { background: rgba(156, 150, 208, 0.16); color: var(--ae-violet); }
+.ae-tick-ember { border-left-color: var(--ae-ember); }
+.ae-tick-commit { border-left-color: var(--ae-mint); }
 .ae-figure figcaption { color: var(--ae-muted); font-size: 13px; margin-top: 10px; }
 
 .ae-legend {
@@ -1035,6 +1084,9 @@ canvas.ae-school {
   .ae-links { order: 3; flex-basis: 100%; overflow-x: auto; }
   .ae-search { margin-left: auto; }
   .ae-hero-inner { grid-template-columns: 1fr; gap: 36px; padding: 48px 24px 24px; }
+  .ae-hero-art { object-position: 76% 50%; opacity: 0.55; }
+  .ae-js .ae-hero-art { animation: ae-fade-in-dim 1600ms ease 100ms forwards; }
+  .ae-hero-shade { background: linear-gradient(180deg, rgba(4, 10, 15, 0.55) 0%, rgba(4, 10, 15, 0.35) 55%, var(--ae-ink) 100%); }
   .ae-hero-text { max-width: none; }
   .textblock p.ae-hero-hint { padding: 0 24px 72px; }
   .ae-section { padding: 72px 24px 16px; }
@@ -1064,6 +1116,8 @@ canvas.ae-school {
   .ae-bench-row { grid-template-columns: 96px minmax(0, 1fr) 56px; }
   .ae-dl-main { flex: 1 1 100%; }
   table.markdownTable { display: block; overflow-x: auto; }
+  .ae-diagram { overflow-x: auto; padding: 16px 12px 12px; }
+  .ae-diagram svg { min-width: 600px; }
 }
 
 /* Eyebrow moved above the page title by the footer script. */

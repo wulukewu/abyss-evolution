@@ -33,22 +33,24 @@ reference. It is the final project for *Computer Programming and Application* (ç
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/site/img/hero.jpg" alt="The school meets the Leviathan near the seafloor of the Midnight Zone"/></td>
-    <td width="50%"><img src="docs/site/img/shot-twilight.jpg" alt="Barracudas lunge at the school in the Twilight Zone; a dashed red line marks the strike path"/></td>
+    <td width="50%"><img src="docs/site/img/hero.jpg" alt="Illustration: a small school of fish swims above the Leviathan in the abyss"/></td>
+    <td width="50%"><img src="docs/site/img/zone-twilight.jpg" alt="Illustration: a barracuda winds up a dashed strike line at the school in the Twilight Zone"/></td>
   </tr>
   <tr>
     <td align="center"><sub>Facing the Leviathan in the abyss</sub></td>
     <td align="center"><sub>A dashed line telegraphs a predator's lunge</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/site/img/shot-sunlight.jpg" alt="The school foraging in the Sunlight Zone"/></td>
-    <td width="50%"><img src="docs/site/img/shot-midnight.jpg" alt="The school in the dark Midnight Zone"/></td>
+    <td width="50%"><img src="docs/site/img/zone-sunlight.jpg" alt="Illustration: the school heads for food in the Sunlight Zone"/></td>
+    <td width="50%"><img src="docs/site/img/zone-midnight.jpg" alt="Illustration: the school between a gulper eel and an angler in the Midnight Zone"/></td>
   </tr>
   <tr>
     <td align="center"><sub>Sunlight Zone</sub></td>
     <td align="center"><sub>Midnight Zone</sub></td>
   </tr>
 </table>
+
+<sub>Illustrations composed from the game's own textures (<code>tools/art/deck/</code>), not screenshots.</sub>
 
 <table>
   <tr>

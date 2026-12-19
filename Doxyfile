@@ -86,11 +86,11 @@ HTML_EXTRA_FILES       = assets/fonts/Inter.ttf \
                          docs/site/img/logo.png \
                          docs/site/img/hero.jpg \
                          docs/site/img/shot-howto.jpg \
-                         docs/site/img/shot-sunlight.jpg \
-                         docs/site/img/shot-twilight.jpg \
-                         docs/site/img/shot-midnight.jpg \
+                         docs/site/img/zone-sunlight.jpg \
+                         docs/site/img/zone-twilight.jpg \
+                         docs/site/img/zone-midnight.jpg \
                          docs/site/img/social-preview.png \
-                         docs/delivery/figures/population-speedup.svg
+                         docs/site/img/population-speedup.svg
 HTML_COLORSTYLE        = DARK
 HTML_COLORSTYLE_HUE    = 190
 HTML_COLORSTYLE_SAT    = 60
